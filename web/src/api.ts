@@ -74,6 +74,13 @@ export class ApiError extends Error {
   }
 }
 
+export class ApiConnectionError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'ApiConnectionError'
+  }
+}
+
 export interface ApiRequestOptions {
   method?: string
   json?: unknown
@@ -162,9 +169,9 @@ async function send(path: string, options: ApiRequestOptions = {}): Promise<Sent
     })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'TimeoutError') {
-      throw new Error('后端请求超时，请检查服务地址后重试。')
+      throw new ApiConnectionError('后端请求超时，请检查服务地址后重试。')
     }
-    throw new Error(`无法连接后端 ${url.origin}，请检查服务地址与网络。`)
+    throw new ApiConnectionError(`无法连接后端 ${url.origin}，请检查服务地址与网络。`)
   }
 
   assertSessionCurrent()

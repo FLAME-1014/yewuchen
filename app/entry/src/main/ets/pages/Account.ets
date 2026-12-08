@@ -16,6 +16,7 @@ struct Account {
   @State signedName: string = '';
   @State signedExpiry: string = '';
   @State signOutBusy: boolean = false;
+  private returningAfterAuth: boolean = false;
 
   aboutToAppear(): void {
     this.applySession();
@@ -35,6 +36,10 @@ struct Account {
     if (active) {
       this.notice = '';
       this.invalidKey = '';
+      if (this.returningAfterAuth) {
+        this.returningAfterAuth = false;
+        this.getUIContext().getRouter().back();
+      }
     } else if (state.phase === 'signed-in') {
       this.accountMode = 'login';
       this.setNotice('登录状态已过期，请重新登录', '');
@@ -153,8 +158,9 @@ struct Account {
       this.password = '';
       this.confirmPassword = '';
       this.focusKey = '';
+      this.returningAfterAuth = true;
       this.applySession();
-      if (!this.signedIn) { this.setNotice('登录状态无效，请重试', ''); }
+      if (!this.signedIn) { this.returningAfterAuth = false; this.setNotice('登录状态无效，请重试', ''); }
     } catch (error) {
       const raw: string = error instanceof Error ? error.message : '操作失败，请稍后重试';
       const message: string = this.readableError(raw);
@@ -195,6 +201,10 @@ struct Account {
       this.setNotice(failure, '');
     }
     this.signOutBusy = false;
+    if (!this.signedIn) {
+      this.returningAfterAuth = true;
+      this.getUIContext().getRouter().back();
+    }
   }
 
   private fieldBorderColor(field: string): Resource {
@@ -440,7 +450,7 @@ struct Account {
 
   build() {
     Column() {
-      Column() {
+      Column({ space: 12 }) {
         Image($r('app.media.startIcon'))
           .width(40)
           .height(40)
@@ -453,10 +463,35 @@ struct Account {
           .fontWeight(FontWeight.Medium)
           .fontColor($r('app.color.v3_ink'))
           .margin({ top: 14 })
+        if (!this.signedIn) {
+          Row({ space: 8 }) {
+            Button('登录', { type: ButtonType.Normal }).layoutWeight(1).height(40)
+              .borderRadius(20).backgroundColor(this.accountMode === 'login' ? $r('app.color.v3_info_bg') : Color.Transparent)
+              .fontColor(this.accountMode === 'login' ? $r('app.color.v3_brand') : $r('app.color.v3_muted'))
+              .onClick((): void => { if (this.accountMode !== 'login') { this.switchMode(); } })
+            Button('注册', { type: ButtonType.Normal }).layoutWeight(1).height(40)
+              .borderRadius(20).backgroundColor(this.accountMode === 'register' ? $r('app.color.v3_info_bg') : Color.Transparent)
+              .fontColor(this.accountMode === 'register' ? $r('app.color.v3_brand') : $r('app.color.v3_muted'))
+              .onClick((): void => { if (this.accountMode !== 'register') { this.switchMode(); } })
+          }
+          .width('100%').margin({ top: 18 })
+          Text(this.accountMode === 'register' ? '创建账号后会自动登录；记录仍只存本机。' : '登录后可以保存自己的菜谱和照片；记录仍只存本机。')
+            .fontSize(14).lineHeight(22).fontColor($r('app.color.v3_muted')).width('100%')
+          Button('同步服务地址', { type: ButtonType.Normal })
+            .height(40).backgroundColor(Color.Transparent).fontSize(13).fontColor($r('app.color.v3_brand'))
+            .onClick((): void => { this.getUIContext().getRouter().pushUrl({ url: 'pages/Settings' }); })
+        }
         if (this.signedIn) {
           this.signedPanel()
         } else {
           this.authForm()
+          Text('先不登录，直接使用')
+            .width('100%').height(44).textAlign(TextAlign.Center).fontSize(14)
+            .fontColor($r('app.color.v3_brand')).margin({ top: 8 })
+            .onClick((): void => { this.getUIContext().getRouter().back(); })
+          Text('同步服务地址可在设置中修改。饮水、睡眠、运动记录始终只存本机。')
+            .width('100%').fontSize(12).lineHeight(18).textAlign(TextAlign.Center)
+            .fontColor($r('app.color.v3_muted')).margin({ top: 18 })
         }
       }
       .width('100%')

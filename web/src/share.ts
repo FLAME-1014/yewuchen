@@ -59,3 +59,17 @@ export async function copyRecipeShareText(recipe: ShareRecipe): Promise<void> {
     throw new Error('浏览器未授权复制，请在地址栏允许剪贴板权限后重试。')
   }
 }
+
+export async function shareRecipeText(recipe: ShareRecipe): Promise<'shared' | 'copied' | 'cancelled'> {
+  const text = recipeShareText(recipe)
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: recipe.name, text })
+      return 'shared'
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled'
+    }
+  }
+  await copyRecipeShareText(recipe)
+  return 'copied'
+}

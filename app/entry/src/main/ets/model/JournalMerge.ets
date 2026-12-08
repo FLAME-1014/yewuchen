@@ -55,6 +55,18 @@ export function mergeJournal(base: Journal, edited: Journal, latest: Journal): J
       }
       local.waterGoalMl = edited.local.waterGoalMl;
     }
+    if (prior.sleepGoalMinutes !== edited.local.sleepGoalMinutes) {
+      if (local.sleepGoalMinutes !== prior.sleepGoalMinutes && local.sleepGoalMinutes !== edited.local.sleepGoalMinutes) {
+        throw new Error('睡眠目标已更新，请重新打开后保存');
+      }
+      local.sleepGoalMinutes = edited.local.sleepGoalMinutes;
+    }
+    if (prior.workoutGoalMinutes !== edited.local.workoutGoalMinutes) {
+      if (local.workoutGoalMinutes !== prior.workoutGoalMinutes && local.workoutGoalMinutes !== edited.local.workoutGoalMinutes) {
+        throw new Error('运动目标已更新，请重新打开后保存');
+      }
+      local.workoutGoalMinutes = edited.local.workoutGoalMinutes;
+    }
   }
   return result;
 }

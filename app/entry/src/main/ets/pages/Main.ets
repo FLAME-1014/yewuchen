@@ -7,6 +7,7 @@ import { AccountSessionState } from '../model/AccountSession';
 import { CookingLog, HabitEntry, Journal, LocalJournalData, MealPlan, dayKey, newJournal, shiftDay, uniqueId } from '../model/Journal';
 import { GroceryItem } from '../model/ShoppingList';
 import { weekDates } from '../model/WeekReview';
+import { readAppPreferences, writeAppPreferences, AppPreferenceValues } from '../data/AppPreferences';
 
 interface V3TabItem {
   index: number;
@@ -42,6 +43,8 @@ struct Main {
   @State currentTab: number = 0;
   @State message: string = '';
   @State accountActive: boolean = false;
+  @State showWelcome: boolean = false;
+  @State activeShoppingMealId: string = '';
   private folder: string = '';
   private tabsController: TabsController = new TabsController();
 
@@ -51,6 +54,9 @@ struct Main {
     try {
       this.catalog = bundledRecipes(context.resourceManager);
       this.journal = loadJournal(this.folder);
+      const preferences: AppPreferenceValues = readAppPreferences(this.folder);
+      accountRepository.configureServiceAddress(preferences.serviceUrl);
+      this.showWelcome = !preferences.onboardingComplete && accountRepository.sessionState().phase !== 'signed-in';
     } catch {
       this.message = '本机资料读取失败';
     }
@@ -58,15 +64,23 @@ struct Main {
 
   onPageShow(): void {
     this.today = dayKey(new Date());
+    if (AppStorage.get<boolean>('v3OpenShopping') === true) {
+      AppStorage.setOrCreate<boolean>('v3OpenShopping', false);
+      this.activeShoppingMealId = AppStorage.get<string>('v3CurrentShoppingMealId') ?? '';
+      this.goTab(2);
+    }
     try {
       this.journal = loadJournal(this.folder);
       if (!this.catalog.length) {
         const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
         this.catalog = bundledRecipes(context.resourceManager);
       }
-      const session: AccountSessionState = accountRepository.sessionState();
-      this.accountActive = session.phase === 'signed-in' && !!session.expiresAt &&
-        Date.parse(session.expiresAt) > Date.now();
+      const preferences: AppPreferenceValues = readAppPreferences(this.folder);
+      accountRepository.configureServiceAddress(preferences.serviceUrl);
+      const currentSession: AccountSessionState = accountRepository.sessionState();
+      this.accountActive = currentSession.phase === 'signed-in' && !!currentSession.expiresAt &&
+        Date.parse(currentSession.expiresAt) > Date.now();
+      if (this.accountActive) { this.showWelcome = false; }
     } catch {
       this.message = '本机资料读取失败';
     }
@@ -139,6 +153,20 @@ struct Main {
     return open ?? meals[meals.length - 1];
   }
 
+  private activeShoppingMeal(): MealPlan | undefined {
+    const requested = this.activeShoppingMealId;
+    if (requested) {
+      const match = this.journal.meals.find((meal: MealPlan): boolean => meal.id === requested);
+      if (match) { return match; }
+    }
+    const shoppingMeals = this.journal.meals.filter((meal: MealPlan): boolean => meal.phase === 'list');
+    return shoppingMeals[shoppingMeals.length - 1] ?? this.currentMeal();
+  }
+
+  private currentShoppingItems(): GroceryItem[] { return this.activeShoppingMeal()?.items ?? []; }
+
+  private currentShoppingBought(): string[] { return this.activeShoppingMeal()?.bought ?? []; }
+
   private heroRecipe(): CatalogRecipe | undefined {
     const meal: MealPlan | undefined = this.currentMeal();
     const id: string | undefined = meal?.selected[0];
@@ -159,17 +187,17 @@ struct Main {
   }
 
   private pendingItems(): GroceryItem[] {
-    const meal: MealPlan | undefined = this.currentMeal();
+    const meal: MealPlan | undefined = this.activeShoppingMeal();
     if (!meal) { return []; }
     return meal.items.filter((item: GroceryItem): boolean => !meal.bought.includes(item.key));
   }
 
   private itemCount(): number {
-    return this.currentMeal()?.items.length ?? 0;
+    return this.activeShoppingMeal()?.items.length ?? 0;
   }
 
   private boughtCount(): number {
-    return this.currentMeal()?.bought.length ?? 0;
+    return this.activeShoppingMeal()?.bought.length ?? 0;
   }
 
   private waterGoal(): number {
@@ -200,17 +228,19 @@ struct Main {
     const log: CookingLog = {
       id: uniqueId(), day: this.today, slot: slot, recipeIds: [recipeId]
     };
-    const nextLocal = {
+    const nextLocal: LocalJournalData = {
       recipes: base.recipes,
       cooking: base.cooking.concat(log),
-      waterGoalMl: base.waterGoalMl
+      waterGoalMl: base.waterGoalMl,
+      sleepGoalMinutes: base.sleepGoalMinutes,
+      workoutGoalMinutes: base.workoutGoalMinutes
     };
     this.save(this.copyJournal(this.journal.entries, this.journal.meals, nextLocal));
     this.message = '已记一餐';
   }
 
   private toggleBought(item: GroceryItem): void {
-    const meal: MealPlan | undefined = this.currentMeal();
+    const meal: MealPlan | undefined = this.activeShoppingMeal();
     if (!meal) { return; }
     const has: boolean = meal.bought.includes(item.key);
     const bought: string[] = has ? meal.bought.filter((key: string): boolean => key !== item.key) : meal.bought.concat(item.key);
@@ -238,6 +268,25 @@ struct Main {
 
   private openAccount(): void {
     this.getUIContext().getRouter().pushUrl({ url: 'pages/Account' });
+  }
+
+  private openSettings(): void {
+    this.getUIContext().getRouter().pushUrl({ url: 'pages/Settings' });
+  }
+
+  private completeWelcome(): void {
+    this.showWelcome = false;
+    try {
+      const prefs = readAppPreferences(this.folder);
+      writeAppPreferences(this.folder, { serviceUrl: prefs.serviceUrl, onboardingComplete: true });
+    } catch {
+      this.message = '欢迎状态暂未保存';
+    }
+  }
+
+  private openWelcomeAccount(): void {
+    this.completeWelcome();
+    this.openAccount();
   }
 
   private openRecipe(recipe: CatalogRecipe): void {
@@ -345,6 +394,20 @@ struct Main {
   }
 
   @Builder
+  settingsShortcut() {
+    Button('设置', { type: ButtonType.Normal })
+      .height(40).padding({ left: 14, right: 14 }).borderRadius(20)
+      .fontSize(13).backgroundColor($r('app.color.v3_surface')).fontColor($r('app.color.v3_ink'))
+      .onClick((): void => { this.openSettings(); })
+    if (this.accountActive) {
+      Button('我的菜谱', { type: ButtonType.Normal })
+        .height(40).padding({ left: 14, right: 14 }).borderRadius(20)
+        .fontSize(13).backgroundColor($r('app.color.v3_surface')).fontColor($r('app.color.v3_ink'))
+        .onClick((): void => { AppStorage.setOrCreate<boolean>('v3OpenPrivateRecipes', true); this.openSettings(); })
+    }
+  }
+
+  @Builder
   todayTab() {
     Scroll() {
       Column({ space: 12 }) {
@@ -366,6 +429,7 @@ struct Main {
             .border({ width: 1, color: $r('app.color.v3_divider') })
             .accessibilityText(this.accountActive ? '账号，已登录' : '账号与登录')
             .onClick((): void => { this.openAccount(); })
+            this.settingsShortcut()
             Button('+ 250ml', { type: ButtonType.Normal })
               .height(44)
               .borderRadius(22)
@@ -385,6 +449,14 @@ struct Main {
             ForEach(this.mealViews(), (item: V3MealView) => {
               this.mealPill(item)
             }, (item: V3MealView): string => item.slot)
+          }
+          .width('100%')
+          Row({ space: 8 }) {
+            Button(this.accountActive ? '账号' : '登录', { type: ButtonType.Normal })
+              .height(40).padding({ left: 16, right: 16 }).borderRadius(20)
+              .backgroundColor($r('app.color.v3_surface')).fontColor($r('app.color.v3_ink'))
+              .onClick((): void => { this.openAccount(); })
+            this.settingsShortcut()
           }
           .width('100%')
         }
@@ -527,12 +599,12 @@ struct Main {
             .backgroundColor($r('app.color.v3_brand')).fontColor($r('app.color.v3_on_brand'))
             .onClick((): void => { this.openMeal('select'); })
         } else {
-          ForEach(this.currentMeal()?.items ?? [], (item: GroceryItem) => {
+          ForEach(this.currentShoppingItems(), (item: GroceryItem) => {
             Button({ type: ButtonType.Normal }) {
               Row({ space: 10 }) {
-                Text(this.currentMeal()?.bought.includes(item.key) ? '✓' : '○')
+                Text(this.currentShoppingBought().includes(item.key) ? '✓' : '○')
                   .fontSize(18)
-                  .fontColor(this.currentMeal()?.bought.includes(item.key) ? $r('app.color.v3_brand') : $r('app.color.v3_muted'))
+                  .fontColor(this.currentShoppingBought().includes(item.key) ? $r('app.color.v3_brand') : $r('app.color.v3_muted'))
                 Text(item.name).fontSize(14).fontColor($r('app.color.v3_ink')).layoutWeight(1)
                 Text(`${item.quantity} ${item.unit}`).fontSize(12).fontColor($r('app.color.v3_muted'))
               }
@@ -604,9 +676,44 @@ struct Main {
     .scrollBar(BarState.Off)
   }
 
+  @Builder
+  welcomeScreen() {
+    Column() {
+        Blank()
+        Text('一人食 · 生活记录')
+          .fontSize(13).fontWeight(FontWeight.Medium).fontColor($r('app.color.v3_muted'))
+          .width('100%').padding({ left: 2 })
+        Text('一个人，\n也要好好吃饭。')
+          .fontSize(30).lineHeight(38).fontWeight(FontWeight.Bold).fontColor($r('app.color.v3_ink'))
+          .width('100%').padding({ left: 2 }).margin({ top: 12 })
+        Text('每天吃了什么、睡了多久，\n都替你记着。')
+          .fontSize(14).lineHeight(22).fontColor($r('app.color.v3_muted'))
+          .width('100%').padding({ left: 2 }).margin({ top: 10 })
+        Image($r('app.media.dish_tomato'))
+          .width('100%').height(240).borderRadius(20).objectFit(ImageFit.Cover).margin({ top: 24, bottom: 24 })
+        Blank()
+        Button('登录或注册', { type: ButtonType.Normal })
+          .width('100%').height(44).borderRadius(22).fontSize(16)
+          .backgroundColor($r('app.color.v3_brand')).fontColor($r('app.color.v3_on_brand'))
+          .onClick((): void => { this.openWelcomeAccount(); })
+        Button('先不登录，直接使用', { type: ButtonType.Normal })
+          .width('100%').height(44).backgroundColor(Color.Transparent).fontSize(14)
+          .fontColor($r('app.color.v3_brand')).margin({ top: 8 })
+          .onClick((): void => { this.completeWelcome(); })
+        Text('不登录也能用。登录后可以保存自己的菜谱和照片；饮水、睡眠、运动记录只存本机。')
+          .width('100%').textAlign(TextAlign.Center).fontSize(12).lineHeight(17)
+          .fontColor($r('app.color.v3_muted')).margin({ top: 2 })
+      }
+      .padding({ left: 16, right: 16, top: 40, bottom: 28 })
+      .width('100%').height('100%').backgroundColor($r('app.color.v3_bg'))
+  }
+
   build() {
     Column() {
-      Tabs({ barPosition: BarPosition.End, index: this.currentTab, controller: this.tabsController }) {
+      if (this.showWelcome) {
+        this.welcomeScreen()
+      } else {
+        Tabs({ barPosition: BarPosition.End, index: this.currentTab, controller: this.tabsController }) {
         TabContent() { this.todayTab() }
           .tabBar(this.tabBar({ index: 0, label: '今日', icon: $r('app.media.tab_today') }))
         TabContent() { this.recipesTab() }
@@ -616,11 +723,12 @@ struct Main {
         TabContent() { this.statsTab() }
           .tabBar(this.tabBar({ index: 3, label: '统计', icon: $r('app.media.tab_stats') }))
       }
-      .barHeight(64)
-      .barMode(BarMode.Fixed)
-      .scrollable(false)
-      .animationDuration(200)
-      .onChange((index: number): void => { this.currentTab = index; })
+        .barHeight(64)
+        .barMode(BarMode.Fixed)
+        .scrollable(false)
+        .animationDuration(200)
+        .onChange((index: number): void => { this.currentTab = index; })
+      }
     }
     .width('100%')
     .height('100%')

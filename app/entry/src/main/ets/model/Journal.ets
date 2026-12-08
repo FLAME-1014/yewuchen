@@ -25,6 +25,8 @@ export interface LocalJournalData {
   recipes: CatalogRecipe[];
   cooking: CookingLog[];
   waterGoalMl: number;
+  sleepGoalMinutes?: number;
+  workoutGoalMinutes?: number;
 }
 export interface MealPlan extends IdentifiedRecord {
   day: string;
@@ -45,7 +47,7 @@ export interface Journal {
   // Legacy page callers may omit this section. File writes preserve it.
   local?: LocalJournalData;
 }
-function emptyLocal(): LocalJournalData { return { recipes: [], cooking: [], waterGoalMl: 0 }; }
+function emptyLocal(): LocalJournalData { return { recipes: [], cooking: [], waterGoalMl: 0, sleepGoalMinutes: 480, workoutGoalMinutes: 30 }; }
 export function newJournal(): Journal { return { version: 3, entries: [], meals: [], favorites: [], plans: [], local: emptyLocal() }; }
 export function localData(journal: Journal): LocalJournalData {
   if (!journal.local) { journal.local = emptyLocal(); }
@@ -100,6 +102,8 @@ export function validCookingLog(log: CookingLog): boolean {
 }
 function validLocal(data: LocalJournalData): boolean {
   if (!data || !Number.isSafeInteger(data.waterGoalMl) || data.waterGoalMl < 0 || !Array.isArray(data.recipes) ||
+    (data.sleepGoalMinutes !== undefined && (!Number.isInteger(data.sleepGoalMinutes) || data.sleepGoalMinutes < 240 || data.sleepGoalMinutes > 720 || data.sleepGoalMinutes % 30 !== 0)) ||
+    (data.workoutGoalMinutes !== undefined && (!Number.isInteger(data.workoutGoalMinutes) || data.workoutGoalMinutes < 10 || data.workoutGoalMinutes > 120 || data.workoutGoalMinutes % 5 !== 0)) ||
     !data.recipes.every((r: CatalogRecipe): boolean => validDraft(r) && nonempty(r.id) && r.id.startsWith('local:') && nonempty(r.source)) ||
     !distinct(data.recipes.map((r: CatalogRecipe): string => r.id)) || !Array.isArray(data.cooking) || !data.cooking.every(validCookingLog)) { return false; }
   const keys = data.cooking.map((log: CookingLog): string => log.mealId ? 'meal:' + log.mealId : log.day + ':' + log.slot);
@@ -120,7 +124,11 @@ export function readJournal(text: string): Journal {
     throw new Error('备份中的周计划无效');
   }
   if (data.version < 3) { data.local = emptyLocal(); }
-  else if (!data.local || !validLocal(data.local)) { throw new Error('备份中的菜谱、做菜打卡或饮水目标无效'); }
+  else if (!data.local || !validLocal(data.local)) { throw new Error('备份中的菜谱、做菜打卡或每日目标无效'); }
+  else {
+    data.local.sleepGoalMinutes = data.local.sleepGoalMinutes ?? 480;
+    data.local.workoutGoalMinutes = data.local.workoutGoalMinutes ?? 30;
+  }
   data.version = 3;
   return data;
 }
@@ -128,7 +136,7 @@ export function backupSummary(data: Journal): string {
   const dates = data.entries.map((e: HabitEntry): string => e.day).concat(data.meals.map((m: MealPlan): string => m.day),
     data.plans.map((p: WeekPlan): string => p.day), (data.local?.cooking ?? []).map((log: CookingLog): string => log.day)).sort();
   const range = dates.length ? `${dates[0]} 至 ${dates[dates.length-1]}` : '无日期记录';
-  return `${range}\n生活记录 ${data.entries.length} 条 · 餐食 ${data.meals.length} 份 · 收藏 ${data.favorites.length} 道 · 周计划 ${data.plans.length} 项\n自建菜谱 ${data.local?.recipes.length ?? 0} 道 · 做菜打卡 ${data.local?.cooking.length ?? 0} 条`;
+  return `${range}\n生活记录 ${data.entries.length} 条 · 餐食 ${data.meals.length} 份 · 收藏 ${data.favorites.length} 道 · 周计划 ${data.plans.length} 项\n自建菜谱 ${data.local?.recipes.length ?? 0} 道 · 做菜打卡 ${data.local?.cooking.length ?? 0} 条\n目标：饮水 ${(data.local?.waterGoalMl || 2000) / 1000} L · 睡眠 ${(data.local?.sleepGoalMinutes ?? 480) / 60} 小时 · 运动 ${data.local?.workoutGoalMinutes ?? 30} 分钟`;
 }
 export function newMeal(day: string): MealPlan {
   return { id: uniqueId(), day: day, selected: [], items: [], bought: [], cards: [], step: 0, phase: 'pick' };

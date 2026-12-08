@@ -12,6 +12,19 @@ export interface RecipeSummary {
   ingredients: Ingredient[]
 }
 
+export type PublicDifficulty = 'easy' | 'medium' | 'hard'
+export type PublicMealSlot = 'breakfast' | 'lunch' | 'dinner'
+
+export interface PublicRecipe extends RecipeSummary {
+  category: string
+  difficulty: PublicDifficulty
+  mealSlots: PublicMealSlot[]
+  servings: number
+  timeMinutes: number
+  steps: string[]
+  source: string
+}
+
 export interface Selection {
   recipeId: string
   servings: number
@@ -25,6 +38,13 @@ export interface ShoppingListRequest {
 export interface Catalog {
   recipes: RecipeSummary[]
   contentVersion?: string
+}
+
+export interface PublicRecipeFilters {
+  query: string
+  difficulty: PublicDifficulty | ''
+  mealSlot: PublicMealSlot | ''
+  maxMinutes: number | null
 }
 
 export const maxServings = 12
@@ -47,7 +67,7 @@ function isRecipe(value: unknown): value is RecipeSummary {
 export async function readCatalog(source: 'local' | 'backend'): Promise<Catalog> {
   if (source === 'local') {
     const { default: bundle } = await import('./data/recipes.offline.json')
-    return { recipes: bundle.recipes, contentVersion: bundle.contentVersion }
+    return { recipes: bundle.recipes as PublicRecipe[], contentVersion: bundle.contentVersion }
   }
 
   const body = await requestJson('/recipes')
@@ -55,6 +75,76 @@ export async function readCatalog(source: 'local' | 'backend'): Promise<Catalog>
     throw new Error('本机后端返回的菜谱列表格式有误。')
   }
   return { recipes: body.recipes }
+}
+
+export function filterPublicRecipes(recipes: PublicRecipe[], filters: PublicRecipeFilters): PublicRecipe[] {
+  const query = filters.query.trim().toLocaleLowerCase('zh-CN')
+  return recipes.filter((recipe) => {
+    const searchable = [recipe.name, ...recipe.ingredients.map((ingredient) => ingredient.name)]
+      .join(' ').toLocaleLowerCase('zh-CN')
+    return (!query || searchable.includes(query)) &&
+      (!filters.difficulty || recipe.difficulty === filters.difficulty) &&
+      (!filters.mealSlot || recipe.mealSlots.includes(filters.mealSlot)) &&
+      (filters.maxMinutes === null || recipe.timeMinutes <= filters.maxMinutes)
+  })
+}
+
+function roundedQuantity(quantity: number): number {
+  return Math.round((quantity + Number.EPSILON) * 100) / 100
+}
+
+export function createLocalShoppingList(recipes: PublicRecipe[], selections: Selection[]): Ingredient[] {
+  const combinedSelections = new Map<string, number>()
+  for (const selection of selections) {
+    if (!Number.isInteger(selection.servings) || selection.servings < 1 || selection.servings > maxServings) {
+      throw new Error(`每道菜的目标份数须为 1 至 ${maxServings} 的整数。`)
+    }
+    combinedSelections.set(selection.recipeId, (combinedSelections.get(selection.recipeId) ?? 0) + selection.servings)
+  }
+  const ingredientMap = new Map<string, Ingredient>()
+  for (const [recipeId, servings] of combinedSelections) {
+    const recipe = recipes.find((item) => item.id === recipeId)
+    if (!recipe) throw new Error('所选公共菜谱不存在，无法生成采购清单。')
+    const factor = servings / recipe.servings
+    for (const ingredient of recipe.ingredients) {
+      const key = JSON.stringify([ingredient.name, ingredient.unit])
+      const current = ingredientMap.get(key)
+      if (current) current.quantity += ingredient.quantity * factor
+      else ingredientMap.set(key, {
+        name: ingredient.name,
+        quantity: ingredient.quantity * factor,
+        unit: ingredient.unit,
+      })
+    }
+  }
+  return [...ingredientMap.values()].map((item) => ({ ...item, quantity: roundedQuantity(item.quantity) }))
+}
+
+export interface PrivateShoppingRecipe {
+  id: string
+  servings: number | null
+  ingredients: Array<{ quantity: number | null; unit: string | null; pending?: boolean }>
+}
+
+export function validatePrivateShoppingSelections(
+  selections: Selection[],
+  recipes: PrivateShoppingRecipe[],
+): void {
+  for (const selection of selections) {
+    if (!Number.isInteger(selection.servings) || selection.servings < 1 || selection.servings > maxServings) {
+      throw new Error(`privateSelections 须为 {recipeId, servings} 数组，recipeId 须属于当前账号、servings 须为 1 到 ${maxServings} 的整数`)
+    }
+    const recipe = recipes.find((item) => item.id === selection.recipeId)
+    if (!recipe) continue
+    if (recipe.servings === null) throw new Error(`私有菜谱 ${recipe.id} 不能用于采购：没有基准份数`)
+    if (recipe.ingredients.some((ingredient) => ingredient.pending)) {
+      throw new Error(`私有菜谱 ${recipe.id} 不能用于采购：含待确认配料`)
+    }
+    if (recipe.ingredients.some((ingredient) => ingredient.quantity === null || !ingredient.unit?.trim())) {
+      throw new Error(`私有菜谱 ${recipe.id} 不能用于采购：配料缺少数量或单位`)
+    }
+    if (!recipe.ingredients.length) throw new Error(`私有菜谱 ${recipe.id} 不能用于采购：没有配料`)
+  }
 }
 
 export async function createShoppingList(

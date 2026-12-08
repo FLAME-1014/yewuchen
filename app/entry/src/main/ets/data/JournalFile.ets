@@ -76,9 +76,9 @@ export function updateJournal(folder: string, edit: (journal: Journal) => void):
   return journal;
 }
 
-export async function exportJournal(context: common.UIAbilityContext, journal: Journal): Promise<boolean> {
+export async function exportJournal(context: common.UIAbilityContext, journal: Journal, suggestedName: string = '贪狼化忌备份.json'): Promise<boolean> {
   const document = new picker.DocumentViewPicker(context);
-  const result = await document.save({ newFileNames: ['自我修养备份.json'] });
+  const result = await document.save({ newFileNames: [suggestedName] });
   if (!result.length) { return false; }
   const data = fs.accessSync(context.filesDir + NAME) ? readCurrent(context.filesDir) : readJournal(JSON.stringify(journal));
   const out = fs.openSync(result[0],fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);

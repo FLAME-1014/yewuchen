@@ -20,6 +20,7 @@ export interface AuthAttempt {
 
 const sessionKey = 'yirenshi.web.account-session'
 let authAttempt = 0
+let sessionNotice: 'expired' | 'api-changed' | null = null
 
 export function beginAuthAttempt(): AuthAttempt {
   authAttempt += 1
@@ -50,15 +51,31 @@ export function currentSession(): AccountSession | null {
     const stored = sessionStorage.getItem(sessionKey)
     if (!stored) return null
     const parsed: unknown = JSON.parse(stored)
-    if (!isAccountSession(parsed) || Date.parse(parsed.expiresAt) <= Date.now() ||
-      parsed.apiBaseUrl !== getApiBaseUrl()) {
+    if (!isAccountSession(parsed)) {
       clearSession()
+      return null
+    }
+    if (Date.parse(parsed.expiresAt) <= Date.now()) {
+      clearSession()
+      sessionNotice = 'expired'
+      return null
+    }
+    if (parsed.apiBaseUrl !== getApiBaseUrl()) {
+      clearSession()
+      sessionNotice = 'api-changed'
       return null
     }
     return parsed
   } catch {
+    clearSession()
     return null
   }
+}
+
+export function takeSessionNotice(): 'expired' | 'api-changed' | null {
+  const notice = sessionNotice
+  sessionNotice = null
+  return notice
 }
 
 export function storeSession(

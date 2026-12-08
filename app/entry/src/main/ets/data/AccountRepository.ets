@@ -71,7 +71,7 @@ function checkBaseUrl(baseUrl: string): string {
 }
 
 export class AccountRepository {
-  private readonly baseUrl: string;
+  private baseUrl: string;
   private readonly sessions: AccountSessionController;
   private token: string = '';
   private tokenServiceAddress: string = '';
@@ -90,6 +90,22 @@ export class AccountRepository {
   }
 
   sessionState(): AccountSessionState { return this.sessions.current(); }
+
+  serviceAddress(): string { return this.baseUrl; }
+
+  configureServiceAddress(address: string): void {
+    const nextAddress = checkBaseUrl(address);
+    if (nextAddress === this.baseUrl) { return; }
+    this.baseUrl = nextAddress;
+    this.serviceGeneration = this.sessions.bindServiceAddress(nextAddress);
+    this.controllerRevision = this.sessions.revisionNumber();
+    this.repositoryRevision += 1;
+    this.token = '';
+    this.tokenServiceAddress = '';
+    this.expiresAt = '';
+    this.pendingAuthRevision = -1;
+    this.pendingAuthControllerRevision = -1;
+  }
 
   private async request(path: string, method: http.RequestMethod, body?: Object, token?: string,
     rawBody?: ArrayBuffer, contentType: string = 'application/json', responseType: http.HttpDataType = http.HttpDataType.STRING): Promise<http.HttpResponse> {
@@ -299,6 +315,18 @@ export class AccountRepository {
       });
     const body: AccountShoppingListRequestBody = { selections: selections, privateSelections: privateRequestSelections };
     const raw = await this.privateText('/shopping-list', http.RequestMethod.POST, body, 200);
+    const response = JSON.parse(raw) as AccountShoppingListResponse;
+    if (!response || !Array.isArray(response.items) || !response.items.every(validIngredient)) {
+      throw new Error('采购清单响应格式无效');
+    }
+    return response.items;
+  }
+
+  async calculatePublicShoppingList(selections: RecipeSelection[]): Promise<RecipeIngredient[]> {
+    if (!validShoppingSelections(selections)) { throw new Error('采购菜谱份数须为 1 到 12 的整数'); }
+    const body: { selections: RecipeSelection[] } = { selections: selections };
+    const raw = await this.responseText('/shopping-list', http.RequestMethod.POST, body, undefined, undefined,
+      'application/json', 200);
     const response = JSON.parse(raw) as AccountShoppingListResponse;
     if (!response || !Array.isArray(response.items) || !response.items.every(validIngredient)) {
       throw new Error('采购清单响应格式无效');

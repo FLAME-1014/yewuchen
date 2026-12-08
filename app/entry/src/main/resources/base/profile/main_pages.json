@@ -1,1 +1,1 @@
-{ "src": ["pages/Main", "pages/Today", "pages/Index", "pages/Weekly", "pages/Account"] }
+{ "src": ["pages/Main", "pages/Today", "pages/Index", "pages/Weekly", "pages/Account", "pages/Settings"] }

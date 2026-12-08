@@ -41,6 +41,12 @@ export function generateGroceries(recipes: MealRecipe[], selectedIds: string[], 
 
 function roundQuantity(n: number): number { return Math.round(n * 100) / 100; }
 
+export function shoppingItemsFromIngredients(parts: RecipeIngredient[], source: string): GroceryItem[] {
+  const items: GroceryItem[] = [];
+  for (const part of parts) { addPart(items, part, source, false); }
+  return items;
+}
+
 function addPart(items: GroceryItem[], part: RecipeIngredient, source: string, manual: boolean): void {
   const key = JSON.stringify([part.name, part.unit]);
   let row = items.find((item: GroceryItem): boolean => item.key === key);
