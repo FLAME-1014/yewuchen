@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日常设计评审</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#242823;background:#f8f8f5;font:16px/1.55 Inter,"Microsoft YaHei",sans-serif}main{max-width:980px;padding:44px clamp(18px,4vw,48px);margin:auto}h1{font-size:clamp(29px,5vw,46px);margin:0;letter-spacing:-.045em}p{margin:10px 0}nav{display:flex;gap:1rem;flex-wrap:wrap;margin:22px 0}a{color:#274b68;text-underline-offset:3px}section{border-top:1px solid #cbd0c8;margin-top:26px;padding-top:18px;scroll-margin-top:16px}h2{font-size:24px;margin:0}.pair{display:grid;grid-template-columns:1fr 1fr;gap:clamp(10px,4vw,45px)}figure{margin:12px 0 0}figcaption{margin:0 0 9px;font-weight:620}img{width:100%;max-width:375px;height:auto;display:block;border:1px solid #d5d7d3;border-radius:14px}.source{display:inline-block;margin:8px 0 14px;font-size:14px}footer{color:#596059;font-size:13px;margin:24px 0}button{font:inherit;color:inherit;cursor:pointer;border-radius:6px;border:1px solid #b9c3b7;background:white;padding:5px 12px}.toggle{display:none}button[aria-pressed=true]{background:#293d32;color:white}@media(max-width:640px){.toggle{display:flex;gap:8px}.pair{display:block}figure{max-width:375px}body[data-show=a] .b,body[data-show=b] .a{display:none}}
+</style><body data-show="a"><main>
+<h1>一天，两个设计方向</h1><p>A 用冷灰蓝分区，晚餐与饮水可以分别操作。B 用暖色突出一餐，做菜时只展开当前一步。</p>
+<nav aria-label="查看场景"><a href="#today">今天首页</a><a href="#steps">菜谱步骤</a><a href="#water">饮水快记</a></nav>
+<div class="toggle" aria-label="选择方向"><button data-theme="a" aria-pressed="true">看 A 稿</button><button data-theme="b" aria-pressed="false">看 B 稿</button></div>
+<div id="screens"></div>
+<footer>Claude 提出两案的视觉与操作取舍，中控完成本版 SVG 制作。六张均为静态设计稿，点开源稿可查看活文字和分组。</footer></main>
+<script>
+const scenes = [['today','今天首页'],['steps','菜谱步骤'],['water','饮水快记']];
+const themes = [['a','A · 冷灰蓝'],['b','B · 暖色']];
+document.getElementById('screens').innerHTML = scenes.map(([scene,title]) => `<section id="${scene}"><h2>${title}</h2><div class="pair">${themes.map(([key,label])=>`<figure class="${key}"><figcaption>${label}</figcaption><a href="${key}-${scene}.svg"><img width="375" height="812" src="${key}-${scene}.svg" alt="${label}，${title}"></a><a class="source" href="${key}-${scene}.svg">打开 SVG 源稿</a></figure>`).join('')}</div></section>`).join('');
+for(const button of document.querySelectorAll('[data-theme]')) button.onclick=()=>{document.body.dataset.show=button.dataset.theme;for(const option of document.querySelectorAll('[data-theme]')) option.setAttribute('aria-pressed',String(option===button));};
+</script></body></html>

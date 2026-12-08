@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">一人食</string>
+    <string name="pick_recipes">选菜</string>
+    <string name="shopping_list">采购清单</string>
+    <string name="edit_selection">返回修改选菜</string>
+    <string name="generate_list">生成采购清单</string>
+    <string name="generate_selected">生成采购清单（%1$d 道菜）</string>
+    <string name="select_serving">选 1 份</string>
+    <string name="select_recipe">选 1 份%1$s</string>
+    <string name="servings_count">%1$d 份</string>
+    <string name="add_serving">%1$s，加一份</string>
+    <string name="remove_serving">%1$s，减一份</string>
+    <string name="remove_recipe">移除%1$s</string>
+    <string name="quantity_with_unit">%1$s %2$s</string>
+    <string name="catalog_unavailable">随包菜谱无法读取，请重新安装应用。</string>
+</resources>

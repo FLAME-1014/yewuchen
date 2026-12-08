@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生活 App · 设置</title>
+<!--
+  生成依据（hmos-design-visual-mobile + UI设计研发与评审规范 v1.0）
+  Reference：0.governance/HarmonyOS Design.md、icon_role.md、hmsymbol-map.json；
+             2.theme/harmony-tokens.css、mobile-scale.css；3.component/statusbar.md、titlebar.md（secondary）、list.md、button.md、divider.md、a11y；
+             4.template/statusbar-tem.html、titlebar-tem.html、list-tem.html、button-tem.html、aibottombar-tem.html。
+  版本：v1（2026-12-08）。设置全页，替代冻结稿里的「设置与帮助」半屏；目标步进与三条规则沿用冻结稿。
+-->
+<style>
+  /* ---------- HMSymbol 字体 ---------- */
+  @font-face {
+    font-family: "HMSymbol";
+    font-display: swap;
+    font-style: normal;
+    font-weight: 400;
+    src: url("assets/HMSymbolVF_1.ttf") format("truetype");
+  }
+
+  :root {
+    --harmony-padding-level4: 8px;
+    --harmony-padding-level6: 12px;
+    --harmony-padding-level8: 16px;
+    --harmony-corner-radius-level8: 16px;
+    --harmony-corner-radius-level10: 20px;
+    --harmony-control-height-40: 40px;
+    --harmony-control-height-56: 56px;
+    --harmony-page-canvas-width-mobile: 360px;
+    --harmony-page-padding-mobile: 16px;
+    --harmony-page-content-width-mobile: 328px;
+    --harmony-section-gap-mobile: 16px;
+
+    /* V3 亮色 */
+    --v3-page: rgba(241, 243, 245, 1);
+    --v3-surface: rgba(255, 255, 255, 1);
+    --v3-ink: rgba(26, 26, 26, 1);
+    --v3-muted: rgba(91, 100, 112, 1);
+    --v3-brand: rgba(10, 89, 247, 1);
+    --v3-on-brand: rgba(255, 255, 255, 1);
+    --v3-divider: rgba(226, 229, 234, 1);
+    --v3-tint: rgba(243, 244, 246, 1);
+    --v3-success: rgba(31, 122, 69, 1);
+    --v3-success-bg: rgba(231, 245, 238, 1);
+    --v3-info-bg: rgba(234, 241, 255, 1);
+    --v3-focus: rgba(10, 89, 247, 1);
+    --v3-text-link: rgba(10, 89, 247, 1);
+
+    --v3-water: #4A90E2;
+    --v3-sleep: #8B7CF6;
+    --v3-run: #34C759;
+
+    --v3-danger: rgba(179, 38, 30, 1);
+    --v3-on-danger: rgba(255, 255, 255, 1);
+    --v3-danger-bg: rgba(249, 235, 234, 1);
+    --v3-danger-border: rgba(179, 38, 30, 1);
+    --v3-field-border: rgba(0, 0, 0, 0.55);
+
+    --v3-body: rgba(232, 234, 236, 1);
+    --v3-body-ink: rgba(23, 26, 31, 1);
+    --v3-body-muted: rgba(74, 83, 97, 1);
+    --v3-body-line: rgba(0, 0, 0, 0.12);
+
+    --v3-ease: cubic-bezier(.2, .8, .2, 1);
+    --v3-font: "HarmonyOS Sans SC", "HarmonyOS Sans", "Harmony HeiTi", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+
+    --titlebar-normal-bg-gradient: linear-gradient(
+      to bottom,
+      rgba(241, 243, 245, 0.8) 0%, rgba(241, 243, 245, 0.8) 30%,
+      rgba(241, 243, 245, 0.79) 38.5%, rgba(241, 243, 245, 0.74) 51.1%,
+      rgba(241, 243, 245, 0.65) 59.3%, rgba(241, 243, 245, 0.53) 67.5%,
+      rgba(241, 243, 245, 0.32) 76.4%, rgba(241, 243, 245, 0.12) 85.7%,
+      rgba(241, 243, 245, 0) 100%
+    );
+    --titlebar-normal-mask: linear-gradient(
+      to bottom,
+      #000 0%, #000 30%, rgba(0,0,0,.9875) 38.5%, rgba(0,0,0,.925) 51.1%,
+      rgba(0,0,0,.8125) 59.3%, rgba(0,0,0,.6625) 67.5%, rgba(0,0,0,.4) 76.4%,
+      rgba(0,0,0,.15) 85.7%, rgba(0,0,0,0) 100%
+    );
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--v3-body); color: var(--v3-body-ink); font-family: var(--v3-font); -webkit-font-smoothing: antialiased; }
+
+  .hm { font-family: "HMSymbol", "HarmonyOS Sans SC", sans-serif; font-style: normal; font-weight: 400; line-height: 1; display: inline-flex; align-items: center; justify-content: center; flex: none; color: currentColor; }
+  .hm-14 { font-size: 14px; width: 14px; height: 14px; }
+  .hm-16 { font-size: 16px; width: 16px; height: 16px; }
+  .hm-24 { font-size: 24px; width: 24px; height: 24px; }
+
+  /* ---------- 外部画布 ---------- */
+  .page-head { max-width: 1120px; margin: 0 auto; padding: 34px 24px 4px; }
+  .page-head h1 { margin: 0 0 10px; font-size: 22px; letter-spacing: .2px; color: var(--v3-body-ink); }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .badge { font-size: 11px; font-weight: 500; padding: 3px 9px; border-radius: 999px; background: var(--v3-info-bg); color: var(--v3-brand); }
+  .badge.g { background: var(--v3-success-bg); color: var(--v3-success); }
+  .badge.n { background: var(--v3-tint); color: var(--v3-body-muted); }
+  .page-head p { margin: 0; max-width: 860px; font-size: 13px; line-height: 1.75; color: var(--v3-body-muted); }
+  .page-head b { color: var(--v3-body-ink); }
+  .state-bar { max-width: 1120px; margin: 0 auto; padding: 6px 24px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .state-bar .state-label { font-size: 12px; color: var(--v3-body-muted); margin-right: 2px; }
+  .state-btn { height: 34px; padding: 0 12px; border: 1px solid var(--v3-body-line); border-radius: 17px; background: var(--v3-surface); color: var(--v3-body-muted); font-family: inherit; font-size: 12px; cursor: pointer; }
+  .state-btn.is-on { background: var(--v3-brand); border-color: var(--v3-brand); color: var(--v3-on-brand); }
+  .gallery { max-width: 1120px; margin: 0 auto; padding: 26px 24px 8px; display: flex; flex-wrap: wrap; gap: 36px; justify-content: center; align-items: flex-start; }
+  .col { width: 360px; }
+  .col-label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; font-size: 14px; font-weight: 600; color: var(--v3-body-ink); }
+  .col-label small { font-size: 11px; font-weight: 400; color: var(--v3-body-muted); }
+  footer { max-width: 1120px; margin: 0 auto; padding: 8px 24px 44px; font-size: 12px; line-height: 1.9; color: var(--v3-body-muted); }
+  footer b { color: var(--v3-body-ink); }
+  .fineprint { max-width: 860px; }
+  @media (max-width: 430px) {
+    .gallery { padding: 16px 12px 0; gap: 26px; }
+    .page-head { padding: 24px 16px 0; }
+    .state-bar { padding: 6px 16px 0; }
+    .col { width: 100%; max-width: 360px; }
+    footer { padding: 6px 16px 36px; }
+  }
+
+  /* ---------- 手机画布 ---------- */
+  .phone {
+    position: relative; width: 360px; height: 792px; border-radius: 40px; overflow: hidden;
+    background: var(--v3-page);
+    box-shadow: 0 28px 60px rgba(20, 25, 35, .20), 0 0 0 1px rgba(255, 255, 255, .65) inset;
+    font-size: 14px; color: var(--v3-ink); isolation: isolate;
+  }
+
+  .screen { position: absolute; inset: 0; }
+
+  /* ---------- 状态栏 ---------- */
+  .harmony-statusbar { position: relative; z-index: 1; width: 360px; height: 36px; padding: 8px 24px; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; flex: none; }
+  .harmony-statusbar-light { background: transparent; color: rgba(0, 0, 0, .898); }
+  .harmony-statusbar-time { width: 40px; min-width: 40px; font-size: 15px; line-height: 20px; font-weight: 500; white-space: nowrap; }
+  .harmony-statusbar-icons { width: 96px; height: 13px; position: relative; flex: 0 0 auto; }
+  .harmony-statusbar-icon { position: absolute; display: block; background-repeat: no-repeat; background-position: center; background-size: contain; }
+  .harmony-statusbar-icon-wifi { left: 0.401px; top: calc(50% + 0.296px); width: 15.344px; height: 12.001px; background-image: var(--statusbar-wifi-icon); }
+  .harmony-statusbar-icon-single-card { left: 21.398px; top: calc(50% + 0.297px); width: 21.5px; height: 12px; background-image: var(--statusbar-single-card-icon); }
+  .harmony-statusbar-icon-dual-card { left: 47.398px; top: calc(50% + 0.297px); width: 17.5px; height: 12px; background-image: var(--statusbar-dual-card-icon); }
+  .harmony-statusbar-icon-battery { left: 70.25px; top: 50%; width: 25.75px; height: 13px; background-image: var(--statusbar-battery-icon); }
+  .harmony-statusbar-light {
+    --statusbar-wifi-icon: url("assets/statusbar-wifi-light.png");
+    --statusbar-single-card-icon: url("assets/statusbar-single-card-light.png");
+    --statusbar-dual-card-icon: url("assets/statusbar-dual-card-light.png");
+    --statusbar-battery-icon: url("assets/statusbar-battery-light.png");
+  }
+
+  /* ---------- titlebar：secondary ---------- */
+  .harmony-titlebar { position: absolute; top: 0; left: 0; right: 0; z-index: 10; height: 124px; pointer-events: none; color: var(--v3-ink); }
+  .harmony-titlebar::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: var(--titlebar-normal-bg-gradient);
+    backdrop-filter: blur(12px) saturate(1.2); -webkit-backdrop-filter: blur(12px) saturate(1.2);
+    -webkit-mask-image: var(--titlebar-normal-mask); mask-image: var(--titlebar-normal-mask);
+  }
+  .harmony-titlebar__content { position: relative; height: 88px; background: var(--v3-bg); }
+  .harmony-titlebar__leading {
+    position: absolute; left: 16px; top: 8px; width: 40px; height: 40px; padding: 0;
+    border: 0; border-radius: 50%; pointer-events: auto; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--v3-ink); background: rgba(255, 255, 255, .88);
+    box-shadow: 0 8px 48px rgba(0, 0, 0, .08), inset 0 0.5px 0.75px rgba(255, 255, 255, .7), inset 0 -0.5px 0.5px rgba(255, 255, 255, .3);
+    backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  }
+  .harmony-titlebar__leading:hover { background: rgba(255, 255, 255, .96); }
+  .harmony-titlebar__leading:active { background: rgba(0, 0, 0, .098); }
+  .harmony-titlebar__leading::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; } /* 触控 44 */
+  .harmony-titlebar__title { position: absolute; left: 66px; top: 7px; width: 232px; height: 27px; margin: 0; font-size: 20px; line-height: 27px; font-weight: 700; color: var(--v3-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .harmony-titlebar__subtitle { position: absolute; left: 66px; top: 36px; width: 232px; height: 19px; margin: 0; font-size: 14px; line-height: 19px; font-weight: 400; color: var(--v3-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ---------- 内容滚动层 ---------- */
+  .layout-content { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; padding: 124px 16px 44px; display: flex; flex-direction: column; gap: 16px; }
+  .layout-content::-webkit-scrollbar { display: none; }
+
+  .group { display: flex; flex-direction: column; gap: 6px; }
+  .subhead { margin: 0 2px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--v3-muted); }
+  .card { background: var(--v3-surface); border-radius: var(--harmony-corner-radius-level10); box-shadow: 0 2px 8px rgba(0, 0, 0, .03); overflow: hidden; }
+
+  /* ---------- 列表行（list 2lines / single） ---------- */
+  .row {
+    position: relative; display: flex; align-items: center; gap: 10px; width: 100%;
+    min-height: 64px; padding: 10px 12px 10px 16px; border: 0; background: none;
+    font-family: inherit; text-align: left; color: var(--v3-ink); cursor: pointer;
+  }
+  .row--single { min-height: 48px; padding-top: 12px; padding-bottom: 12px; }
+  .row:hover { background: rgba(0, 0, 0, .027); }
+  .row:active { background: rgba(0, 0, 0, .055); }
+  .row:focus-visible { outline-offset: -2px; }
+  .row-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .row-title { font-size: 16px; line-height: 22px; font-weight: 500; color: var(--v3-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-title--danger { color: var(--v3-danger); }
+  .row-aux { font-size: 14px; line-height: 19px; color: var(--v3-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chev { width: 12px; height: 24px; font-size: 12px; line-height: 24px; color: var(--v3-muted); flex: none; transition: transform .18s var(--v3-ease); }
+  .row[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .card > .row + .row::before,
+  .card > .panel + .row::before { content: ""; position: absolute; left: 16px; right: 16px; top: 0; height: 1px; background: var(--v3-divider); }
+
+  /* ---------- 展开面板 ---------- */
+  .panel { padding: 0 16px 14px; }
+  .panel-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .btn-small { position: relative; min-width: 72px; height: 28px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--v3-brand); color: var(--v3-on-brand); font-family: inherit; font-size: 14px; line-height: 1; font-weight: 500; cursor: pointer; }
+  .btn-small::after { content: ""; position: absolute; left: 0; right: 0; top: -8px; bottom: -8px; } /* 触控高度补到 44 */
+  .btn-small:hover { opacity: .9; }
+  .btn-small--danger { background: var(--v3-danger); color: var(--v3-on-danger); }
+  .btn-text { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--v3-text-link); font-family: inherit; font-size: 14px; cursor: pointer; }
+  .btn-text:hover { opacity: .85; }
+  .panel-note { margin: 0; font-size: 13px; line-height: 19px; color: var(--v3-muted); }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field-box {
+    display: flex; align-items: center; min-height: 56px; padding: 0 16px;
+    background: var(--v3-tint); border-radius: var(--harmony-corner-radius-level8);
+    box-shadow: inset 0 0 0 1px var(--v3-field-border);
+    transition: box-shadow .15s var(--v3-ease);
+  }
+  .field-box:focus-within { box-shadow: inset 0 0 0 2px var(--v3-focus); }
+  .field.is-invalid .field-box, .field.is-invalid .field-box:focus-within { box-shadow: inset 0 0 0 2px var(--v3-danger-border); }
+  .field-input { flex: 1; min-width: 0; height: 54px; border: 0; background: none; outline: none; font-family: inherit; font-size: 16px; line-height: 22px; color: var(--v3-ink); caret-color: var(--v3-brand); }
+  .field-input::placeholder { color: var(--v3-muted); }
+  .field-help { margin: 0; font-size: 12px; line-height: 17px; color: var(--v3-muted); }
+  .field-error { display: none; align-items: flex-start; gap: 4px; margin: 0; font-size: 12px; line-height: 17px; color: var(--v3-danger); }
+  .field-error .hm { margin-top: 1px; }
+  .field.is-invalid .field-help { display: none; }
+  .field.is-invalid .field-error { display: flex; }
+
+  /* ---------- 提示条 ---------- */
+  .banner { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: var(--harmony-corner-radius-level8); font-size: 13px; line-height: 19px; }
+  .banner-error { background: var(--v3-danger-bg); color: var(--v3-ink); }
+  .banner-error .hm { color: var(--v3-danger); }
+
+  /* ---------- 每日目标 ---------- */
+  .goal-row { display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 10px 12px 10px 16px; position: relative; }
+  .goal-row + .goal-row::before { content: ""; position: absolute; left: 16px; right: 16px; top: 0; height: 1px; background: var(--v3-divider); }
+  .dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+  .dot--water { background: var(--v3-water); }
+  .dot--sleep { background: var(--v3-sleep); }
+  .dot--run { background: var(--v3-run); }
+  .goal-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .goal-name { flex: none; min-width: 0; font-size: 16px; line-height: 22px; font-weight: 500; color: var(--v3-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .goal-range { font-size: 11px; line-height: 15px; color: var(--v3-muted); }
+  .goal-foot { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 4px 12px 4px 16px; border-top: 1px solid var(--v3-divider); }
+  .goal-auto { font-size: 12px; color: var(--v3-muted); }
+  .privacy-note { margin: 6px 4px 12px; font-size: 12px; line-height: 1.7; color: var(--v3-muted); }
+  .stepper { width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .05); color: var(--v3-ink); font-family: inherit; font-size: 20px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .stepper:hover:not(:disabled) { background: rgba(0, 0, 0, .08); }
+  .stepper:disabled { opacity: .35; cursor: not-allowed; }
+  .goal-value { min-width: 64px; text-align: right; font-size: 14px; line-height: 19px; font-variant-numeric: tabular-nums; color: var(--v3-muted); }
+
+  /* ---------- 恢复确认 ---------- */
+  .restore-warn { margin: 0 0 6px; font-size: 16px; line-height: 22px; font-weight: 600; color: var(--v3-danger); }
+  .restore-summary { margin: 0; font-size: 12px; line-height: 1.8; color: var(--v3-muted); white-space: pre-line; font-variant-numeric: tabular-nums; }
+
+  /* ---------- 规则 ---------- */
+  .card--rules { padding: 14px 16px; }
+  .rules { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.8; color: var(--v3-muted); }
+  .rules li + li { margin-top: 4px; }
+
+  /* ---------- 轻提示 ---------- */
+  .toast {
+    position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 30;
+    max-width: 300px; padding: 8px 14px; border-radius: 18px;
+    background: rgba(26, 26, 26, .92); color: #fff; font-size: 13px; line-height: 19px; text-align: center;
+  }
+
+  /* ---------- 底部系统条 ---------- */
+  .harmony-aibottombar { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; z-index: 10; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .harmony-aibottombar-indicator { width: 112px; height: 5px; border-radius: 2.5px; background: rgba(0, 0, 0, .2); }
+
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--v3-focus); outline-offset: 2px; }
+  .field-input:focus-visible { outline: none; }
+
+  /* ---------- 深色 ---------- */
+  .phone.theme-dark {
+    --v3-page: rgba(12, 16, 22, 1);
+    --v3-surface: rgba(21, 28, 36, 1);
+    --v3-ink: rgba(242, 245, 248, 1);
+    --v3-muted: rgba(160, 168, 179, 1);
+    --v3-brand: rgba(31, 95, 204, 1);
+    --v3-divider: rgba(42, 51, 64, 1);
+    --v3-tint: rgba(31, 40, 50, 1);
+    --v3-success: rgba(110, 231, 160, 1);
+    --v3-success-bg: rgba(23, 52, 37, 1);
+    --v3-info-bg: rgba(21, 42, 69, 1);
+    --v3-focus: rgba(142, 197, 255, 1);
+    --v3-text-link: rgba(142, 197, 255, 1);
+    --v3-water: #5AA9FF;
+    --v3-sleep: #A78BFA;
+    --v3-run: #30D158;
+    --v3-danger: rgba(255, 138, 128, 1);
+    --v3-on-danger: rgba(43, 14, 11, 1);
+    --v3-danger-bg: rgba(61, 24, 22, 1);
+    --v3-danger-border: rgba(255, 138, 128, 1);
+    --v3-field-border: rgba(255, 255, 255, 0.55);
+    --titlebar-normal-bg-gradient: linear-gradient(
+      to bottom,
+      rgba(12, 16, 22, 0.8) 0%, rgba(12, 16, 22, 0.8) 30%,
+      rgba(12, 16, 22, 0.79) 38.5%, rgba(12, 16, 22, 0.74) 51.1%,
+      rgba(12, 16, 22, 0.65) 59.3%, rgba(12, 16, 22, 0.53) 67.5%,
+      rgba(12, 16, 22, 0.32) 76.4%, rgba(12, 16, 22, 0.12) 85.7%,
+      rgba(12, 16, 22, 0) 100%
+    );
+    background: var(--v3-page);
+  }
+  .phone.theme-dark .harmony-statusbar-light {
+    --statusbar-wifi-icon: url("assets/statusbar-wifi-dark.png");
+    --statusbar-single-card-icon: url("assets/statusbar-single-card-dark.png");
+    --statusbar-dual-card-icon: url("assets/statusbar-dual-card-dark.png");
+    --statusbar-battery-icon: url("assets/statusbar-battery-dark.png");
+    color: rgba(255, 255, 255, 1);
+  }
+  .phone.theme-dark .harmony-titlebar__leading { background: rgba(32, 38, 47, .88); color: var(--v3-ink); }
+  .phone.theme-dark .harmony-titlebar__leading:hover { background: rgba(44, 52, 63, .96); }
+  .phone.theme-dark .stepper { background: rgba(255, 255, 255, .08); }
+  .phone.theme-dark .stepper:hover:not(:disabled) { background: rgba(255, 255, 255, .14); }
+  .phone.theme-dark .row:hover { background: rgba(255, 255, 255, .04); }
+  .phone.theme-dark .row:active { background: rgba(255, 255, 255, .08); }
+  .phone.theme-dark .toast { background: rgba(242, 245, 248, .94); color: rgba(12, 16, 22, 1); }
+  .phone.theme-dark .harmony-aibottombar-indicator { background: rgba(255, 255, 255, .5); }
+
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <h1>生活 App · V3 · 设置</h1>
+  <div class="badges">
+    <span class="badge">HarmonyOS 原生壳与 tokens</span>
+    <span class="badge n">来源：冻结稿「设置与帮助」+ 真实备份能力</span>
+    <span class="badge g">两态与暗色已画</span>
+  </div>
+  <p>设置全页，替代冻结稿里的半屏：<b>账号</b>（未登录 / 已登录两种，账号页见 <code>auth-v3-native.html</code>）、<b>每日目标</b>（饮水 / 睡眠 / 运动，步进与上限沿用冻结稿）、<b>备份与恢复</b>（真实文件「贪狼化忌备份.json」与真实的备份摘要格式）、<b>规则</b>（三条原文）。饮水目标在真实工程里已存进本机（<code>Journal.local.waterGoalMl</code>）；睡眠与运动目标目前只在设计稿里，工程模型还没有对应字段。</p>
+</header>
+
+<div class="state-bar" role="group" aria-label="状态预览（评审夹具）">
+  <span class="state-label">状态预览</span>
+  <button class="state-btn is-on" data-state="default">默认</button>
+  <button class="state-btn" data-state="server">改服务地址</button>
+  <button class="state-btn" data-state="restore">恢复确认</button>
+  <button class="state-btn" data-state="export-fail">导出失败</button>
+  <button class="state-btn" data-state="logout">退出确认</button>
+  <button class="state-btn" data-state="dark">暗色</button>
+</div>
+
+<main class="gallery">
+  <section class="col">
+    <div class="col-label">未登录 <small>本机记录照常使用</small></div>
+    <div class="phone" aria-label="设置页示意：未登录"></div>
+  </section>
+  <section class="col">
+    <div class="col-label">已登录 <small>可退出登录</small></div>
+    <div class="phone" data-signed-in aria-label="设置页示意：已登录"></div>
+  </section>
+</main>
+
+<footer>
+  <div class="fineprint">
+    <b>真实来源：</b>备份行文案与恢复确认流程取 <code>Today.ets</code> 备份页（导出备份文件 / 选择备份文件 / 将整体替换本机资料 / 确认整体恢复 / 取消恢复；已导出备份 / 无法读取备份，原数据已保留 / 未能导出备份 / 已恢复备份）；备份摘要取 <code>Journal.backupSummary</code> 的三行格式（日期范围 / 生活记录·餐食·收藏·周计划 / 自建菜谱·做菜打卡）。账号行与 <b>账号页</b>对应 <code>backend/CONTRACT.md</code> 账号与会话：30 天会话、退出仅清会话，健康记录始终只存本机。<b>演示数据：</b>用户名、日期与数量为合成样例；摘要日期按 30 天会话从 2026-12-08 登录推算。状态预览按钮是评审夹具，不是产品 UI。
+  </div>
+</footer>
+
+<template id="screen-tpl">
+  <div class="screen">
+    <div class="harmony-titlebar harmony-titlebar--secondary" data-component="titlebar" data-figma-node-id="36:1715">
+      <div class="harmony-statusbar harmony-statusbar-light" data-component="statusbar" data-figma-node-id="36:3656">
+        <span class="harmony-statusbar-time">9:41</span>
+        <span class="harmony-statusbar-icons" aria-hidden="true">
+          <i class="harmony-statusbar-icon harmony-statusbar-icon-wifi"></i>
+          <i class="harmony-statusbar-icon harmony-statusbar-icon-single-card"></i>
+          <i class="harmony-statusbar-icon harmony-statusbar-icon-dual-card"></i>
+          <i class="harmony-statusbar-icon harmony-statusbar-icon-battery"></i>
+        </span>
+      </div>
+      <div class="harmony-titlebar__content">
+        <button class="harmony-titlebar__leading js-back" aria-label="返回今日"><span class="hm hm-24">&#xF00DA;</span></button>
+        <h2 class="harmony-titlebar__title">设置</h2>
+        <p class="harmony-titlebar__subtitle">目标、账号与备份</p>
+      </div>
+    </div>
+
+    <div class="layout-content" tabindex="0" aria-label="设置内容，可滚动">
+      <section class="group" aria-label="账号">
+        <h2 class="subhead">账号</h2>
+        <div class="card">
+          <button class="row js-account">
+            <span class="row-text">
+              <span class="row-title">账号与登录</span>
+              <span class="row-aux js-account-aux">未登录 · 登录后可以保存自己的菜谱</span>
+            </span>
+            <span class="hm chev">&#xF00D9;</span>
+          </button>
+          <button class="row js-server-row" aria-expanded="false">
+            <span class="row-text">
+              <span class="row-title">同步服务地址</span>
+              <span class="row-aux js-server-value">http://127.0.0.1:3001</span>
+            </span>
+            <span class="hm chev">&#xF00DB;</span>
+          </button>
+          <div class="panel js-server-panel" hidden>
+            <div class="field js-field" data-field="server">
+              <div class="field-box">
+                <input class="field-input js-server-input" type="url" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" aria-label="服务地址" placeholder="http://192.168.1.10:3001">
+              </div>
+              <p class="field-help">仅同步自建菜谱与照片；饮水、睡眠、运动记录不离开本机。</p>
+              <p class="field-error" role="alert"><span class="hm hm-14">&#xF0109;</span><span class="js-field-error">服务地址须以 http:// 或 https:// 开头</span></p>
+              <div class="panel-actions">
+                <button class="btn-small js-save-server">保存地址</button>
+              </div>
+            </div>
+          </div>
+          <button class="row row--single js-logout-row" aria-expanded="false" hidden>
+            <span class="row-text"><span class="row-title row-title--danger">退出登录</span></span>
+          </button>
+          <div class="panel js-logout-panel" hidden>
+            <p class="panel-note">退出后记录仍在本机；自己导入的菜谱保留在服务端。</p>
+            <div class="panel-actions">
+              <button class="btn-small btn-small--danger js-confirm-logout">确认退出登录</button>
+              <button class="btn-text js-cancel-logout">取消</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="group" aria-label="每日目标">
+        <h2 class="subhead">每日目标</h2>
+        <div class="card">
+          <div class="goal-row">
+            <span class="dot dot--water" aria-hidden="true"></span>
+            <span class="goal-text"><span class="goal-name">饮水目标</span><span class="goal-range">0.5–5 L</span></span>
+            <button class="stepper js-step" data-goal="water" data-delta="-0.25" aria-label="减少饮水目标">−</button>
+            <span class="goal-value js-goal-value" data-goal="water" aria-live="polite">2 L</span>
+            <button class="stepper js-step" data-goal="water" data-delta="0.25" aria-label="增加饮水目标">＋</button>
+          </div>
+          <div class="goal-row">
+            <span class="dot dot--sleep" aria-hidden="true"></span>
+            <span class="goal-text"><span class="goal-name">睡眠目标</span><span class="goal-range">4–12 小时</span></span>
+            <button class="stepper js-step" data-goal="sleep" data-delta="-0.5" aria-label="减少睡眠目标">−</button>
+            <span class="goal-value js-goal-value" data-goal="sleep" aria-live="polite">8 小时</span>
+            <button class="stepper js-step" data-goal="sleep" data-delta="0.5" aria-label="增加睡眠目标">＋</button>
+          </div>
+          <div class="goal-row">
+            <span class="dot dot--run" aria-hidden="true"></span>
+            <span class="goal-text"><span class="goal-name">运动目标</span><span class="goal-range">10–120 分钟</span></span>
+            <button class="stepper js-step" data-goal="workout" data-delta="-5" aria-label="减少运动目标">−</button>
+            <span class="goal-value js-goal-value" data-goal="workout" aria-live="polite">30 分钟</span>
+            <button class="stepper js-step" data-goal="workout" data-delta="5" aria-label="增加运动目标">＋</button>
+          </div>
+          <div class="goal-foot"><button class="link-btn js-reset-goals">恢复默认目标</button><span class="goal-auto">修改即保存</span></div>
+        </div>
+      </section>
+
+      <section class="group" aria-label="备份与恢复">
+        <h2 class="subhead">备份与恢复</h2>
+        <div class="banner banner-error js-export-error" role="alert" hidden>
+          <span class="hm hm-16">&#xF0109;</span>
+          <span>未能导出备份</span>
+        </div>
+        <div class="card">
+          <button class="row js-export">
+            <span class="row-text">
+              <span class="row-title">导出备份文件</span>
+              <span class="row-aux">保存为「贪狼化忌备份.json」</span>
+            </span>
+          </button>
+          <button class="row js-restore-row" aria-expanded="false">
+            <span class="row-text">
+              <span class="row-title">从备份恢复</span>
+              <span class="row-aux">选择备份文件，整体替换本机资料</span>
+            </span>
+            <span class="hm chev">&#xF00DB;</span>
+          </button>
+          <div class="panel js-restore-panel" hidden>
+            <p class="panel-note">第 1 步 · 选择备份文件（.json）</p>
+            <div class="panel-actions">
+              <button class="btn-small js-pick-backup">选择备份文件</button>
+            </div>
+            <div class="js-restore-confirm" hidden>
+              <p class="restore-warn">第 2 步 · 将整体替换本机资料</p>
+              <p class="restore-summary">已选择：贪狼化忌备份.json
+2026-11-09 至 2026-12-08
+生活记录 42 条 · 餐食 12 份 · 收藏 3 道 · 周计划 4 项
+自建菜谱 5 道 · 做菜打卡 9 条</p>
+              <div class="panel-actions">
+                <button class="btn-small btn-small--danger js-confirm-restore">确认整体恢复</button>
+                <button class="btn-text js-cancel-restore">取消恢复</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <p class="privacy-note">记录只存本机；登录只同步自建菜谱与照片，退出不影响本机数据。</p>
+
+      <section class="group" aria-label="规则">
+        <h2 class="subhead">规则</h2>
+        <div class="card card--rules">
+          <ul class="rules">
+            <li>自炊按早/午/晚去重，一天最多三格。</li>
+            <li>连续天数按当天至少一餐自炊累计。</li>
+            <li>睡眠保存会覆盖昨晚记录，差异超过 30 分钟需二次确认。</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    <div class="harmony-aibottombar" data-component="aibottombar" data-figma-node-id="36:3882" aria-hidden="true">
+      <div class="harmony-aibottombar-indicator"></div>
+    </div>
+
+    <div class="toast js-toast" role="status" aria-live="polite" hidden><span class="js-toast-text"></span></div>
+  </div>
+</template>
+
+<script>
+(function () {
+  var tpl = document.getElementById('screen-tpl');
+  var phones = Array.prototype.slice.call(document.querySelectorAll('.phone'));
+  phones.forEach(function (phone) { phone.appendChild(tpl.content.cloneNode(true)); });
+
+  var DEFAULT_SERVER = 'http://127.0.0.1:3001';
+  var GOAL_BOUNDS = { water: [0.5, 5], sleep: [4, 12], workout: [10, 120] };
+
+  function q(phone, sel) { return phone.querySelector(sel); }
+  function qa(phone, sel) { return Array.prototype.slice.call(phone.querySelectorAll(sel)); }
+
+  function demo(phone) {
+    if (!phone._demo) {
+      phone._demo = {
+        signedIn: phone.hasAttribute('data-signed-in'),
+        server: DEFAULT_SERVER,
+        goals: { water: 2, sleep: 8, workout: 30 }
+      };
+    }
+    return phone._demo;
+  }
+
+  function fmtGoal(goal, v) {
+    if (goal === 'water') return (Math.round(v * 100) / 100) + ' L';
+    if (goal === 'sleep') return (Math.round(v * 10) / 10) + ' 小时';
+    return Math.round(v) + ' 分钟';
+  }
+
+  function render(phone) {
+    var d = demo(phone);
+    q(phone, '.js-account-aux').textContent = d.signedIn ? 'yewuchen · 会话有效至 2027-01-07' : '未登录 · 登录后可以保存自己的菜谱';
+    q(phone, '.js-logout-row').hidden = !d.signedIn;
+    q(phone, '.js-server-value').textContent = d.server;
+    Object.keys(d.goals).forEach(function (goal) {
+      var value = q(phone, '.js-goal-value[data-goal="' + goal + '"]');
+      value.textContent = fmtGoal(goal, d.goals[goal]);
+    });
+    qa(phone, '.js-step').forEach(function (btn) {
+      var goal = btn.getAttribute('data-goal');
+      var next = d.goals[goal] + parseFloat(btn.getAttribute('data-delta'));
+      var bounds = GOAL_BOUNDS[goal];
+      btn.disabled = next < bounds[0] - 1e-9 || next > bounds[1] + 1e-9;
+    });
+  }
+
+  function setPanel(phone, rowSel, panelSel, open) {
+    var row = q(phone, rowSel);
+    var panel = q(phone, panelSel);
+    if (row) row.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (panel) panel.hidden = !open;
+  }
+
+  function clearToast(phone) {
+    if (phone._toastTimer) { clearTimeout(phone._toastTimer); phone._toastTimer = null; }
+    q(phone, '.js-toast').hidden = true;
+  }
+  function toast(phone, text) {
+    var node = q(phone, '.js-toast');
+    q(phone, '.js-toast-text').textContent = text;
+    node.hidden = false;
+    if (phone._toastTimer) clearTimeout(phone._toastTimer);
+    phone._toastTimer = setTimeout(function () { node.hidden = true; phone._toastTimer = null; }, 2400);
+  }
+
+  function resetPhone(phone) {
+    var d = demo(phone);
+    d.signedIn = phone.hasAttribute('data-signed-in');
+    d.server = DEFAULT_SERVER;
+    d.goals = { water: 2, sleep: 8, workout: 30 };
+    phone.classList.remove('theme-dark');
+    q(phone, '.layout-content').scrollTop = 0;
+    setPanel(phone, '.js-server-row', '.js-server-panel', false);
+    setPanel(phone, '.js-restore-row', '.js-restore-panel', false);
+    q(phone, '.js-restore-confirm').hidden = true;
+    setPanel(phone, '.js-logout-row', '.js-logout-panel', false);
+    q(phone, '.js-export-error').hidden = true;
+    var field = q(phone, '.js-field[data-field="server"]');
+    field.classList.remove('is-invalid');
+    q(phone, '.js-server-input').value = DEFAULT_SERVER;
+    q(phone, '.js-server-input').setAttribute('aria-invalid', 'false');
+    clearToast(phone);
+    render(phone);
+  }
+
+  function openServer(phone) {
+    setPanel(phone, '.js-server-row', '.js-server-panel', true);
+    var input = q(phone, '.js-server-input');
+    input.value = demo(phone).server;
+    input.focus();
+  }
+  function openRestore(phone) {
+    setPanel(phone, '.js-restore-row', '.js-restore-panel', true);
+    q(phone, '.js-restore-confirm').hidden = true;
+    q(phone, '.js-restore-panel').scrollIntoView({ block: 'nearest' });
+  }
+  function openLogout(phone) {
+    if (!demo(phone).signedIn) return;
+    setPanel(phone, '.js-logout-row', '.js-logout-panel', true);
+    q(phone, '.js-logout-panel').scrollIntoView({ block: 'nearest' });
+  }
+
+  function applyState(state) {
+    document.querySelectorAll('.state-btn').forEach(function (b) { b.classList.toggle('is-on', b.getAttribute('data-state') === state); });
+    phones.forEach(function (phone) {
+      resetPhone(phone);
+      if (state === 'server') openServer(phone);
+      if (state === 'restore') openRestore(phone);
+      if (state === 'logout') openLogout(phone);
+      if (state === 'export-fail') q(phone, '.js-export-error').hidden = false;
+      if (state === 'dark') phone.classList.add('theme-dark');
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    var stateBtn = e.target.closest('.state-btn');
+    if (stateBtn) { applyState(stateBtn.getAttribute('data-state')); return; }
+    var phone = e.target.closest('.phone');
+    if (!phone) return;
+    var d = demo(phone);
+
+    if (e.target.closest('.js-back')) { window.location.href = '../v3-mock/today-v3-native.html'; return; }
+
+    if (e.target.closest('.js-account')) { window.open('auth-v3-native.html' + (d.signedIn ? '?signedin=1' : ''), '_blank', 'noopener'); return; }
+
+    if (e.target.closest('.js-server-row')) {
+      var serverPanel = q(phone, '.js-server-panel');
+      if (serverPanel.hidden) openServer(phone);
+      else setPanel(phone, '.js-server-row', '.js-server-panel', false);
+      return;
+    }
+    if (e.target.closest('.js-save-server')) {
+      var input = q(phone, '.js-server-input');
+      var field = q(phone, '.js-field[data-field="server"]');
+      var v = input.value.trim();
+      if (!/^https?:\/\//i.test(v)) {
+        field.classList.add('is-invalid');
+        input.setAttribute('aria-invalid', 'true');
+        input.focus();
+        return;
+      }
+      field.classList.remove('is-invalid');
+      input.setAttribute('aria-invalid', 'false');
+      d.server = v.replace(/\/+$/, '');
+      render(phone);
+      setPanel(phone, '.js-server-row', '.js-server-panel', false);
+      toast(phone, '服务地址已更新');
+      return;
+    }
+
+    if (e.target.closest('.js-step')) {
+      var btn = e.target.closest('.js-step');
+      var goal = btn.getAttribute('data-goal');
+      var delta = parseFloat(btn.getAttribute('data-delta'));
+      var bounds = GOAL_BOUNDS[goal];
+      var next = Math.min(bounds[1], Math.max(bounds[0], d.goals[goal] + delta));
+      d.goals[goal] = goal === 'workout' ? Math.round(next) : Math.round(next * 100) / 100;
+      render(phone);
+      toast(phone, '目标已更新');
+      return;
+    }
+
+    if (e.target.closest('.js-reset-goals')) { d.goals = { water: 2, sleep: 8, workout: 30 }; render(phone); toast(phone, '已恢复默认目标'); return; }
+    if (e.target.closest('.js-logout-row')) {
+      setPanel(phone, '.js-logout-row', '.js-logout-panel', true);
+      return;
+    }
+    if (e.target.closest('.js-cancel-logout')) { setPanel(phone, '.js-logout-row', '.js-logout-panel', false); return; }
+    if (e.target.closest('.js-confirm-logout')) {
+      d.signedIn = false;
+      setPanel(phone, '.js-logout-row', '.js-logout-panel', false);
+      render(phone);
+      toast(phone, '已退出登录');
+      return;
+    }
+
+    if (e.target.closest('.js-export')) { q(phone, '.js-export-error').hidden = true; toast(phone, '已导出备份'); return; }
+    if (e.target.closest('.js-restore-row')) {
+      var restorePanel = q(phone, '.js-restore-panel');
+      if (restorePanel.hidden) openRestore(phone);
+      else setPanel(phone, '.js-restore-row', '.js-restore-panel', false);
+      return;
+    }
+    if (e.target.closest('.js-pick-backup')) { q(phone, '.js-restore-confirm').hidden = false; return; }
+    if (e.target.closest('.js-cancel-restore')) { setPanel(phone, '.js-restore-row', '.js-restore-panel', false); q(phone, '.js-restore-confirm').hidden = true; return; }
+    if (e.target.closest('.js-confirm-restore')) {
+      setPanel(phone, '.js-restore-row', '.js-restore-panel', false);
+      toast(phone, '已恢复备份');
+      return;
+    }
+  });
+
+  document.addEventListener('input', function (e) {
+    var phone = e.target.closest('.phone');
+    if (!phone) return;
+    if (e.target.classList.contains('js-server-input')) {
+      var field = q(phone, '.js-field[data-field="server"]');
+      if (field.classList.contains('is-invalid') && /^https?:\/\//i.test(e.target.value.trim())) {
+        field.classList.remove('is-invalid');
+        e.target.setAttribute('aria-invalid', 'false');
+      }
+    }
+  });
+
+  phones.forEach(resetPhone);
+})();
+</script>
+</body>
+</html>

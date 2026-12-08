@@ -1,0 +1,6 @@
+{
+  "status": 400,
+  "body": {
+    "error": "selections 须为 {recipeId, servings} 数组，recipeId 须已知、servings 须为 1 到 12 的整数"
+  }
+}

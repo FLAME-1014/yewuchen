@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>图标 v3 小尺寸检查</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E8E8E5; color: #1B1B18; font-family: "HarmonyOS Sans SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif; }
+  .wrap { width: 1160px; margin: 0 auto; padding: 32px 24px 44px; }
+  h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -.02em; }
+  p.sub { margin: 0 0 24px; font-size: 13px; line-height: 1.7; color: #62625C; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .panel { background: #F6F6F3; border: 1px solid #DADAD4; border-radius: 18px; padding: 22px 24px; }
+  .panel.dark { background: #0B0C0F; border-color: #24262C; color: #F3EFE6; }
+  .panel h2 { margin: 0; font-size: 15px; font-weight: 650; display: flex; justify-content: space-between; align-items: baseline; }
+  .panel h2 small { font-size: 11px; font-weight: 400; color: #85857D; }
+  .panel.dark h2 small { color: #8E8E86; }
+  .bigrow { display: flex; align-items: flex-end; justify-content: center; gap: 26px; margin-top: 20px; }
+  .big { width: 190px; height: 190px; border-radius: 44px; overflow: hidden; box-shadow: 0 14px 32px rgba(0,0,0,.18); flex: none; }
+  .big img { width: 100%; height: 100%; display: block; }
+  .sizes { display: flex; align-items: flex-end; gap: 20px; }
+  .size { text-align: center; }
+  .size .tile { overflow: hidden; background: #000; box-shadow: 0 2px 6px rgba(0,0,0,.16); }
+  .s120 .tile { width: 120px; height: 120px; border-radius: 28px; }
+  .s72 .tile { width: 72px; height: 72px; border-radius: 17px; }
+  .s48 .tile { width: 48px; height: 48px; border-radius: 11px; }
+  .size .tile img { width: 100%; height: 100%; display: block; }
+  .size label { display: block; margin-top: 8px; font-size: 11px; color: #77776F; }
+  .panel.dark .size label { color: #8E8E86; }
+  .panel.dark .size .tile { box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 2px 6px rgba(0,0,0,.3); }
+  .desktop { display: flex; align-items: center; justify-content: center; gap: 22px; margin-top: 24px; padding-top: 20px; border-top: 1px solid #DCDCD5; }
+  .panel.dark .desktop { border-top-color: #26282E; }
+  .app { text-align: center; }
+  .app .tile { width: 62px; height: 62px; border-radius: 15px; overflow: hidden; background: #1B1D22; box-shadow: 0 2px 5px rgba(0,0,0,.16); }
+  .app .tile img { width: 100%; height: 100%; display: block; }
+  .app span { display: block; margin-top: 6px; font-size: 10px; color: #77776F; }
+  .panel.dark .app span { color: #A3A39A; }
+  .note { margin-top: 18px; font-size: 12.5px; line-height: 1.75; color: #5F5F58; }
+  .panel.dark .note { color: #9A9A91; }
+  .verdict { margin-top: 20px; background: #F6F6F3; border: 1px solid #DADAD4; border-radius: 18px; padding: 22px 24px; }
+  .verdict h2 { margin: 0 0 8px; font-size: 15px; }
+  .verdict p { margin: 0; font-size: 12.5px; line-height: 1.85; color: #5C5C55; }
+  .verdict b { color: #1B1B18; }
+  .fix { margin-top: 10px; padding: 12px 14px; background: #EDEDE8; border-radius: 10px; font-size: 12px; line-height: 1.75; color: #4F4F49; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>图标 v2 / v3 · 小尺寸检查</h1>
+  <p class="sub">同一套 48 / 72 / 120px 与 62px 桌面尺寸。v3 重点：断口是否从“内侧小钩”变成了轮廓上的真正缺角，48px 还能不能读出来。</p>
+  <div class="compare">
+    <section class="panel">
+      <h2>v2 · 内侧小钩 <small>上一版</small></h2>
+      <div class="bigrow">
+        <div class="big"><img src="v2-1254.png" alt="图标 v2"></div>
+        <div class="sizes">
+          <div class="size s120"><div class="tile"><img src="v2-120.png" alt="v2 120px"></div><label>120 px</label></div>
+          <div class="size s72"><div class="tile"><img src="v2-72.png" alt="v2 72px"></div><label>72 px</label></div>
+          <div class="size s48"><div class="tile"><img src="v2-48.png" alt="v2 48px"></div><label>48 px</label></div>
+        </div>
+      </div>
+      <div class="desktop">
+        <div class="app"><div class="tile"><img src="v2-1254.png" alt="v2 桌面"></div><span>贪狼化忌</span></div>
+        <div class="note">48px 钩子消失，<br>只剩四芒星 / 彗星。</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>v3 · 轮廓断口 <small>本次</small></h2>
+      <div class="bigrow">
+        <div class="big"><img src="icon-v3-1254.png" alt="图标 v3"></div>
+        <div class="sizes">
+          <div class="size s120"><div class="tile"><img src="icon-v3-120.png" alt="v3 120px"></div><label>120 px</label></div>
+          <div class="size s72"><div class="tile"><img src="icon-v3-72.png" alt="v3 72px"></div><label>72 px</label></div>
+          <div class="size s48"><div class="tile"><img src="icon-v3-48.png" alt="v3 48px"></div><label>48 px</label></div>
+        </div>
+      </div>
+      <div class="desktop">
+        <div class="app"><div class="tile"><img src="icon-v3-1254.png" alt="v3 桌面"></div><span>贪狼化忌</span></div>
+        <div class="note">断口留在轮廓上，<br>48px 仍能看到缺角。</div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel dark" style="margin-top:20px;">
+    <h2>深色壁纸下的桌面尺寸 <small>62 px</small></h2>
+    <div class="desktop" style="border-top:0; margin-top:14px; padding-top:0;">
+      <div class="app"><div class="tile"><img src="v2-1254.png" alt="v2 深色桌面"></div><span>v2</span></div>
+      <div class="app"><div class="tile"><img src="icon-v3-1254.png" alt="v3 深色桌面"></div><span>v3</span></div>
+      <div class="app" style="opacity:.45;"><div class="tile" style="background:#2A2C32"></div><span>相邻应用</span></div>
+      <div class="app" style="opacity:.45;"><div class="tile" style="background:#2A2C32"></div><span>相邻应用</span></div>
+      <div class="note" style="margin:0 0 0 8px;">v3 的断口在 62px 下仍能看出，<br>但已经接近一个像素级细节。</div>
+    </div>
+  </section>
+
+  <div class="verdict">
+    <h2>判读</h2>
+    <p><b>过线了：</b>断口现在属于外轮廓，48px 仍保留“缺一角”的信息；重心比 v2 稳，不再是长尾彗星。<b>但还差一刀收尾：</b>断口只切掉了下臂的右半边，左侧留下一个很尖的刺；断口本身是直角台阶，和全图圆润的边缘语言冲突，放大看像撕坏而不是“化忌”。</p>
+    <div class="fix">建议只做这一个微调：把断口改成一条从左外缘到右内缘的完整斜切，去掉尖刺；切口的两个角加 1–2px 圆角，与整体一致。其他都不动。</div>
+  </div>
+</div>
+</body>
+</html>

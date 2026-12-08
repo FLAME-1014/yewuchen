@@ -1,0 +1,7 @@
+{
+  "status": 422,
+  "body": {
+    "error": "来源不是 HTML 页面",
+    "contentType": null
+  }
+}

@@ -1,0 +1,193 @@
+{
+  "at": "2026-12-07T13:24:59.203Z",
+  "target": "127.0.0.1:5555",
+  "records": [
+    {
+      "method": "GET",
+      "path": "/recipes",
+      "body": null,
+      "upstreamError": "ECONNREFUSED"
+    },
+    {
+      "method": "GET",
+      "path": "/recipes",
+      "body": null,
+      "status": 200,
+      "response": {
+        "recipes": [
+          {
+            "id": "tomato-egg",
+            "name": "番茄炒蛋",
+            "ingredients": [
+              {
+                "name": "番茄",
+                "quantity": 2,
+                "unit": "个"
+              },
+              {
+                "name": "鸡蛋",
+                "quantity": 2,
+                "unit": "个"
+              }
+            ]
+          },
+          {
+            "id": "tomato-tofu-soup",
+            "name": "番茄豆腐汤",
+            "ingredients": [
+              {
+                "name": "番茄",
+                "quantity": 1,
+                "unit": "个"
+              },
+              {
+                "name": "豆腐",
+                "quantity": 1,
+                "unit": "块"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/shopping-list",
+      "body": {
+        "recipeIds": [
+          "tomato-egg"
+        ]
+      },
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "name": "番茄",
+            "quantity": 2,
+            "unit": "个"
+          },
+          {
+            "name": "鸡蛋",
+            "quantity": 2,
+            "unit": "个"
+          }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/shopping-list",
+      "body": {
+        "recipeIds": [
+          "tomato-egg",
+          "tomato-tofu-soup"
+        ]
+      },
+      "upstreamError": "ECONNREFUSED"
+    },
+    {
+      "method": "POST",
+      "path": "/shopping-list",
+      "body": {
+        "recipeIds": [
+          "tomato-egg",
+          "tomato-tofu-soup"
+        ]
+      },
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "name": "番茄",
+            "quantity": 3,
+            "unit": "个"
+          },
+          {
+            "name": "鸡蛋",
+            "quantity": 2,
+            "unit": "个"
+          },
+          {
+            "name": "豆腐",
+            "quantity": 1,
+            "unit": "块"
+          }
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "step": "GET failed with service stopped",
+      "texts": [
+        "今天吃什么",
+        "一人份 · 未选择",
+        "菜谱加载失败，请检查服务后重试",
+        "重新加载菜谱"
+      ]
+    },
+    {
+      "step": "GET retry loads recipes",
+      "texts": [
+        "今天吃什么",
+        "一人份 · 未选择",
+        "番茄炒蛋",
+        "番茄 2 个、鸡蛋 2 个",
+        "未选",
+        "番茄豆腐汤",
+        "番茄 1 个、豆腐 1 块",
+        "未选",
+        "生成采购清单"
+      ]
+    },
+    {
+      "step": "POST failure retains selection",
+      "texts": [
+        "今天吃什么",
+        "一人份 · 已选 2 道",
+        "番茄炒蛋",
+        "番茄 2 个、鸡蛋 2 个",
+        "已选",
+        "番茄豆腐汤",
+        "番茄 1 个、豆腐 1 块",
+        "已选",
+        "清单生成失败，已保留选菜，请重试",
+        "重新生成清单"
+      ]
+    },
+    {
+      "step": "POST retry retains egg, resets increased tomato",
+      "texts": [
+        "采购清单",
+        "2 道菜 · 一人份",
+        "已买 1 / 3",
+        "番茄  3 个",
+        "番茄炒蛋、番茄豆腐汤",
+        "未买",
+        "鸡蛋  2 个",
+        "番茄炒蛋",
+        "已买",
+        "豆腐  1 块",
+        "番茄豆腐汤",
+        "未买",
+        "番茄用量增加，已改回未买",
+        "返回修改选菜"
+      ]
+    },
+    {
+      "step": "explicit offline session with zero requests",
+      "texts": [
+        "今天吃什么",
+        "离线样例",
+        "一人份 · 已选 1 道",
+        "番茄炒蛋",
+        "番茄 2 个、鸡蛋 2 个",
+        "已选",
+        "番茄豆腐汤",
+        "番茄 1 个、豆腐 1 块",
+        "未选",
+        "生成采购清单（1 道菜）"
+      ]
+    }
+  ]
+}

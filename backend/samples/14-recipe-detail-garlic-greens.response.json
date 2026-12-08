@@ -1,0 +1,36 @@
+{
+  "status": 200,
+  "body": {
+    "recipe": {
+      "id": "garlic-greens",
+      "name": "蒜蓉青菜",
+      "category": "素菜",
+      "difficulty": "easy",
+      "mealSlots": [
+        "lunch",
+        "dinner"
+      ],
+      "servings": 1,
+      "timeMinutes": 8,
+      "ingredients": [
+        {
+          "name": "上海青",
+          "quantity": 300,
+          "unit": "克"
+        },
+        {
+          "name": "大蒜",
+          "quantity": 2,
+          "unit": "瓣"
+        }
+      ],
+      "steps": [
+        "青菜洗净沥干，大蒜拍碎切末。",
+        "热锅下油，小火把蒜末爆香。",
+        "转大火下青菜快炒到断生。",
+        "加盐翻匀，立刻出锅。"
+      ],
+      "source": "本线原创整理（2026-12-07），家常做法"
+    }
+  }
+}

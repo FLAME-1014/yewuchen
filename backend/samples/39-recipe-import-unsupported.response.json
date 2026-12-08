@@ -1,0 +1,7 @@
+{
+  "status": 422,
+  "body": {
+    "error": "页面里没有可识别的菜谱结构化数据",
+    "source": "https://cook.example.com/blog/what-to-eat"
+  }
+}

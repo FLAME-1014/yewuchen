@@ -1,0 +1,17 @@
+{
+  "status": 200,
+  "body": {
+    "items": [
+      {
+        "name": "番茄",
+        "quantity": 1,
+        "unit": "个"
+      },
+      {
+        "name": "豆腐",
+        "quantity": 1,
+        "unit": "块"
+      }
+    ]
+  }
+}

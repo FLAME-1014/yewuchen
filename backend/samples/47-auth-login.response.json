@@ -1,0 +1,12 @@
+{
+  "status": 200,
+  "body": {
+    "user": {
+      "id": "<masked>",
+      "username": "<username>",
+      "createdAt": "<masked>"
+    },
+    "token": "<masked>",
+    "expiresAt": "<masked>"
+  }
+}

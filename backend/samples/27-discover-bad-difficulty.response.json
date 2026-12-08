@@ -1,0 +1,6 @@
+{
+  "status": 400,
+  "body": {
+    "error": "difficulty 须为 easy、medium、hard 之一"
+  }
+}

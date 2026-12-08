@@ -1,0 +1,12 @@
+{
+  "method": "POST",
+  "path": "/shopping-list",
+  "body": {
+    "selections": [
+      {
+        "recipeId": "tomato-egg",
+        "servings": 0
+      }
+    ]
+  }
+}

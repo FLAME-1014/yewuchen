@@ -1,0 +1,6 @@
+{
+  "status": 400,
+  "body": {
+    "error": "私有菜谱 <pending-recipe-id> 不能用于采购：含待确认配料"
+  }
+}

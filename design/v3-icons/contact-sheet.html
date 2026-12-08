@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>贪狼化忌 图标方向</title>
+<style>
+  body { margin: 0; background: #E8EAEC; font-family: "HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif; color: #1B2027; }
+  .head { max-width: 1000px; margin: 0 auto; padding: 34px 24px 6px; }
+  h1 { margin: 0 0 8px; font-size: 22px; }
+  .head p { margin: 0; font-size: 13px; line-height: 1.7; color: #5A6472; max-width: 760px; }
+  .gallery { max-width: 1000px; margin: 0 auto; padding: 22px 24px 8px; display: flex; flex-wrap: wrap; gap: 26px; justify-content: center; }
+  .card { width: 288px; background: #fff; border-radius: 20px; padding: 18px; box-shadow: 0 4px 18px rgba(20,30,45,.06); }
+  .label { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; margin-bottom: 14px; }
+  .tag { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; color: #fff; font-size: 12px; }
+  .tag.a { background: #0A59F7; } .tag.b { background: #A8B0BA; } .tag.c { background: #964422; }
+  .hero { display: flex; justify-content: center; }
+  .icon { width: 176px; height: 176px; border-radius: 40px; overflow: hidden; box-shadow: 0 10px 24px rgba(15,23,42,.14); }
+  .icon img { width: 100%; height: 100%; display: block; }
+  .sizes { display: flex; align-items: flex-end; justify-content: center; gap: 14px; margin-top: 16px; }
+  .sizes .icon.s64 { width: 64px; height: 64px; border-radius: 15px; }
+  .sizes .icon.s40 { width: 40px; height: 40px; border-radius: 10px; }
+  .sizes .icon.s24 { width: 24px; height: 24px; border-radius: 6px; }
+  .note { margin-top: 14px; font-size: 12px; line-height: 1.65; color: #5A6472; }
+  .palette { display: flex; gap: 6px; margin-top: 10px; }
+  .palette i { width: 18px; height: 18px; border-radius: 6px; border: 1px solid rgba(0,0,0,.08); }
+  footer { max-width: 1000px; margin: 0 auto; padding: 10px 24px 36px; font-size: 12px; color: #5A6472; line-height: 1.8; }
+</style>
+</head>
+<body>
+<div class="head">
+  <h1>贪狼化忌 · App 图标方向</h1>
+  <p>开发代号 Oneday。三个方向均为 1024 矢量、满幅底色、无文字、无阴影与渐变；已在 176 / 64 / 40 / 24 四档预览。选定后我会输出分层图标（background / foreground）并替换 AppScope 与 entry 资源。</p>
+</div>
+<main class="gallery">
+  <section class="card">
+    <div class="label"><span class="tag a">A</span>餐盘一日</div>
+    <div class="hero"><div class="icon"><img src="icon-a.svg" alt="方向 A"></div></div>
+    <div class="sizes">
+      <div class="icon s64"><img src="icon-a.svg" alt=""></div>
+      <div class="icon s40"><img src="icon-a.svg" alt=""></div>
+      <div class="icon s24"><img src="icon-a.svg" alt=""></div>
+    </div>
+    <div class="note">品牌蓝底 + 白盘 + 蛋黄太阳。最像 V3 的“生活仪表盘”，小尺寸仍是清楚的圆盘。</div>
+    <div class="palette"><i style="background:#0A59F7"></i><i style="background:#FFFFFF"></i><i style="background:#F2B84B"></i><i style="background:#FFF1D6"></i></div>
+  </section>
+  <section class="card">
+    <div class="label"><span class="tag b">B</span>三餐刻度</div>
+    <div class="hero"><div class="icon"><img src="icon-b.svg" alt="方向 B"></div></div>
+    <div class="sizes">
+      <div class="icon s64"><img src="icon-b.svg" alt=""></div>
+      <div class="icon s40"><img src="icon-b.svg" alt=""></div>
+      <div class="icon s24"><img src="icon-b.svg" alt=""></div>
+    </div>
+    <div class="note">米白底 + 三段弧 + 中心蓝点：早/午/晚一日刻度，负空间像一个开口的 O。最克制、最像系统原生应用。</div>
+    <div class="palette"><i style="background:#F1F3F5"></i><i style="background:#0A59F7"></i><i style="background:#E0A458"></i><i style="background:#A8B0BA"></i></div>
+  </section>
+  <section class="card">
+    <div class="label"><span class="tag c">C</span>锅与日出</div>
+    <div class="hero"><div class="icon"><img src="icon-c.svg" alt="方向 C"></div></div>
+    <div class="sizes">
+      <div class="icon s64"><img src="icon-c.svg" alt=""></div>
+      <div class="icon s40"><img src="icon-c.svg" alt=""></div>
+      <div class="icon s24"><img src="icon-c.svg" alt=""></div>
+    </div>
+    <div class="note">奶油底 + 陶土锅 + 锅里升起的琥珀太阳。最“厨房”，温度最高；与 V3 蓝色系统距离最远。</div>
+    <div class="palette"><i style="background:#FAF6ED"></i><i style="background:#964422"></i><i style="background:#E8A24E"></i><i style="background:#C9764F"></i></div>
+  </section>
+</main>
+<footer>
+  评价口径：24px 下仍能辨认主形；无文字；满幅底色可被鸿蒙圆角/圆形蒙版裁切；单色打印仍成立。A 的品牌识别最强，B 最克制，C 最有厨房温度。
+</footer>
+</body>
+</html>

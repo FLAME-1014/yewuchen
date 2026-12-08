@@ -1,0 +1,31 @@
+{
+  "meta": {
+    "title": "原始配方（单份，1 人份）",
+    "specVersion": "1.0.0",
+    "basis": "任务书给定配方；本文件是预期的唯一数据来源，不随原型实现变化",
+    "servingsReference": 1,
+    "quantityRule": "同名且同单位物料相加，合并为一行",
+    "crossUnitRule": "跨单位不做合计（个 与 块 不混算），只按行分别校验",
+    "note": "番茄在两个菜品中单位一致（个），属唯一可相加的物料；鸡蛋、豆腐各自独立成行"
+  },
+  "dishes": [
+    {
+      "id": "tomato-egg",
+      "name": "番茄炒蛋",
+      "servings": 1,
+      "ingredients": [
+        { "name": "番茄", "quantity": 2, "unit": "个" },
+        { "name": "鸡蛋", "quantity": 2, "unit": "个" }
+      ]
+    },
+    {
+      "id": "tomato-tofu-soup",
+      "name": "番茄豆腐汤",
+      "servings": 1,
+      "ingredients": [
+        { "name": "番茄", "quantity": 1, "unit": "个" },
+        { "name": "豆腐", "quantity": 1, "unit": "块" }
+      ]
+    }
+  ]
+}

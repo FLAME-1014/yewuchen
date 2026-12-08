@@ -1,0 +1,2 @@
+# HarmonyOS signing profile contains machine-specific certificate paths and credentials.
+/app/build-profile.json5

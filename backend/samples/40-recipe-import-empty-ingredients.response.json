@@ -1,0 +1,7 @@
+{
+  "status": 422,
+  "body": {
+    "error": "页面里的菜谱没有配料表",
+    "source": "https://cook.example.com/braised-pork"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "status": 201,
+  "body": {
+    "recipe": {
+      "id": "<recipe-id>",
+      "name": "番茄炒蛋（已改）",
+      "category": "家常菜",
+      "difficulty": "easy",
+      "mealSlots": [
+        "lunch",
+        "dinner"
+      ],
+      "servings": 1,
+      "timeMinutes": 10,
+      "ingredients": [
+        {
+          "name": "番茄",
+          "quantity": 2,
+          "unit": "个",
+          "pending": false,
+          "raw": "番茄 2 个"
+        }
+      ],
+      "steps": [
+        {
+          "text": "番茄切块，鸡蛋打散。",
+          "section": null
+        }
+      ],
+      "source": {
+        "url": "https://cook.example.com/tomato-egg",
+        "site": "cook.example.com",
+        "title": "番茄炒蛋 · 示例食谱",
+        "via": "json-ld",
+        "publishedAt": null
+      },
+      "photo": {
+        "mime": "image/png",
+        "bytes": "<masked>",
+        "updatedAt": "<masked>"
+      },
+      "createdAt": "<masked>",
+      "updatedAt": "<masked>"
+    }
+  }
+}

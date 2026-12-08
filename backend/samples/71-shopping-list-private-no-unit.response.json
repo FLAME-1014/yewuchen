@@ -1,0 +1,6 @@
+{
+  "status": 400,
+  "body": {
+    "error": "私有菜谱 <nounit-recipe-id> 不能用于采购：配料缺少数量或单位"
+  }
+}

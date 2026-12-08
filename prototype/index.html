@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>一人食 · 采购清单原型</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="screen" id="screen">
+
+  <!-- ===== 顶部壳层：statusbar + titlebar（常驻渐隐浮层） ===== -->
+  <header class="harmony-titlebar" id="titlebar" data-component="titlebar">
+    <section class="harmony-statusbar harmony-statusbar-light" data-component="statusbar" data-figma-node-id="36:3656">
+      <span class="harmony-statusbar-time">08:08</span>
+      <span class="harmony-statusbar-icons" aria-hidden="true">
+        <i class="harmony-statusbar-icon harmony-statusbar-icon-wifi"></i>
+        <i class="harmony-statusbar-icon harmony-statusbar-icon-single-card"></i>
+        <i class="harmony-statusbar-icon harmony-statusbar-icon-dual-card"></i>
+        <i class="harmony-statusbar-icon harmony-statusbar-icon-battery"></i>
+      </span>
+    </section>
+    <div class="harmony-titlebar__content">
+      <button class="harmony-titlebar__leading" id="btn-back" type="button" aria-label="返回修改选菜">
+        <span class="hm hm-24" aria-hidden="true">&#xF00DA;</span>
+      </button>
+      <h1 class="harmony-titlebar__title" id="page-title">今天吃什么</h1>
+      <p class="harmony-titlebar__subtitle" id="page-subtitle"></p>
+    </div>
+  </header>
+
+  <!-- ===== 可滚动内容区 ===== -->
+  <section class="layout-content" id="content">
+
+    <!-- 页面一：选菜 -->
+    <div class="page" id="page-pick" data-page="pick">
+      <section class="layout-section">
+        <header class="layout-section-header">
+          <h2 class="layout-section-header__title">可选菜</h2>
+          <span class="layout-section-header__meta" id="pick-count"></span>
+        </header>
+        <div class="harmony-cardview layout-card">
+          <div class="dish-list" id="dish-list"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 页面二：采购清单 -->
+    <div class="page" id="page-list" data-page="list" hidden>
+      <section class="layout-section">
+        <header class="layout-section-header">
+          <h2 class="layout-section-header__title">要买的食材</h2>
+          <span class="layout-section-header__meta" id="list-progress"></span>
+        </header>
+        <div class="harmony-cardview layout-card" id="grocery-card">
+          <div id="grocery-list"></div>
+        </div>
+      </section>
+    </div>
+
+  </section>
+
+  <!-- ===== 底部壳层：主按钮 + aibottombar ===== -->
+  <footer class="layout-bottom-shell">
+    <button class="harmony-button harmony-button--medium harmony-button--emphasized" id="btn-primary" type="button" data-component="button" data-state="enabled">
+      <span class="harmony-button__overlay"></span>
+      <span class="harmony-button__focus-ring"></span>
+      <span class="harmony-button__content" id="btn-primary-text">生成采购清单</span>
+    </button>
+    <div class="harmony-aibottombar harmony-aibottombar-light" data-component="aibottombar" data-figma-node-id="36:3882">
+      <div class="harmony-aibottombar-indicator"></div>
+    </div>
+  </footer>
+
+  <!-- ===== 提示条 ===== -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+</main>
+<script src="app.js"></script>
+</body>
+</html>

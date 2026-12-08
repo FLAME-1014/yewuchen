@@ -1,0 +1,302 @@
+{
+  "meta": {
+    "title": "验收预期（配方独立推导 + 实际接口契约对齐）",
+    "specVersion": "1.1.0",
+    "generatedAt": "2026-12-07",
+    "basis": "qa/recipes.json 原始配方，固定 1 人份；数值由配方手工推导，未从实现结果回填",
+    "contractBasis": "只读核对 backend/server.cjs 得到的实际接口形状；该文件属原型实测任务，可能变动，变动时只改 contract.variants.observed，不改任何期望数值",
+    "aggregationRule": "同名同单位物料数量相加并合并为一行",
+    "orderingRule": "不断言物料顺序；按 name+unit 组成的无序集合比对",
+    "purchasedStateRule": "当前接口无已买字段，已买只能是前端本地状态：只判界面，接口侧只判清单内容不受勾选影响",
+    "caseIds": ["TC-01", "TC-02", "TC-03", "TC-04", "TC-05", "TC-06", "TC-07"]
+  },
+  "contract": {
+    "active": "observed",
+    "variants": {
+      "observed": {
+        "source": "backend/server.cjs",
+        "recipes": { "method": "GET", "path": "/recipes", "response": { "recipes": [{ "id": "<dish-id>", "name": "<菜名>", "ingredients": [{ "name": "番茄", "quantity": 2, "unit": "个" }] }] } },
+        "generate": {
+          "method": "POST",
+          "path": "/shopping-list",
+          "request": { "recipeIds": ["<dish-id>"] },
+          "response": { "items": [{ "name": "番茄", "quantity": 2, "unit": "个" }] },
+          "notes": [
+            "响应 items 无 key、无 purchased 字段",
+            "同一 recipeIds 内重复 ID 只计一次",
+            "空数组返回 200 与 items:[]",
+            "未知 ID 或非数组返回 400"
+          ]
+        },
+        "setPurchased": null
+      },
+      "canonical": {
+        "generate": {
+          "method": "POST",
+          "path": "/api/shopping-list/generate",
+          "request": { "servings": 1, "dishes": ["<dish-id>"] },
+          "response": { "items": [{ "key": "<name>|<unit>", "name": "番茄", "quantity": 2, "unit": "个", "purchased": false }] }
+        },
+        "setPurchased": { "method": "PATCH", "path": "/api/shopping-list/items/{itemKey}", "request": { "purchased": true } }
+      }
+    },
+    "mappingNote": "若原型改为 canonical 形状，在 runner 适配层把 dishes 映射为 recipeIds、补 purchased 字段后再执行断言；数值与用例编号保持不变"
+  },
+  "decisions": [
+    {
+      "id": "D1",
+      "question": "空选是否允许提交生成请求",
+      "primaryExpectation": "UI 层拦截：未选任何菜品时生成按钮不可用，且不产生清单",
+      "observedApi": "接口接受空数组并返回 200 {items:[]}",
+      "status": "接口已按 fallback 口径实现；界面层是否拦截待前端落地后确认"
+    },
+    {
+      "id": "D2",
+      "question": "重新生成时已勾选的已买状态是否保留",
+      "primaryExpectation": "每次生成重建清单，已买状态复位为未勾选",
+      "fallback": "若保留，仅对仍存在的同名物料保留，被取消菜品的物料不得残留",
+      "status": "接口无已买字段，状态只存在于前端；两种分支都要求豆腐行消失"
+    },
+    {
+      "id": "D3",
+      "question": "物料行数量展示口径",
+      "primaryExpectation": "数量与单位同行展示，如 番茄 ×3 个",
+      "fallback": "分列展示亦可，数值与单位同时可见",
+      "status": "展示层问题，不影响数值断言"
+    },
+    {
+      "id": "D4",
+      "question": "返回选择页是否回显已选菜品",
+      "primaryExpectation": "必须回显双选，才能执行取消汤这一步",
+      "fallback": "无",
+      "status": "阻断级，回显缺失则 TC-06 无法执行"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "TC-01",
+      "title": "空选",
+      "priority": "blocker",
+      "selection": [],
+      "expected": { "itemCount": 0, "items": [] },
+      "ui": {
+        "preconditions": ["应用处于菜品选择页", "无既有清单"],
+        "steps": ["不勾选任何菜品", "观察并尝试点击生成购物清单"],
+        "assertions": [
+          { "id": "UI-01-1", "check": "未选任何菜品时生成操作不可用，或点击后停留在选择页", "severity": "blocker" },
+          { "id": "UI-01-2", "check": "清单页不会被创建为空表格；若出现清单页则必须显示空态提示文案", "severity": "major" },
+          { "id": "UI-01-3", "check": "页面无报错弹窗、无控制台错误，选择态保持为空", "severity": "major" }
+        ]
+      },
+      "api": {
+        "request": { "method": "POST", "path": "/shopping-list", "body": { "recipeIds": [] } },
+        "assertions": [
+          { "id": "API-01-1", "kind": "statusOneOf", "expect": [200, 400] },
+          { "id": "API-01-2", "kind": "emptyOrError", "expect": "status=200 时 items 为空数组；status=400 时返回错误说明，不得 500" },
+          { "id": "API-01-3", "kind": "itemCountEquals", "expect": 0 }
+        ]
+      }
+    },
+    {
+      "id": "TC-02",
+      "title": "单选：番茄炒蛋",
+      "priority": "blocker",
+      "selection": ["tomato-egg"],
+      "expected": {
+        "itemCount": 2,
+        "items": [
+          { "name": "番茄", "quantity": 2, "unit": "个" },
+          { "name": "鸡蛋", "quantity": 2, "unit": "个" }
+        ]
+      },
+      "ui": {
+        "preconditions": ["应用处于菜品选择页"],
+        "steps": ["仅勾选「番茄炒蛋」", "点击生成购物清单"],
+        "assertions": [
+          { "id": "UI-02-1", "check": "清单恰为 2 行：番茄、鸡蛋", "severity": "blocker" },
+          { "id": "UI-02-2", "check": "番茄数量 2，单位 个；鸡蛋数量 2，单位 个", "severity": "blocker" },
+          { "id": "UI-02-3", "check": "不出现豆腐、不出现汤类文案", "severity": "blocker" },
+          { "id": "UI-02-4", "check": "两行均已买标记为未勾选", "severity": "major" }
+        ]
+      },
+      "api": {
+        "request": { "method": "POST", "path": "/shopping-list", "body": { "recipeIds": ["tomato-egg"] } },
+        "assertions": [
+          { "id": "API-02-1", "kind": "itemSetEquals", "expect": [{ "name": "番茄", "unit": "个" }, { "name": "鸡蛋", "unit": "个" }] },
+          { "id": "API-02-2", "kind": "itemCountEquals", "expect": 2 },
+          { "id": "API-02-3", "kind": "itemQuantityEquals", "selector": { "name": "番茄", "unit": "个" }, "expect": 2 },
+          { "id": "API-02-4", "kind": "itemQuantityEquals", "selector": { "name": "鸡蛋", "unit": "个" }, "expect": 2 },
+          { "id": "API-02-5", "kind": "itemAbsent", "selector": { "name": "豆腐", "unit": "块" } }
+        ]
+      }
+    },
+    {
+      "id": "TC-03",
+      "title": "单选：番茄豆腐汤",
+      "priority": "blocker",
+      "selection": ["tomato-tofu-soup"],
+      "expected": {
+        "itemCount": 2,
+        "items": [
+          { "name": "番茄", "quantity": 1, "unit": "个" },
+          { "name": "豆腐", "quantity": 1, "unit": "块" }
+        ]
+      },
+      "ui": {
+        "preconditions": ["应用处于菜品选择页", "已从 TC-02 返回选择页"],
+        "steps": ["取消「番茄炒蛋」，仅勾选「番茄豆腐汤」", "点击生成购物清单"],
+        "assertions": [
+          { "id": "UI-03-1", "check": "清单恰为 2 行：番茄、豆腐", "severity": "blocker" },
+          { "id": "UI-03-2", "check": "番茄数量 1（不是 TC-02 遗留的 2），豆腐数量 1，单位为 块", "severity": "blocker" },
+          { "id": "UI-03-3", "check": "不出现鸡蛋行", "severity": "blocker" },
+          { "id": "UI-03-4", "check": "番茄行数量未被上一次清单污染（无累加）", "severity": "blocker" }
+        ]
+      },
+      "api": {
+        "request": { "method": "POST", "path": "/shopping-list", "body": { "recipeIds": ["tomato-tofu-soup"] } },
+        "assertions": [
+          { "id": "API-03-1", "kind": "itemSetEquals", "expect": [{ "name": "番茄", "unit": "个" }, { "name": "豆腐", "unit": "块" }] },
+          { "id": "API-03-2", "kind": "itemCountEquals", "expect": 2 },
+          { "id": "API-03-3", "kind": "itemQuantityEquals", "selector": { "name": "番茄", "unit": "个" }, "expect": 1 },
+          { "id": "API-03-4", "kind": "itemQuantityEquals", "selector": { "name": "豆腐", "unit": "块" }, "expect": 1 },
+          { "id": "API-03-5", "kind": "itemAbsent", "selector": { "name": "鸡蛋", "unit": "个" } }
+        ]
+      }
+    },
+    {
+      "id": "TC-04",
+      "title": "双选：番茄炒蛋 + 番茄豆腐汤",
+      "priority": "blocker",
+      "selection": ["tomato-egg", "tomato-tofu-soup"],
+      "expected": {
+        "itemCount": 3,
+        "items": [
+          { "name": "番茄", "quantity": 3, "unit": "个" },
+          { "name": "鸡蛋", "quantity": 2, "unit": "个" },
+          { "name": "豆腐", "quantity": 1, "unit": "块" }
+        ]
+      },
+      "ui": {
+        "preconditions": ["应用处于菜品选择页"],
+        "steps": ["同时勾选「番茄炒蛋」与「番茄豆腐汤」", "点击生成购物清单"],
+        "assertions": [
+          { "id": "UI-04-1", "check": "清单恰为 3 行，番茄只出现一行", "severity": "blocker" },
+          { "id": "UI-04-2", "check": "番茄数量为 3（2+1 合并），不是 2 或 1，也不是两行分别显示", "severity": "blocker" },
+          { "id": "UI-04-3", "check": "鸡蛋 2 个、豆腐 1 块保持独立行", "severity": "blocker" },
+          { "id": "UI-04-4", "check": "三行均已买标记未勾选", "severity": "major" }
+        ]
+      },
+      "api": {
+        "request": { "method": "POST", "path": "/shopping-list", "body": { "recipeIds": ["tomato-egg", "tomato-tofu-soup"] } },
+        "assertions": [
+          { "id": "API-04-1", "kind": "itemSetEquals", "expect": [{ "name": "番茄", "unit": "个" }, { "name": "鸡蛋", "unit": "个" }, { "name": "豆腐", "unit": "块" }] },
+          { "id": "API-04-2", "kind": "itemCountEquals", "expect": 3 },
+          { "id": "API-04-3", "kind": "itemQuantityEquals", "selector": { "name": "番茄", "unit": "个" }, "expect": 3 },
+          { "id": "API-04-4", "kind": "itemQuantityEquals", "selector": { "name": "鸡蛋", "unit": "个" }, "expect": 2 },
+          { "id": "API-04-5", "kind": "itemQuantityEquals", "selector": { "name": "豆腐", "unit": "块" }, "expect": 1 }
+        ]
+      }
+    },
+    {
+      "id": "TC-05",
+      "title": "勾选已买",
+      "priority": "blocker",
+      "selection": ["tomato-egg", "tomato-tofu-soup"],
+      "expected": {
+        "itemCount": 3,
+        "purchasedCount": 1,
+        "items": [
+          { "name": "番茄", "quantity": 3, "unit": "个", "purchased": false },
+          { "name": "鸡蛋", "quantity": 2, "unit": "个", "purchased": true },
+          { "name": "豆腐", "quantity": 1, "unit": "块", "purchased": false }
+        ]
+      },
+      "ui": {
+        "preconditions": ["TC-04 的清单已在清单页"],
+        "steps": ["勾选「鸡蛋」行的已买", "取消勾选，再重新勾选一次"],
+        "assertions": [
+          { "id": "UI-05-1", "check": "勾选后鸡蛋行出现已买视觉态（勾选框选中，可按 D3 附加置灰或删除线）", "severity": "blocker" },
+          { "id": "UI-05-2", "check": "取消再勾选可重复切换，状态与勾选框一致，无卡死", "severity": "major" },
+          { "id": "UI-05-3", "check": "勾选已买不改变行数（仍 3 行）与数量（番茄 3、鸡蛋 2、豆腐 1）", "severity": "blocker" },
+          { "id": "UI-05-4", "check": "其余两行仍为未勾选", "severity": "major" }
+        ]
+      },
+      "api": {
+        "request": { "method": "POST", "path": "/shopping-list", "body": { "recipeIds": ["tomato-egg", "tomato-tofu-soup"] } },
+        "assertions": [
+          { "id": "API-05-1", "kind": "itemCountEquals", "expect": 3 },
+          { "id": "API-05-2", "kind": "itemQuantityEquals", "selector": { "name": "番茄", "unit": "个" }, "expect": 3 },
+          { "id": "API-05-3", "kind": "itemQuantityEquals", "selector": { "name": "鸡蛋", "unit": "个" }, "expect": 2 },
+          { "id": "API-05-4", "kind": "itemsFieldAbsent", "expect": ["purchased", "key"], "note": "当前接口无已买字段，已买是前端本地状态；若实现新增 purchased 字段，则改为断言鸡蛋行 purchased=true 其余为 false" }
+        ]
+      }
+    },
+    {
+      "id": "TC-06",
+      "title": "返回取消汤并重新生成",
+      "priority": "blocker",
+      "selection": ["tomato-egg"],
+      "expected": {
+        "itemCount": 2,
+        "items": [
+          { "name": "番茄", "quantity": 2, "unit": "个", "purchased": false },
+          { "name": "鸡蛋", "quantity": 2, "unit": "个", "purchased": false }
+        ],
+        "mustBeAbsent": [{ "name": "豆腐", "unit": "块" }]
+      },
+      "ui": {
+        "preconditions": ["TC-05 的清单已在清单页，鸡蛋为已买"],
+        "steps": ["点击返回到菜品选择页", "确认两项仍为已选", "取消「番茄豆腐汤」，保留「番茄炒蛋」", "点击重新生成购物清单"],
+        "assertions": [
+          { "id": "UI-06-1", "check": "返回后选择页回显旧选择：番茄炒蛋与番茄豆腐汤均为已选", "severity": "blocker" },
+          { "id": "UI-06-2", "check": "取消汤后仅剩番茄炒蛋为已选", "severity": "blocker" },
+          { "id": "UI-06-3", "check": "重新生成后清单为 2 行：番茄 2 个、鸡蛋 2 个", "severity": "blocker" },
+          { "id": "UI-06-4", "check": "豆腐行已消失，无视觉残留、无灰行、无空占位行", "severity": "blocker" },
+          { "id": "UI-06-5", "check": "番茄数量回落为 2（未保留双选时的 3）", "severity": "blocker" },
+          { "id": "UI-06-6", "check": "鸡蛋已买状态按 D2 处理：复位为未勾选，或保留但不得影响行数与数量", "severity": "major" }
+        ]
+      },
+      "api": {
+        "request": { "method": "POST", "path": "/shopping-list", "body": { "recipeIds": ["tomato-egg"] } },
+        "assertions": [
+          { "id": "API-06-1", "kind": "itemSetEquals", "expect": [{ "name": "番茄", "unit": "个" }, { "name": "鸡蛋", "unit": "个" }] },
+          { "id": "API-06-2", "kind": "itemCountEquals", "expect": 2 },
+          { "id": "API-06-3", "kind": "itemQuantityEquals", "selector": { "name": "番茄", "unit": "个" }, "expect": 2 },
+          { "id": "API-06-4", "kind": "itemQuantityEquals", "selector": { "name": "鸡蛋", "unit": "个" }, "expect": 2 },
+          { "id": "API-06-5", "kind": "itemAbsent", "selector": { "name": "豆腐", "unit": "块" } },
+          { "id": "API-06-6", "kind": "note", "expect": "接口无已买字段，已买复位只在界面判；接口侧只需确认清单按新选择重算，不残留豆腐" }
+        ]
+      }
+    },
+    {
+      "id": "TC-07",
+      "title": "重复生成幂等（附加，非任务书必需）",
+      "priority": "minor",
+      "selection": ["tomato-egg", "tomato-tofu-soup"],
+      "expected": {
+        "itemCount": 3,
+        "items": [
+          { "name": "番茄", "quantity": 3, "unit": "个" },
+          { "name": "鸡蛋", "quantity": 2, "unit": "个" },
+          { "name": "豆腐", "quantity": 1, "unit": "块" }
+        ]
+      },
+      "ui": {
+        "preconditions": ["双选已生成清单"],
+        "steps": ["在清单页连续点击生成两次"],
+        "assertions": [
+          { "id": "UI-07-1", "check": "番茄仍为 3，不因重复生成累加为 6", "severity": "blocker" },
+          { "id": "UI-07-2", "check": "清单仍为 3 行，无重复豆腐或重复鸡蛋行", "severity": "blocker" }
+        ]
+      },
+      "api": {
+        "request": { "method": "POST", "path": "/shopping-list", "body": { "recipeIds": ["tomato-egg", "tomato-tofu-soup"] } },
+        "assertions": [
+          { "id": "API-07-1", "kind": "itemSetEquals", "expect": [{ "name": "番茄", "unit": "个" }, { "name": "鸡蛋", "unit": "个" }, { "name": "豆腐", "unit": "块" }] },
+          { "id": "API-07-2", "kind": "itemQuantityEquals", "selector": { "name": "番茄", "unit": "个" }, "expect": 3 },
+          { "id": "API-07-3", "kind": "duplicateIdsDeduped", "request": { "recipeIds": ["tomato-egg", "tomato-egg"] }, "expect": { "番茄|个": 2, "鸡蛋|个": 2 }, "note": "同一请求内重复 ID 只计一次；若实现改为累加则记录为接口口径差异" }
+        ]
+      }
+    }
+  ]
+}

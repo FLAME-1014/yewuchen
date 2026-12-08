@@ -1,0 +1,169 @@
+'use strict';
+
+/**
+ * 账号与会话。
+ *
+ * - 口令：标准库 scrypt（N=16384, r=8, p=1, 64 字节），每账号 16 字节随机盐，校验用 timingSafeEqual；
+ * - 会话：32 字节随机不透明 bearer 令牌（随机串），服务端只存令牌的哈希值与过期时间，30 天过期；
+ * - 响应只给令牌与账号公开信息（id、用户名、创建时间），不返回盐与哈希。
+ *
+ * 依赖 store.cjs 的原子写与串行锁：注册时的唯一性检查与写入在同一把锁里。
+ */
+
+const crypto = require('node:crypto');
+const store = require('./store.cjs');
+
+const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64, maxmem: 64 * 1024 * 1024 };
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const USERNAME_PATTERN = /^[A-Za-z0-9_.-]{3,32}$/;
+const PASSWORD_MIN = 8;
+const PASSWORD_MAX = 128;
+
+function fail(status, message) {
+  return { status, body: { error: message } };
+}
+
+function hashPassword(password, saltHex) {
+  return crypto.scryptSync(password, Buffer.from(saltHex, 'hex'), SCRYPT.keylen, {
+    N: SCRYPT.N,
+    r: SCRYPT.r,
+    p: SCRYPT.p,
+    maxmem: SCRYPT.maxmem,
+  }).toString('hex');
+}
+
+function verifyPassword(password, saltHex, expectedHex) {
+  const actual = Buffer.from(hashPassword(password, saltHex), 'hex');
+  const expected = Buffer.from(String(expectedHex || ''), 'hex');
+  if (actual.length !== expected.length) return false;
+  return crypto.timingSafeEqual(actual, expected);
+}
+
+function publicUser(user) {
+  return { id: user.id, username: user.username, createdAt: user.createdAt };
+}
+
+function tokenHash(token) {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function purgeExpired(sessions, now) {
+  return sessions.filter(session => Date.parse(session.expiresAt) > now);
+}
+
+function createSessionRecord(userId, now) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const expiresAt = new Date(now + SESSION_TTL_MS).toISOString();
+  return {
+    token,
+    record: {
+      tokenHash: tokenHash(token),
+      userId,
+      createdAt: new Date(now).toISOString(),
+      expiresAt,
+    },
+  };
+}
+
+function validateCredentials(username, password) {
+  if (typeof username !== 'string' || !USERNAME_PATTERN.test(username)) {
+    return fail(400, '用户名须为 3 到 32 位字母、数字、下划线、点或连字符');
+  }
+  if (typeof password !== 'string' || password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) {
+    return fail(400, '密码长度须为 8 到 128 位');
+  }
+  return null;
+}
+
+async function register(usernameInput, password) {
+  const username = typeof usernameInput === 'string' ? usernameInput.trim() : usernameInput;
+  const invalid = validateCredentials(username, password);
+  if (invalid) return invalid;
+  const now = Date.now();
+
+  return store.withLock('users', async () => {
+    const doc = store.readUsers();
+    const key = username.toLowerCase();
+    if (doc.users.some(user => user.usernameLower === key)) return fail(409, '用户名已被占用');
+    const salt = crypto.randomBytes(16).toString('hex');
+    const user = {
+      id: crypto.randomUUID(),
+      username,
+      usernameLower: key,
+      salt,
+      hash: hashPassword(password, salt),
+      createdAt: new Date(now).toISOString(),
+    };
+    doc.users.push(user);
+    store.writeJsonAtomic(store.usersFile, doc);
+
+    const { token, record } = createSessionRecord(user.id, now);
+    return store.withLock('sessions', async () => {
+      const sessions = store.readSessions();
+      sessions.sessions = purgeExpired(sessions.sessions, now);
+      sessions.sessions.push(record);
+      store.writeSessions(sessions);
+      return { status: 201, body: { user: publicUser(user), token, expiresAt: record.expiresAt } };
+    });
+  });
+}
+
+async function login(usernameInput, password) {
+  const username = typeof usernameInput === 'string' ? usernameInput.trim() : usernameInput;
+  if (typeof username !== 'string' || !username || typeof password !== 'string' || !password) {
+    return fail(400, '须提供用户名与密码');
+  }
+  const now = Date.now();
+  return store.withLock('users', async () => {
+    const doc = store.readUsers();
+    const user = doc.users.find(item => item.usernameLower === username.toLowerCase());
+    // 账号不存在与密码错误给同一句，避免探测用户名是否存在。
+    if (!user || !verifyPassword(password, user.salt, user.hash)) return fail(401, '用户名或密码不正确');
+    const { token, record } = createSessionRecord(user.id, now);
+    return store.withLock('sessions', async () => {
+      const sessions = store.readSessions();
+      sessions.sessions = purgeExpired(sessions.sessions, now);
+      sessions.sessions.push(record);
+      store.writeSessions(sessions);
+      return { status: 200, body: { user: publicUser(user), token, expiresAt: record.expiresAt } };
+    });
+  });
+}
+
+/** 解析 Authorization: Bearer <token>。成功给 {user, session}，失败给 {status, body}。 */
+function authenticate(headerValue) {
+  const header = typeof headerValue === 'string' ? headerValue.trim() : '';
+  const match = /^Bearer\s+([A-Za-z0-9_-]{20,200})$/i.exec(header);
+  if (!match) return fail(401, '缺少会话令牌');
+  const now = Date.now();
+  const digest = tokenHash(match[1]);
+  const doc = store.readSessions();
+  const session = doc.sessions.find(item => item.tokenHash === digest);
+  if (!session || Date.parse(session.expiresAt) <= now) return fail(401, '会话无效或已过期');
+  const users = store.readUsers();
+  const user = users.users.find(item => item.id === session.userId);
+  if (!user) return fail(401, '会话无效或已过期');
+  return { user, session };
+}
+
+async function logout(userId, digest) {
+  const now = Date.now();
+  return store.withLock('sessions', async () => {
+    const sessions = store.readSessions();
+    sessions.sessions = purgeExpired(sessions.sessions, now)
+      .filter(session => !(session.userId === userId && session.tokenHash === digest));
+    store.writeSessions(sessions);
+  });
+}
+
+module.exports = {
+  register,
+  login,
+  authenticate,
+  logout,
+  publicUser,
+  tokenHash,
+  verifyPassword,
+  USERNAME_PATTERN,
+  SESSION_TTL_MS,
+};

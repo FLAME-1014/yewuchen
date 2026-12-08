@@ -1,0 +1,4 @@
+{
+  "method": "GET",
+  "path": "/recipes/discover?ingredient=%E7%95%AA%E8%8C%84&ingredient=%E9%B8%A1%E8%9B%8B&maxMinutes=10"
+}

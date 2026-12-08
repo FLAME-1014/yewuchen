@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 375 812" width="375" height="812" font-family="Inter,Segoe UI,Microsoft YaHei,sans-serif" aria-labelledby="screen-title">
+<title id="screen-title">选食材</title>
+<rect width="375" height="812" fill="#FAF6ED"/>
+<g id="status" aria-hidden="true">
+<text x="24" y="24" fill="#352C22" font-size="13" font-weight="650" >08:08</text>
+<rect x="328" y="14" width="22" height="9" rx="2" fill="#352C22"/>
+<rect x="351" y="16" width="2" height="5" rx="1" fill="#6F6050"/>
+</g>
+<g id="pick-content">
+<g data-do="go:today" role="button" tabindex="0" aria-label="今天" class="tap">
+<rect x="13" y="34" width="180" height="44" rx="8" fill="#FAF6ED"/>
+<text x="23" y="62" fill="#964422" font-size="15" font-weight="600" >‹  今天</text>
+</g>
+<text x="24" y="100" fill="#6F6050" font-size="13" font-weight="400" >选菜</text>
+<text x="22" y="151" fill="#352C22" font-size="35" font-weight="650" >手边有什么？</text>
+<text x="24" y="204" fill="#6F6050" font-size="16" font-weight="600" >已有食材</text>
+<g data-do="ing:番茄" role="button" tabindex="0" aria-label="✓ 番茄" class="tap">
+<rect x="23" y="227" width="104" height="46" rx="13" fill="#964422"/>
+<text x="75" y="256" fill="white" font-size="15" font-weight="600" text-anchor="middle">✓ 番茄</text>
+</g>
+<g data-do="ing:鸡蛋" role="button" tabindex="0" aria-label="✓ 鸡蛋" class="tap">
+<rect x="135" y="227" width="104" height="46" rx="13" fill="#964422"/>
+<text x="187" y="256" fill="white" font-size="15" font-weight="600" text-anchor="middle">✓ 鸡蛋</text>
+</g>
+<g data-do="ing:豆腐" role="button" tabindex="0" aria-label="豆腐" class="tap">
+<rect x="247" y="227" width="104" height="46" rx="13" fill="#F5E4CF"/>
+<text x="299" y="256" fill="#964422" font-size="15" font-weight="600" text-anchor="middle">豆腐</text>
+</g>
+<g data-do="ing:小葱" role="button" tabindex="0" aria-label="小葱" class="tap">
+<rect x="23" y="287" width="104" height="46" rx="13" fill="#F5E4CF"/>
+<text x="75" y="316" fill="#964422" font-size="15" font-weight="600" text-anchor="middle">小葱</text>
+</g>
+<g data-do="ing:米饭" role="button" tabindex="0" aria-label="米饭" class="tap">
+<rect x="135" y="287" width="104" height="46" rx="13" fill="#F5E4CF"/>
+<text x="187" y="316" fill="#964422" font-size="15" font-weight="600" text-anchor="middle">米饭</text>
+</g>
+<g data-do="ing:面条" role="button" tabindex="0" aria-label="面条" class="tap">
+<rect x="247" y="287" width="104" height="46" rx="13" fill="#F5E4CF"/>
+<text x="299" y="316" fill="#964422" font-size="15" font-weight="600" text-anchor="middle">面条</text>
+</g>
+<g data-do="ing:大蒜" role="button" tabindex="0" aria-label="大蒜" class="tap">
+<rect x="23" y="347" width="104" height="46" rx="13" fill="#F5E4CF"/>
+<text x="75" y="376" fill="#964422" font-size="15" font-weight="600" text-anchor="middle">大蒜</text>
+</g>
+<g data-do="ing:黄瓜" role="button" tabindex="0" aria-label="黄瓜" class="tap">
+<rect x="135" y="347" width="104" height="46" rx="13" fill="#F5E4CF"/>
+<text x="187" y="376" fill="#964422" font-size="15" font-weight="600" text-anchor="middle">黄瓜</text>
+</g>
+<g data-do="ing:上海青" role="button" tabindex="0" aria-label="上海青" class="tap">
+<rect x="247" y="347" width="104" height="46" rx="13" fill="#F5E4CF"/>
+<text x="299" y="376" fill="#964422" font-size="15" font-weight="600" text-anchor="middle">上海青</text>
+</g>
+<text x="24" y="469" fill="#6F6050" font-size="16" font-weight="600" >可用时间</text>
+<g data-do="limit:0" role="button" tabindex="0" aria-label="不限" class="tap">
+<rect x="23" y="496" width="104" height="46" rx="13" fill="#964422"/>
+<text x="75" y="525" fill="white" font-size="15" font-weight="600" text-anchor="middle">不限</text>
+</g>
+<g data-do="limit:10" role="button" tabindex="0" aria-label="10 分钟内" class="tap">
+<rect x="135" y="496" width="104" height="46" rx="13" fill="#F5E4CF"/>
+<text x="187" y="525" fill="#964422" font-size="15" font-weight="600" text-anchor="middle">10 分钟内</text>
+</g>
+<g data-do="limit:15" role="button" tabindex="0" aria-label="15 分钟内" class="tap">
+<rect x="247" y="496" width="104" height="46" rx="13" fill="#F5E4CF"/>
+<text x="299" y="525" fill="#964422" font-size="15" font-weight="600" text-anchor="middle">15 分钟内</text>
+</g>
+<g data-do="go:results" role="button" tabindex="0" aria-label="查看匹配菜谱" class="tap">
+<rect x="24" y="715" width="327" height="46" rx="13" fill="#964422"/>
+<text x="187.5" y="744" fill="white" font-size="15" font-weight="600" text-anchor="middle">查看匹配菜谱</text>
+</g>
+</g>
+<rect x="131" y="797" width="113" height="4" rx="2" fill="#352C22"/>
+</svg>

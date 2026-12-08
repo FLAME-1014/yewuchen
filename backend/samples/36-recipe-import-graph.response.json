@@ -1,0 +1,76 @@
+{
+  "status": 200,
+  "body": {
+    "draft": {
+      "name": "香菇鸡丁",
+      "category": "肉类",
+      "difficulty": null,
+      "mealSlots": [],
+      "servings": 4,
+      "servingsText": "4 份",
+      "timeMinutes": 70,
+      "ingredients": [
+        {
+          "raw": "鸡胸肉 1 块",
+          "name": "鸡胸肉",
+          "quantity": 1,
+          "unit": "块",
+          "pending": false
+        },
+        {
+          "raw": "香菇 3 朵",
+          "name": "香菇",
+          "quantity": 3,
+          "unit": "朵",
+          "pending": false
+        },
+        {
+          "raw": "青椒 1 个",
+          "name": "青椒",
+          "quantity": 1,
+          "unit": "个",
+          "pending": false
+        },
+        {
+          "raw": "生抽 1 勺",
+          "name": "生抽",
+          "quantity": 1,
+          "unit": "勺",
+          "pending": false
+        }
+      ],
+      "steps": [
+        {
+          "text": "鸡胸肉切丁，用生抽和淀粉抓匀。",
+          "section": "备料"
+        },
+        {
+          "text": "香菇、青椒切丁。",
+          "section": "备料"
+        },
+        {
+          "text": "热油滑炒鸡丁到变色盛出。",
+          "section": "下锅"
+        },
+        {
+          "text": "下香菇青椒炒香，倒回鸡丁调味。",
+          "section": "下锅"
+        }
+      ],
+      "source": {
+        "url": "https://cook.example.com/mushroom-chicken",
+        "site": "cook.example.com",
+        "title": "香菇鸡丁",
+        "via": "json-ld",
+        "publishedAt": null
+      },
+      "pendingFields": [
+        "difficulty",
+        "mealSlots"
+      ],
+      "notes": [
+        "草稿仅在本次响应里返回，确认后由 App 调用 POST /my/recipes 保存到当前账号；接口不写共享食谱库"
+      ]
+    }
+  }
+}

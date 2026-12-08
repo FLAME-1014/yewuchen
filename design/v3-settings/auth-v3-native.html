@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生活 App · V3 · 登录 / 注册（主页面）</title>
+<!--
+  生成依据（hmos-design-visual-mobile + ui-ux-pro-max + impeccable + UI设计研发与评审规范 v1.0）
+  Reference：0.governance/HarmonyOS Design.md、icon_role.md、hmsymbol-map.json；
+             2.theme/harmony-tokens.css、mobile-scale.css；3.component/statusbar.md、button.md、a11y；
+             4.template/statusbar-tem.html、aibottombar-tem.html。
+  本页为入口流程第二屏的主页面：根页面样式（大标题 30/36、无返回按钮），不是从设置推入的子页。
+  表单字段无 textinput 组件 reference，按页面增强层实现（56 高、16 圆角、1px 输入描边、2px 聚焦）。
+  版本：v2（2026-12-08）。独立 HTML；token 兜底值已内置。
+-->
+<style>
+  /* ---------- HMSymbol 字体 ---------- */
+  @font-face {
+    font-family: "HMSymbol";
+    font-display: swap;
+    font-style: normal;
+    font-weight: 400;
+    src: url("assets/HMSymbolVF_1.ttf") format("truetype");
+  }
+
+  :root {
+    /* mobile-scale */
+    --harmony-padding-level1: 2px;
+    --harmony-padding-level2: 4px;
+    --harmony-padding-level3: 6px;
+    --harmony-padding-level4: 8px;
+    --harmony-padding-level6: 12px;
+    --harmony-padding-level8: 16px;
+    --harmony-padding-level10: 20px;
+    --harmony-padding-level12: 24px;
+    --harmony-corner-radius-level8: 16px;
+    --harmony-corner-radius-level10: 20px;
+    --harmony-corner-radius-level12: 24px;
+    --harmony-control-height-40: 40px;
+    --harmony-control-height-56: 56px;
+    --harmony-page-canvas-width-mobile: 360px;
+    --harmony-page-padding-mobile: 16px;
+    --harmony-page-content-width-mobile: 328px;
+    --harmony-section-gap-mobile: 16px;
+    --harmony-card-gap-mobile: 12px;
+
+    /* V3 亮色 */
+    --v3-page: rgba(241, 243, 245, 1);
+    --v3-surface: rgba(255, 255, 255, 1);
+    --v3-ink: rgba(26, 26, 26, 1);
+    --v3-muted: rgba(91, 100, 112, 1);
+    --v3-brand: rgba(10, 89, 247, 1);
+    --v3-on-brand: rgba(255, 255, 255, 1);
+    --v3-divider: rgba(226, 229, 234, 1);
+    --v3-tint: rgba(243, 244, 246, 1);
+    --v3-success: rgba(31, 122, 69, 1);
+    --v3-success-bg: rgba(231, 245, 238, 1);
+    --v3-info-bg: rgba(234, 241, 255, 1);
+    --v3-focus: rgba(10, 89, 247, 1);
+    --v3-text-link: rgba(10, 89, 247, 1);
+
+    /* 表单页语义 */
+    --v3-danger: rgba(179, 38, 30, 1);
+    --v3-danger-bg: rgba(249, 235, 234, 1);
+    --v3-danger-border: rgba(179, 38, 30, 1);
+    --v3-field-border: rgba(0, 0, 0, 0.55);
+
+    /* 外部画布 */
+    --v3-body: rgba(232, 234, 236, 1);
+    --v3-body-ink: rgba(23, 26, 31, 1);
+    --v3-body-muted: rgba(74, 83, 97, 1);
+    --v3-body-line: rgba(0, 0, 0, 0.12);
+
+    --v3-ease: cubic-bezier(.2, .8, .2, 1);
+    --v3-font: "HarmonyOS Sans SC", "HarmonyOS Sans", "Harmony HeiTi", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--v3-body); color: var(--v3-body-ink); font-family: var(--v3-font); -webkit-font-smoothing: antialiased; }
+
+  /* ---------- HMSymbol 辅助类 ---------- */
+  .hm { font-family: "HMSymbol", "HarmonyOS Sans SC", sans-serif; font-style: normal; font-weight: 400; line-height: 1; display: inline-flex; align-items: center; justify-content: center; flex: none; color: currentColor; }
+  .hm-14 { font-size: 14px; width: 14px; height: 14px; }
+  .hm-16 { font-size: 16px; width: 16px; height: 16px; }
+  .hm-20 { font-size: 20px; width: 20px; height: 20px; }
+  .hm-24 { font-size: 24px; width: 24px; height: 24px; }
+
+  /* ---------- 外部画布（评审夹具，非产品 UI） ---------- */
+  .page-head { max-width: 1120px; margin: 0 auto; padding: 34px 24px 4px; }
+  .page-head h1 { margin: 0 0 10px; font-size: 22px; letter-spacing: .2px; color: var(--v3-body-ink); }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .badge { font-size: 11px; font-weight: 500; padding: 3px 9px; border-radius: 999px; background: var(--v3-info-bg); color: var(--v3-brand); }
+  .badge.g { background: var(--v3-success-bg); color: var(--v3-success); }
+  .badge.n { background: var(--v3-tint); color: var(--v3-body-muted); }
+  .page-head p { margin: 0; max-width: 860px; font-size: 13px; line-height: 1.75; color: var(--v3-body-muted); }
+  .page-head b { color: var(--v3-body-ink); }
+  .state-bar { max-width: 1120px; margin: 0 auto; padding: 6px 24px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .state-bar .state-label { font-size: 12px; color: var(--v3-body-muted); margin-right: 2px; }
+  .state-btn { height: 34px; padding: 0 12px; border: 1px solid var(--v3-body-line); border-radius: 17px; background: var(--v3-surface); color: var(--v3-body-muted); font-family: inherit; font-size: 12px; cursor: pointer; }
+  .state-btn.is-on { background: var(--v3-brand); border-color: var(--v3-brand); color: var(--v3-on-brand); }
+  .gallery { max-width: 1120px; margin: 0 auto; padding: 26px 24px 8px; display: flex; flex-wrap: wrap; gap: 36px; justify-content: center; align-items: flex-start; }
+  .col { width: 360px; }
+  .col-label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; font-size: 14px; font-weight: 600; color: var(--v3-body-ink); }
+  .col-label small { font-size: 11px; font-weight: 400; color: var(--v3-body-muted); }
+  footer { max-width: 1120px; margin: 0 auto; padding: 8px 24px 44px; font-size: 12px; line-height: 1.9; color: var(--v3-body-muted); }
+  footer b { color: var(--v3-body-ink); }
+  .fineprint { max-width: 860px; }
+  @media (max-width: 430px) {
+    .gallery { padding: 16px 12px 0; gap: 26px; }
+    .page-head { padding: 24px 16px 0; }
+    .state-bar { padding: 6px 16px 0; }
+    .col { width: 100%; max-width: 360px; }
+    footer { padding: 6px 16px 36px; }
+  }
+
+  /* ---------- 手机画布 360×792 ---------- */
+  .phone {
+    position: relative; width: 360px; height: 792px; border-radius: 40px; overflow: hidden;
+    background: var(--v3-page);
+    box-shadow: 0 28px 60px rgba(20, 25, 35, .20), 0 0 0 1px rgba(255, 255, 255, .65) inset;
+    font-size: 14px; color: var(--v3-ink); isolation: isolate;
+  }
+  .page-frame { position: absolute; inset: 0; display: flex; flex-direction: column; }
+
+  /* ---------- 状态栏（statusbar 模板真值） ---------- */
+  .harmony-statusbar {
+    position: relative; z-index: 1;
+    width: 360px; height: 36px; padding: 8px 24px; display: flex; justify-content: space-between; align-items: center;
+    box-sizing: border-box; flex: none;
+  }
+  .harmony-statusbar-light { background: transparent; color: rgba(0, 0, 0, .898); }
+  .harmony-statusbar-time { width: 40px; min-width: 40px; font-size: 15px; line-height: 20px; font-weight: 500; white-space: nowrap; }
+  .harmony-statusbar-icons { width: 96px; height: 13px; position: relative; flex: 0 0 auto; }
+  .harmony-statusbar-icon { position: absolute; display: block; background-repeat: no-repeat; background-position: center; background-size: contain; }
+  .harmony-statusbar-icon-wifi { left: 0.401px; top: calc(50% + 0.296px); width: 15.344px; height: 12.001px; background-image: var(--statusbar-wifi-icon); }
+  .harmony-statusbar-icon-single-card { left: 21.398px; top: calc(50% + 0.297px); width: 21.5px; height: 12px; background-image: var(--statusbar-single-card-icon); }
+  .harmony-statusbar-icon-dual-card { left: 47.398px; top: calc(50% + 0.297px); width: 17.5px; height: 12px; background-image: var(--statusbar-dual-card-icon); }
+  .harmony-statusbar-icon-battery { left: 70.25px; top: 50%; width: 25.75px; height: 13px; background-image: var(--statusbar-battery-icon); }
+  .harmony-statusbar-light {
+    --statusbar-wifi-icon: url("assets/statusbar-wifi-light.png");
+    --statusbar-single-card-icon: url("assets/statusbar-single-card-light.png");
+    --statusbar-dual-card-icon: url("assets/statusbar-dual-card-light.png");
+    --statusbar-battery-icon: url("assets/statusbar-battery-light.png");
+  }
+
+  /* ---------- 内容滚动层 ---------- */
+  .content {
+    flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none;
+    padding: 8px 16px 40px;
+    display: flex; flex-direction: column;
+  }
+  .content::-webkit-scrollbar { display: none; }
+
+  .view-head { padding: 4px 2px 0; }
+  .view-head h1 { margin: 0; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -.02em; color: var(--v3-ink); }
+  .view-sub { margin: 6px 2px 0; max-width: 320px; font-size: 14px; line-height: 20px; color: var(--v3-muted); }
+
+  /* ---------- 中部表单：在标题与底部之间居中 ---------- */
+  .auth-main { margin: auto 0; padding: 16px 0; display: flex; flex-direction: column; gap: 16px; }
+
+  /* ---------- 分段切换 ---------- */
+  .seg { display: flex; gap: 8px; }
+  .seg-btn {
+    flex: 1; height: 44px; border: 1px solid var(--v3-divider); border-radius: 22px; background: var(--v3-surface);
+    color: var(--v3-muted); font-family: inherit; font-size: 14px; font-weight: 400; cursor: pointer;
+    transition: background-color .15s var(--v3-ease), color .15s var(--v3-ease);
+  }
+  .seg-btn:hover { background: var(--v3-tint); }
+  .seg-btn[aria-selected="true"] { background: var(--v3-brand); color: var(--v3-on-brand); font-weight: 500; }
+  .seg-btn:disabled, .link-btn:disabled, .server-row:disabled, .field-toggle:disabled { cursor: not-allowed; }
+  .seg-btn:disabled:not([aria-selected="true"]), .link-btn:disabled, .server-row:disabled, .field-toggle:disabled { opacity: .4; }
+
+  /* ---------- 提示条 ---------- */
+  .banner { display: none; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: var(--harmony-corner-radius-level8); font-size: 13px; line-height: 19px; }
+  .banner.show { display: flex; }
+  .banner-info { background: var(--v3-info-bg); color: var(--v3-ink); }
+  .banner-info .hm { color: var(--v3-brand); }
+  .banner-error { background: var(--v3-danger-bg); color: var(--v3-ink); }
+  .banner-error .hm { color: var(--v3-danger); }
+  .banner-warn { background: rgba(255, 149, 0, .14); color: rgba(120, 78, 0, 1); }
+  .banner-warn .hm { color: rgba(120, 78, 0, 1); }
+
+  /* ---------- 表单字段 ---------- */
+  .fields { display: flex; flex-direction: column; gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field-label { font-size: 14px; line-height: 19px; font-weight: 500; color: var(--v3-ink); }
+  .field-box {
+    display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 0 6px 0 16px;
+    background: var(--v3-surface); border-radius: var(--harmony-corner-radius-level8);
+    box-shadow: inset 0 0 0 1px var(--v3-field-border);
+    transition: box-shadow .15s var(--v3-ease);
+  }
+  .field-box:focus-within { box-shadow: inset 0 0 0 2px var(--v3-focus); }
+  .field.is-invalid .field-box, .field.is-invalid .field-box:focus-within { box-shadow: inset 0 0 0 2px var(--v3-danger-border); }
+  .field-input {
+    flex: 1; min-width: 0; height: 54px; border: 0; background: none; outline: none;
+    font-family: inherit; font-size: 16px; line-height: 22px; color: var(--v3-ink); caret-color: var(--v3-brand);
+  }
+  .field-input::placeholder { color: var(--v3-muted); }
+  .field-input:disabled { color: var(--v3-muted); -webkit-text-fill-color: var(--v3-muted); }
+  .field-toggle { width: 44px; height: 44px; flex: 0 0 44px; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: none; color: var(--v3-muted); cursor: pointer; }
+  .field-toggle:hover { background: rgba(0, 0, 0, .05); }
+  .field-help { margin: 0; font-size: 12px; line-height: 17px; color: var(--v3-muted); }
+  .field-error { display: none; align-items: flex-start; gap: 4px; margin: 0; font-size: 12px; line-height: 17px; color: var(--v3-danger); }
+  .field-error .hm { margin-top: 1px; }
+  .field.is-invalid .field-help { display: none; }
+  .field.is-invalid .field-error { display: flex; }
+
+  /* ---------- 主按钮与跳过 ---------- */
+  .submit-block { display: flex; flex-direction: column; gap: 4px; }
+  .btn-primary {
+    width: 100%; height: 44px; border: 0; border-radius: 22px; background: var(--v3-brand); color: var(--v3-on-brand);
+    font-family: inherit; font-size: 16px; font-weight: 500; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    transition: opacity .15s var(--v3-ease);
+  }
+  .btn-primary:hover:not(:disabled) { opacity: .9; }
+  .btn-primary:disabled { background: rgba(0, 0, 0, .1); color: rgba(0, 0, 0, .4); cursor: not-allowed; }
+  .btn-primary.is-loading:disabled { background: var(--v3-brand); color: var(--v3-on-brand); opacity: 1; cursor: progress; }
+  .btn-primary .spinner { display: none; width: 20px; height: 20px; animation: spin 1s linear infinite; }
+  .btn-primary.is-loading .spinner { display: block; }
+  .btn-primary.is-loading .btn-label::after { content: "…"; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .link-btn {
+    align-self: center; min-height: 44px; padding: 0 8px; border: 0; background: none;
+    font-family: inherit; font-size: 14px; color: var(--v3-text-link); cursor: pointer;
+    text-decoration: underline; text-underline-offset: 3px;
+  }
+  .link-btn:hover { opacity: .85; }
+
+  /* ---------- 服务地址行 ---------- */
+  .server-block { padding-top: 8px; }
+  .server-row {
+    display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 2px;
+    border: 0; background: none; font-family: inherit; font-size: 12px; color: var(--v3-muted);
+    text-align: left; cursor: pointer;
+  }
+  .server-row b { font-weight: 500; color: var(--v3-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .server-row .hm { transition: transform .18s var(--v3-ease); }
+  .server-row[aria-expanded="true"] .hm { transform: rotate(180deg); }
+  .server-edit { display: none; }
+  .server-edit.show { display: flex; flex-direction: column; gap: 8px; padding-bottom: 4px; }
+
+  /* ---------- 底部系统条 ---------- */
+  .harmony-aibottombar { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; z-index: 10; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .harmony-aibottombar-indicator { width: 112px; height: 5px; border-radius: 2.5px; background: rgba(0, 0, 0, .2); }
+
+  /* ---------- 成功态 ---------- */
+  .done-panel { margin: auto 0; align-self: center; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 0; text-align: center; }
+  .done-icon { width: 64px; height: 64px; border-radius: 50%; background: var(--v3-success-bg); display: flex; align-items: center; justify-content: center; color: var(--v3-success); }
+  .done-title { margin: 0; font-size: 24px; line-height: 32px; font-weight: 700; color: var(--v3-ink); }
+  .done-sub { margin: 0; max-width: 280px; font-size: 13px; line-height: 19px; color: var(--v3-muted); }
+  .done-cta { width: 200px; margin-top: 8px; }
+
+  /* ---------- 焦点 ---------- */
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--v3-focus); outline-offset: 2px; }
+  .field-input:focus-visible { outline: none; }
+
+  /* ---------- 深色 ---------- */
+  .phone.theme-dark {
+    --v3-page: rgba(12, 16, 22, 1);
+    --v3-surface: rgba(21, 28, 36, 1);
+    --v3-ink: rgba(242, 245, 248, 1);
+    --v3-muted: rgba(160, 168, 179, 1);
+    --v3-brand: rgba(31, 95, 204, 1);
+    --v3-divider: rgba(42, 51, 64, 1);
+    --v3-tint: rgba(31, 40, 50, 1);
+    --v3-success: rgba(110, 231, 160, 1);
+    --v3-success-bg: rgba(23, 52, 37, 1);
+    --v3-info-bg: rgba(21, 42, 69, 1);
+    --v3-focus: rgba(142, 197, 255, 1);
+    --v3-text-link: rgba(142, 197, 255, 1);
+    --v3-danger: rgba(255, 138, 128, 1);
+    --v3-danger-bg: rgba(61, 24, 22, 1);
+    --v3-danger-border: rgba(255, 138, 128, 1);
+    --v3-field-border: rgba(255, 255, 255, 0.55);
+    background: var(--v3-page);
+  }
+  .phone.theme-dark .harmony-statusbar-light {
+    --statusbar-wifi-icon: url("assets/statusbar-wifi-dark.png");
+    --statusbar-single-card-icon: url("assets/statusbar-single-card-dark.png");
+    --statusbar-dual-card-icon: url("assets/statusbar-dual-card-dark.png");
+    --statusbar-battery-icon: url("assets/statusbar-battery-dark.png");
+    color: rgba(255, 255, 255, 1);
+  }
+  .phone.theme-dark .banner-warn { background: rgba(255, 149, 0, .18); color: rgba(255, 199, 102, 1); }
+  .phone.theme-dark .banner-warn .hm { color: rgba(255, 199, 102, 1); }
+  .phone.theme-dark .harmony-aibottombar-indicator { background: rgba(255, 255, 255, .5); }
+  .phone.theme-dark .btn-primary:disabled { background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .45); }
+  .phone.theme-dark .field-toggle:hover { background: rgba(255, 255, 255, .08); }
+  .phone.theme-dark .seg-btn:not([aria-selected="true"]) { background: rgba(255, 255, 255, .08); }
+  .phone.theme-dark .seg-btn:not([aria-selected="true"]):hover { background: rgba(255, 255, 255, .12); }
+
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <h1>生活 App · V3 · 登录 / 注册（主页面）</h1>
+  <div class="badges">
+    <span class="badge">HarmonyOS 原生壳与 tokens</span>
+    <span class="badge n">契约：backend/CONTRACT.md 账号与会话</span>
+    <span class="badge g">状态与暗色已画</span>
+  </div>
+  <p>入口流程第二屏，按<b>主页面</b>样式做：大标题、无返回按钮，从欢迎页的「登录或注册」进入；底部「先不登录，直接使用」可随时离开，登录始终可选。登录与注册共用一页，标题、副标题和按钮随模式切换。字段与错误文案按 <b>backend/CONTRACT.md</b>：用户名 3–32 位字母、数字、<code>_ . -</code>（不区分大小写唯一），密码 8–128 位；注册成功直接拿到 30 天会话；用户名被占用返回「用户名已被占用」，登录失败返回「用户名或密码不正确」。成功后进入今日；设置里的「账号」行也能打开本页。</p>
+</header>
+
+<div class="state-bar" role="group" aria-label="状态预览（评审夹具）">
+  <span class="state-label">状态预览</span>
+  <button class="state-btn is-on" data-state="default">默认</button>
+  <button class="state-btn" data-state="register">注册</button>
+  <button class="state-btn" data-state="invalid">校验错误</button>
+  <button class="state-btn" data-state="loading">提交中</button>
+  <button class="state-btn" data-state="failed">登录失败</button>
+  <button class="state-btn" data-state="taken">用户名被占用</button>
+  <button class="state-btn" data-state="server">地址错误</button>
+  <button class="state-btn" data-state="expired">会话过期</button>
+  <button class="state-btn" data-state="offline">连不上服务</button>
+  <button class="state-btn" data-state="done">已登录</button>
+  <button class="state-btn" data-state="dark">暗色</button>
+</div>
+
+<main class="gallery">
+  <section class="col">
+    <div class="col-label">登录 <small>主页面 · 可操作</small></div>
+    <div class="phone" aria-label="登录主页面示意"></div>
+  </section>
+  <section class="col">
+    <div class="col-label">注册 <small>主页面 · 可操作</small></div>
+    <div class="phone" data-initial="register" aria-label="注册主页面示意"></div>
+  </section>
+</main>
+
+<footer>
+  <div class="fineprint">
+    <b>真实承诺：</b>「登录后保存自己的菜谱和照片」对应 <code>POST /my/recipes</code> 与 <code>/my/recipes/{id}/photo</code>；「记录只存本机」对应契约「健康日志（饮水、运动、睡眠）仍只存手机本地，服务端不接收、不同步」。<b>会话错误文案</b>取 <code>AccountSession.ets</code>：登录状态已过期，请重新登录。<b>服务地址</b>对应 <code>AccountRepository.checkBaseUrl</code>：须以 <code>http://</code> 或 <code>https://</code> 开头，默认 <code>http://127.0.0.1:3001</code>；真机需改成运行后端那台电脑的局域网地址。<b>演示数据：</b>账号为合成样例，页面不联网。状态预览按钮是评审夹具，不是产品 UI。
+  </div>
+</footer>
+
+<template id="screen-tpl">
+  <div class="page-frame">
+    <div class="harmony-statusbar harmony-statusbar-light" data-component="statusbar" data-figma-node-id="36:3656">
+      <span class="harmony-statusbar-time">9:41</span>
+      <span class="harmony-statusbar-icons" aria-hidden="true">
+        <i class="harmony-statusbar-icon harmony-statusbar-icon-wifi"></i>
+        <i class="harmony-statusbar-icon harmony-statusbar-icon-single-card"></i>
+        <i class="harmony-statusbar-icon harmony-statusbar-icon-dual-card"></i>
+        <i class="harmony-statusbar-icon harmony-statusbar-icon-battery"></i>
+      </span>
+    </div>
+
+    <div class="content" tabindex="0" aria-label="内容，可滚动">
+      <div class="view-head">
+        <h1 class="js-title">登录</h1>
+        <p class="view-sub js-sub">登录后可以保存自己的菜谱和照片；<br>记录仍只存本机。</p>
+      </div>
+
+      <div class="auth-main">
+        <div class="banner banner-info js-banner-expired" role="status">
+          <span class="hm hm-16" aria-hidden="true">&#xF0296;</span>
+          <span>登录状态已过期，请重新登录。</span>
+        </div>
+        <div class="banner banner-warn js-banner-offline" role="status">
+          <span class="hm hm-16" aria-hidden="true">&#xF0691;</span>
+          <span>连不上服务。本机记录照常可用；登录需要连上服务地址。</span>
+        </div>
+
+        <div class="seg" role="tablist" aria-label="登录或注册">
+          <button class="seg-btn js-mode" role="tab" data-mode="login" aria-selected="true">登录</button>
+          <button class="seg-btn js-mode" role="tab" data-mode="register" aria-selected="false">注册</button>
+        </div>
+
+        <div class="fields">
+          <div class="field js-field" data-field="username">
+            <span class="field-label">用户名</span>
+            <div class="field-box">
+              <input class="field-input js-user" type="text" aria-label="用户名" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="例如 yewuchen" maxlength="32">
+            </div>
+            <p class="field-help">3–32 位字母、数字、下划线、点或短横线，不区分大小写</p>
+            <p class="field-error" role="alert"><span class="hm hm-14" aria-hidden="true">&#xF0109;</span><span class="js-field-error">用户名需为 3–32 位字母、数字、_ . -</span></p>
+          </div>
+
+          <div class="field js-field" data-field="password">
+            <span class="field-label">密码</span>
+            <div class="field-box">
+              <input class="field-input js-pass" type="password" aria-label="密码" autocomplete="current-password" enterkeyhint="go" placeholder="8–128 位">
+              <button class="field-toggle js-toggle-pass" aria-label="显示密码" aria-pressed="false"><span class="hm hm-20" aria-hidden="true">&#xF0120;</span></button>
+            </div>
+            <p class="field-help">8–128 位，区分大小写</p>
+            <p class="field-error" role="alert"><span class="hm hm-14" aria-hidden="true">&#xF0109;</span><span class="js-field-error">密码需为 8–128 位</span></p>
+          </div>
+
+          <div class="field js-field" data-field="confirm" hidden>
+            <span class="field-label">再输一次密码</span>
+            <div class="field-box">
+              <input class="field-input js-confirm" type="password" aria-label="再输一次密码" autocomplete="new-password" enterkeyhint="go" placeholder="与上面的密码相同" maxlength="128">
+              <button class="field-toggle js-toggle-confirm" aria-label="显示确认密码" aria-pressed="false"><span class="hm hm-20" aria-hidden="true">&#xF0120;</span></button>
+            </div>
+            <p class="field-help">需与上方密码一致</p>
+            <p class="field-error" role="alert"><span class="hm hm-14" aria-hidden="true">&#xF0109;</span><span class="js-field-error">两次输入的密码不一致</span></p>
+          </div>
+        </div>
+
+        <div class="banner banner-error js-banner-form" role="alert">
+          <span class="hm hm-16" aria-hidden="true">&#xF0109;</span>
+          <span class="js-form-error">用户名或密码不正确</span>
+        </div>
+
+        <div class="submit-block">
+          <button class="btn-primary js-submit" aria-busy="false">
+            <svg class="spinner" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="2.5"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+            <span class="btn-label">登录</span>
+          </button>
+          <button class="link-btn js-skip">先不登录，直接使用</button>
+        </div>
+      </div>
+
+      <div class="server-block">
+        <button class="server-row js-goto-settings">
+          <span>同步服务地址</span>
+          <b>在设置中修改</b>
+          <span class="hm hm-14" aria-hidden="true">&#xF00D9;</span>
+        </button>
+        <p class="field-help">登录只同步自建菜谱与照片；饮水、睡眠、运动记录始终只存本机。</p>
+      </div>
+
+      <div class="done-panel js-done" hidden>
+        <div class="done-icon"><span class="hm hm-24" aria-hidden="true">&#xF000F;</span></div>
+        <h2 class="done-title">已登录</h2>
+        <p class="done-sub js-done-sub">账号 yewuchen · 登录状态有效至 2027-01-07</p>
+        <p class="field-help">记录仍只存本机；退出只清除登录状态。</p>
+        <button class="btn-primary done-cta js-enter">进入一人食</button>
+        <button class="link-btn js-signout">退出登录</button>
+      </div>
+    </div>
+
+    <div class="harmony-aibottombar" data-component="aibottombar" data-figma-node-id="36:3882" aria-hidden="true">
+      <div class="harmony-aibottombar-indicator"></div>
+    </div>
+  </div>
+</template>
+
+<script>
+(function () {
+  var tpl = document.getElementById('screen-tpl');
+  var phones = Array.prototype.slice.call(document.querySelectorAll('.phone'));
+  phones.forEach(function (phone) { phone.appendChild(tpl.content.cloneNode(true)); });
+
+  var USER_RE = /^[A-Za-z0-9_.-]{3,32}$/;
+  var DEFAULT_SERVER = 'http://127.0.0.1:3001';
+  var TODAY = '../v3-mock/today-v3-native.html';
+
+  function stateOf(phone) {
+    if (!phone._state) {
+      phone._state = { mode: 'login', expired: false, offline: false, server: DEFAULT_SERVER };
+    }
+    return phone._state;
+  }
+  function q(phone, sel) { return phone.querySelector(sel); }
+  function qa(phone, sel) { return Array.prototype.slice.call(phone.querySelectorAll(sel)); }
+
+  function paintHeader(phone) {
+    var mode = stateOf(phone).mode;
+    q(phone, '.js-title').textContent = mode === 'register' ? '注册' : '登录';
+    q(phone, '.js-sub').innerHTML = mode === 'register'
+      ? '创建账号后会自动登录；<br>记录仍只存本机。'
+      : '登录后可以保存自己的菜谱和照片；<br>记录仍只存本机。';
+  }
+
+  function setMode(phone, mode) {
+    var s = stateOf(phone);
+    s.mode = mode;
+    qa(phone, '.js-mode').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-mode') === mode ? 'true' : 'false'); });
+    q(phone, '.js-field[data-field="confirm"]').hidden = mode !== 'register';
+    q(phone, '.js-pass').setAttribute('autocomplete', mode === 'register' ? 'new-password' : 'current-password');
+    if (mode !== 'register') { q(phone, '.js-confirm').value = ''; setFieldError(phone, 'confirm', ''); }
+    setFormError(phone, '');
+    q(phone, '.js-banner-expired').classList.toggle('show', s.expired && mode === 'login');
+    q(phone, '.js-banner-offline').classList.toggle('show', s.offline);
+    paintHeader(phone);
+    paintSubmitLabel(phone);
+    paintSubmit(phone);
+  }
+
+  function setFieldError(phone, name, text) {
+    var field = q(phone, '.js-field[data-field="' + name + '"]');
+    if (!field) return;
+    field.classList.toggle('is-invalid', !!text);
+    if (text) field.querySelector('.js-field-error').textContent = text;
+    var input = field.querySelector('.field-input');
+    if (input) input.setAttribute('aria-invalid', text ? 'true' : 'false');
+  }
+  function setFormError(phone, text) {
+    var banner = q(phone, '.js-banner-form');
+    banner.classList.toggle('show', !!text);
+    if (text) banner.querySelector('.js-form-error').textContent = text;
+  }
+  function formValues(phone) {
+    return {
+      username: q(phone, '.js-user').value.trim(),
+      password: q(phone, '.js-pass').value,
+      confirm: q(phone, '.js-confirm').value,
+      server: DEFAULT_SERVER
+    };
+  }
+  function validate(phone, mode) {
+    var v = formValues(phone);
+    var bad = false;
+    if (!USER_RE.test(v.username)) { setFieldError(phone, 'username', '用户名需为 3–32 位字母、数字、_ . -'); bad = true; }
+    else setFieldError(phone, 'username', '');
+    if (v.password.length < 8 || v.password.length > 128) { setFieldError(phone, 'password', '密码需为 8–128 位'); bad = true; }
+    else setFieldError(phone, 'password', '');
+    if (mode === 'register') {
+      if (!v.confirm || v.confirm !== v.password) { setFieldError(phone, 'confirm', '两次输入的密码不一致'); bad = true; }
+      else setFieldError(phone, 'confirm', '');
+    }
+    return !bad;
+  }
+  function ready(phone) {
+    var v = formValues(phone);
+    if (!v.username || !v.password) return false;
+    if (stateOf(phone).mode === 'register' && !v.confirm) return false;
+    return true;
+  }
+  function paintSubmit(phone) {
+    var btn = q(phone, '.js-submit');
+    var s = stateOf(phone);
+    var v = formValues(phone);
+    var taken = phone._takenName && phone._takenName.toLowerCase() === v.username.toLowerCase();
+    var hasInvalid = !!phone.querySelector('.field.is-invalid');
+    btn.disabled = !ready(phone) || btn.dataset.loading === '1' || s.offline || !!taken || hasInvalid;
+  }
+  function paintSubmitLabel(phone) {
+    var mode = stateOf(phone).mode;
+    q(phone, '.js-submit .btn-label').textContent = mode === 'register' ? '注册并登录' : '登录';
+  }
+
+  function setLoading(phone, on, text) {
+    var btn = q(phone, '.js-submit');
+    btn.dataset.loading = on ? '1' : '0';
+    btn.classList.toggle('is-loading', on);
+    btn.setAttribute('aria-busy', on ? 'true' : 'false');
+    if (on) btn.querySelector('.btn-label').textContent = text;
+    else paintSubmitLabel(phone);
+    qa(phone, '.field-input').forEach(function (i) { i.disabled = on; });
+    qa(phone, '.js-mode, .js-skip, .js-toggle-pass, .js-toggle-confirm, .js-goto-settings').forEach(function (b) { b.disabled = on; });
+    paintSubmit(phone);
+  }
+
+  function finish(phone) {
+    var v = formValues(phone);
+    qa(phone, '.content > *').forEach(function (el) { el.hidden = true; });
+    var done = q(phone, '.js-done');
+    done.hidden = false;
+    q(phone, '.js-done-sub').textContent = '账号 ' + v.username + ' · 登录状态有效至 2027-01-07';
+  }
+
+  function resetToLogin(phone, opts) {
+    opts = opts || {};
+    phone._takenName = null;
+    if (phone._timer) { clearTimeout(phone._timer); phone._timer = null; }
+    qa(phone, '.content > *').forEach(function (el) { el.hidden = false; });
+    q(phone, '.content').scrollTop = 0;
+    q(phone, '.js-done').hidden = true;
+    setLoading(phone, false);
+    q(phone, '.js-user').value = '';
+    q(phone, '.js-pass').value = '';
+    q(phone, '.js-confirm').value = '';
+    setFormError(phone, '');
+    setFieldError(phone, 'username', '');
+    setFieldError(phone, 'password', '');
+    setFieldError(phone, 'confirm', '');
+    var s = stateOf(phone);
+    s.expired = !!opts.expired;
+    s.offline = !!opts.offline;
+    setMode(phone, opts.mode || 'login');
+    paintSubmit(phone);
+  }
+
+  function applyState(state) {
+    document.querySelectorAll('.state-btn').forEach(function (b) { b.classList.toggle('is-on', b.getAttribute('data-state') === state); });
+    phones.forEach(function (phone) {
+      var baseMode = phone.getAttribute('data-initial') === 'register' ? 'register' : 'login';
+      var mode = (state === 'register') ? 'register' : (state === 'default' || state === 'dark') ? baseMode : 'login';
+      phone.classList.toggle('theme-dark', state === 'dark');
+      resetToLogin(phone, { mode: mode, expired: state === 'expired', offline: state === 'offline' });
+      if (state === 'invalid') {
+        q(phone, '.js-user').value = 'ye';
+        q(phone, '.js-pass').value = '1234567';
+        validate(phone, 'login');
+      } else if (state === 'failed') {
+        q(phone, '.js-user').value = 'yewuchen';
+        q(phone, '.js-pass').value = '12345678';
+        setFormError(phone, '用户名或密码不正确');
+      } else if (state === 'taken') {
+        setMode(phone, 'register');
+        q(phone, '.js-user').value = 'yewuchen';
+        q(phone, '.js-pass').value = '12345678';
+        q(phone, '.js-confirm').value = '12345678';
+        phone._takenName = 'yewuchen';
+        setFieldError(phone, 'username', '用户名已被占用');
+      } else if (state === 'server') {
+        setFormError(phone, '同步服务地址无效，请到设置 › 账号 中修改');
+      } else if (state === 'loading') {
+        q(phone, '.js-user').value = 'yewuchen';
+        q(phone, '.js-pass').value = '12345678';
+        setLoading(phone, true, '正在登录');
+      } else if (state === 'done') {
+        q(phone, '.js-user').value = 'yewuchen';
+        q(phone, '.js-pass').value = '12345678';
+        finish(phone);
+      } else if (state === 'offline') {
+        q(phone, '.js-user').value = 'yewuchen';
+        q(phone, '.js-pass').value = '12345678';
+        setFormError(phone, '离线状态无法登录；本机记录照常可用');
+      }
+      paintSubmit(phone);
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    var stateBtn = e.target.closest('.state-btn');
+    if (stateBtn) { applyState(stateBtn.getAttribute('data-state')); return; }
+    var phone = e.target.closest('.phone');
+    if (!phone) return;
+
+    var modeBtn = e.target.closest('.js-mode');
+    if (modeBtn) { setMode(phone, modeBtn.getAttribute('data-mode')); return; }
+
+    if (e.target.closest('.js-toggle-confirm')) {
+      var cbtn = e.target.closest('.js-toggle-confirm');
+      var cinput = q(phone, '.js-confirm');
+      var cshow = cinput.type === 'password';
+      cinput.type = cshow ? 'text' : 'password';
+      cbtn.setAttribute('aria-pressed', cshow ? 'true' : 'false');
+      cbtn.setAttribute('aria-label', cshow ? '隐藏确认密码' : '显示确认密码');
+      cbtn.querySelector('.hm').innerHTML = cshow ? '&#xF011F;' : '&#xF0120;';
+      return;
+    }
+    if (e.target.closest('.js-toggle-pass')) {
+      var btn = e.target.closest('.js-toggle-pass');
+      var input = q(phone, '.js-pass');
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+      btn.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+      btn.querySelector('.hm').innerHTML = show ? '&#xF011F;' : '&#xF0120;';
+      return;
+    }
+    if (e.target.closest('.js-goto-settings')) { window.location.href = 'settings-v3-native.html'; return; }
+    if (e.target.closest('.js-signout')) { resetToLogin(phone, { mode: 'login' }); setFormError(phone, '已退出登录'); return; }
+    if (e.target.closest('.js-submit')) {
+      var submit = q(phone, '.js-submit');
+      if (submit.dataset.loading === '1') return;
+      var mode = stateOf(phone).mode;
+      if (!validate(phone, mode)) { setFormError(phone, ''); return; }
+      setFormError(phone, '');
+      setLoading(phone, true, mode === 'register' ? '正在注册' : '正在登录');
+      phone._timer = setTimeout(function () {
+        setLoading(phone, false);
+        if (stateOf(phone).offline) { setFormError(phone, '连不上服务，请到设置检查同步服务地址'); return; }
+        phone._takenName = null;
+        finish(phone);
+      }, 900);
+      return;
+    }
+    if (e.target.closest('.js-skip') || e.target.closest('.js-enter')) {
+      window.location.href = TODAY;
+      return;
+    }
+  });
+
+  document.addEventListener('input', function (e) {
+    var phone = e.target.closest('.phone');
+    if (!phone) return;
+    if (e.target.classList.contains('field-input')) {
+      var field = e.target.closest('.js-field');
+      if (!field) return;
+      var name = field.getAttribute('data-field');
+      if (name === 'username' && phone._takenName) { phone._takenName = null; setFieldError(phone, 'username', ''); }
+      if (field.classList.contains('is-invalid')) {
+        var v = formValues(phone);
+        if (name === 'username' && USER_RE.test(v.username)) setFieldError(phone, 'username', '');
+        if (name === 'password' && v.password.length >= 8 && v.password.length <= 128) setFieldError(phone, 'password', '');
+        if (name === 'confirm' && v.confirm === v.password && v.confirm) setFieldError(phone, 'confirm', '');
+        if (name === 'server' && /^https?:\/\//i.test(v.server)) setFieldError(phone, 'server', '');
+      }
+      setFormError(phone, '');
+      paintSubmit(phone);
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var phone = e.target.closest('.phone');
+    if (!phone) return;
+    var seg = e.target.closest('.seg-btn');
+    if (seg && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      var tabs = qa(phone, '.seg-btn');
+      var i = tabs.indexOf(seg);
+      var next = e.key === 'ArrowRight' ? tabs[(i + 1) % tabs.length] : tabs[(i - 1 + tabs.length) % tabs.length];
+      next.focus(); next.click(); e.preventDefault();
+    }
+    if (e.key === 'Enter' && e.target.classList.contains('field-input')) {
+      var submit = q(phone, '.js-submit');
+      if (!submit.disabled) submit.click();
+    }
+  });
+
+  phones.forEach(function (phone) {
+    resetToLogin(phone, { mode: phone.getAttribute('data-initial') || 'login' });
+  });
+  try { if (new URLSearchParams(window.location.search).get('signedin') === '1') { applyState('done'); } } catch (e) {}
+})();
+</script>
+</body>
+</html>

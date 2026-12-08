@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 375 812">
+  <defs>
+    <style>
+      .statusbar-time { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 500; fill: #000; }
+      .titlebar-title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 18px; font-weight: 600; fill: #000; }
+      .meta-text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 500; fill: #64748b; }
+      .item-name { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; font-weight: 500; fill: #000; }
+      .item-qty { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; fill: #3b82f6; }
+      .item-purchased { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; fill: #6b7280; text-decoration: line-through; }
+      .button-text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; font-weight: 600; fill: #ffffff; }
+      .hint-text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; fill: #6b7280; }
+      .alert-text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 500; fill: #b45309; }
+      .arrow { stroke: #3b82f6; stroke-width: 2.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+
+  <!-- 背景 -->
+  <rect width="375" height="812" fill="#f5f7fa"/>
+
+  <!-- 状态栏 -->
+  <g id="statusbar">
+    <rect width="375" height="44" fill="#fff" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="20" y="28" class="statusbar-time">08:08</text>
+    <text x="320" y="28" class="statusbar-time">●●●●●</text>
+  </g>
+
+  <!-- 标题栏 -->
+  <g id="titlebar">
+    <rect y="44" width="375" height="56" fill="#fff"/>
+    <circle cx="30" cy="72" r="22" fill="none" stroke="#e2e8f0" stroke-width="1"/>
+    <path d="M 22 68 L 26 72 L 22 76" class="arrow"/>
+    <text x="187.5" y="76" class="titlebar-title" text-anchor="middle">采购清单</text>
+    <text x="320" y="82" class="meta-text" text-anchor="middle">已买 1 / 3</text>
+  </g>
+
+  <!-- 内容区 -->
+  <g id="content-area">
+    <!-- 分区标题（唯一计数，统一总计） -->
+    <text x="20" y="118" class="meta-text">要买的食材（3 项）</text>
+
+    <!-- 用量增加提示（按钮上方浮出条，约 1.8 s 自动消失） -->
+    <g id="toast-alert">
+      <rect x="12" y="130" width="351" height="40" rx="10" fill="#fef3c7" stroke="#fed7aa" stroke-width="1"/>
+      <text x="30" y="152" class="alert-text">⚠ 番茄用量增加，已改回未买</text>
+    </g>
+
+    <!-- 采购清单卡片 -->
+    <g id="list-card">
+      <rect x="12" y="180" width="351" height="198" rx="12" fill="#fff" stroke="#e2e8f0" stroke-width="1"/>
+
+      <!-- 行 1：番茄（未买，用量 3 个，来自 2 道菜） -->
+      <g id="item-1">
+        <rect x="12" y="180" width="351" height="66" fill="none"/>
+        <circle cx="32" cy="206" r="12" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+
+        <text x="54" y="202" class="item-name">番茄</text>
+        <text x="54" y="222" class="item-qty">3 个</text>
+        <text x="300" y="216" class="hint-text" text-anchor="end" fill="#b45309">来自 2 道菜</text>
+        <line x1="12" y1="246" x2="363" y2="246" stroke="#e2e8f0" stroke-width="1"/>
+      </g>
+
+      <!-- 行 2：鸡蛋（已买，用量 2 个，保留已买状态） -->
+      <g id="item-2">
+        <circle cx="32" cy="276" r="12" fill="#3b82f6" stroke="none"/>
+        <circle cx="32" cy="276" r="10" fill="#fff"/>
+        <circle cx="32" cy="276" r="6" fill="#3b82f6"/>
+        <path d="M 28 276 L 32 280 L 36 274" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <text x="54" y="272" class="item-purchased">鸡蛋</text>
+        <text x="54" y="292" class="item-qty" fill="#6b7280">2 个</text>
+        <line x1="12" y1="310" x2="363" y2="310" stroke="#e2e8f0" stroke-width="1"/>
+      </g>
+
+      <!-- 行 3：豆腐（未买，用量 1 块） -->
+      <g id="item-3">
+        <rect x="12" y="310" width="351" height="68" fill="none"/>
+        <circle cx="32" cy="340" r="12" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+
+        <text x="54" y="336" class="item-name">豆腐</text>
+        <text x="54" y="356" class="item-qty">1 块</text>
+      </g>
+    </g>
+
+    <!-- 进度条与说明 -->
+    <g id="progress">
+      <text x="20" y="400" class="meta-text">已买进度</text>
+      <rect x="20" y="410" width="335" height="6" rx="3" fill="#e2e8f0"/>
+      <rect x="20" y="410" width="112" height="6" rx="3" fill="#3b82f6"/>
+      <text x="20" y="428" class="meta-text">已买 1 / 3</text>
+    </g>
+  </g>
+
+  <!-- 底部按钮区 -->
+  <g id="bottom-shell">
+    <!-- 重新生成按钮（52px 高度） -->
+    <rect x="20" y="450" width="335" height="52" rx="10" fill="#3b82f6"/>
+    <text x="187.5" y="481" class="button-text" text-anchor="middle">重新生成清单</text>
+
+    <!-- 底部说明 -->
+    <text x="20" y="520" class="hint-text" font-size="11">数量变少不改已买，数量增加会改回未买</text>
+
+    <!-- AI 底部栏 -->
+    <rect y="740" width="375" height="72" fill="#fff" stroke="#e2e8f0" stroke-width="1"/>
+    <circle cx="187.5" cy="760" r="12" fill="#f1f5f9"/>
+    <line x1="187.5" y1="750" x2="187.5" y2="770" stroke="#3b82f6" stroke-width="2"/>
+    <line x1="180" y1="760" x2="195" y2="760" stroke="#3b82f6" stroke-width="2"/>
+  </g>
+
+  <!-- 文件信息 -->
+  <g opacity="0">
+    <text>direction-a-list</text>
+    <text>清爽极简方向：采购清单页（双选后场景，鸡蛋已买）</text>
+    <text>特点：灰蓝配色，圆环 + 白勾已买符号，用量增加提示</text>
+  </g>
+</svg>

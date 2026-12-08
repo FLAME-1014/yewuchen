@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>图标小尺寸检查</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E8E8E5; color: #1B1B18; font-family: "HarmonyOS Sans SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif; }
+  .wrap { width: 1160px; margin: 0 auto; padding: 32px 24px 48px; }
+  h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -.02em; }
+  p.sub { margin: 0 0 22px; font-size: 13px; line-height: 1.7; color: #62625C; }
+  .board { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .panel { border-radius: 18px; padding: 24px; background: #F6F6F3; border: 1px solid #DADAD4; }
+  .panel.dark { background: #0B0C0F; border-color: #24262C; color: #F3EFE6; }
+  .panel h2 { margin: 0 0 18px; font-size: 15px; font-weight: 600; }
+  .big { width: 220px; height: 220px; border-radius: 50px; overflow: hidden; margin: 0 auto; box-shadow: 0 16px 36px rgba(0,0,0,.2); }
+  .big img { width: 100%; height: 100%; display: block; }
+  .sizes { display: flex; align-items: flex-end; justify-content: center; gap: 24px; margin-top: 24px; }
+  .size { text-align: center; }
+  .size .tile { overflow: hidden; background: #000; box-shadow: 0 2px 6px rgba(0,0,0,.16); }
+  .s120 .tile { width: 120px; height: 120px; border-radius: 28px; }
+  .s72 .tile { width: 72px; height: 72px; border-radius: 17px; }
+  .s48 .tile { width: 48px; height: 48px; border-radius: 11px; }
+  .size .tile img { width: 100%; height: 100%; display: block; }
+  .size label { display: block; margin-top: 8px; font-size: 11px; color: #77776F; }
+  .panel.dark .size label { color: #8E8E86; }
+  .panel.dark .size .tile { box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 2px 6px rgba(0,0,0,.3); }
+  .home { display: flex; align-items: center; justify-content: center; gap: 20px; margin-top: 28px; padding-top: 22px; border-top: 1px solid #DCDCD5; }
+  .panel.dark .home { border-top-color: #26282E; }
+  .app { text-align: center; }
+  .app .tile { width: 62px; height: 62px; border-radius: 15px; overflow: hidden; background: #1B1D22; box-shadow: 0 2px 5px rgba(0,0,0,.16); }
+  .app .tile img { width: 100%; height: 100%; display: block; }
+  .app span { display: block; margin-top: 6px; font-size: 10px; color: #77776F; }
+  .panel.dark .app span { color: #A3A39A; }
+  .ghost .tile { background: #2A2C32; }
+  .panel.dark .ghost .tile { background: #2A2C32; box-shadow: none; }
+  .note { margin-top: 20px; font-size: 12px; line-height: 1.75; color: #6A6A62; }
+  .panel.dark .note { color: #9A9A91; }
+  .verdict { margin-top: 20px; border-radius: 18px; padding: 22px 24px; background: #F6F6F3; border: 1px solid #DADAD4; }
+  .verdict h2 { margin: 0 0 8px; font-size: 15px; }
+  .verdict p { margin: 0; font-size: 12.5px; line-height: 1.8; color: #5C5C55; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>图标 v1 · 小尺寸检查</h1>
+  <p class="sub">同一张 1254px 原图，按 48 / 72 / 120 / 220px 渲染，再看 62px 桌面图标。重点：缺口是否还成立，外轮廓是否会被读成“加号 / 医疗十字”。</p>
+  <div class="board">
+    <section class="panel">
+      <h2>浅色环境</h2>
+      <div class="big"><img src="icon-v1-1248.png" alt="图标 220px 预览"></div>
+      <div class="sizes">
+        <div class="size s120"><div class="tile"><img src="icon-v1-1248.png" alt="图标 120px"></div><label>120 px</label></div>
+        <div class="size s72"><div class="tile"><img src="icon-v1-96.png" alt="图标 72px"></div><label>72 px</label></div>
+        <div class="size s48"><div class="tile"><img src="icon-v1-48.png" alt="图标 48px"></div><label>48 px</label></div>
+      </div>
+      <div class="home">
+        <div class="app"><div class="tile"><img src="icon-v1-1248.png" alt="桌面图标 62px"></div><span>贪狼化忌</span></div>
+        <div class="app ghost"><div class="tile"></div><span>相邻应用</span></div>
+        <div class="app ghost"><div class="tile"></div><span>相邻应用</span></div>
+        <div class="note">桌面图标实际约 60–64px。<br>缺口只剩一道细缝。</div>
+      </div>
+    </section>
+
+    <section class="panel dark">
+      <h2>深色环境</h2>
+      <div class="big"><img src="icon-v1-1248.png" alt="图标 220px 深色背景预览"></div>
+      <div class="sizes">
+        <div class="size s120"><div class="tile"><img src="icon-v1-1248.png" alt="图标 120px 深色"></div><label>120 px</label></div>
+        <div class="size s72"><div class="tile"><img src="icon-v1-96.png" alt="图标 72px 深色"></div><label>72 px</label></div>
+        <div class="size s48"><div class="tile"><img src="icon-v1-48.png" alt="图标 48px 深色"></div><label>48 px</label></div>
+      </div>
+      <div class="home">
+        <div class="app"><div class="tile"><img src="icon-v1-1248.png" alt="桌面图标 62px 深色"></div><span>贪狼化忌</span></div>
+        <div class="app ghost"><div class="tile"></div><span>相邻应用</span></div>
+        <div class="app ghost"><div class="tile"></div><span>相邻应用</span></div>
+        <div class="note">黑底和深色壁纸合并，<br>只剩白色图形在飘。</div>
+      </div>
+    </section>
+  </div>
+  <div class="verdict">
+    <h2>第一眼判读</h2>
+    <p>大尺寸干净、现代，缺口明确；小尺寸外轮廓更像“加号 / 十字”，缺口像一道切痕，底部断片在 48px 开始糊成一点。颜色成立，但图形没有“贪狼”的动势，也没有“化忌”的转折，只像一根被划开的十字。</p>
+  </div>
+</div>
+</body>
+</html>

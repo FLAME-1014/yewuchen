@@ -1,0 +1,3 @@
+﻿> hvigor WARN: Will skip sign 'hos_hap'. No signingConfigs profile is configured in current project.
+> hvigor BUILD SUCCESSFUL in 8 s 820 ms 
+33 tasks in total: 17 executed, 16 up-to-date

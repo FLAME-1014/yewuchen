@@ -1,0 +1,76 @@
+{
+  "status": 200,
+  "body": {
+    "draft": {
+      "name": "番茄炒蛋",
+      "category": "家常菜",
+      "difficulty": null,
+      "mealSlots": [],
+      "servings": 2,
+      "servingsText": "2 人份",
+      "timeMinutes": 20,
+      "ingredients": [
+        {
+          "raw": "番茄 2 个",
+          "name": "番茄",
+          "quantity": 2,
+          "unit": "个",
+          "pending": false
+        },
+        {
+          "raw": "鸡蛋 3 个",
+          "name": "鸡蛋",
+          "quantity": 3,
+          "unit": "个",
+          "pending": false
+        },
+        {
+          "raw": "小葱 1 根",
+          "name": "小葱",
+          "quantity": 1,
+          "unit": "根",
+          "pending": false
+        },
+        {
+          "raw": "食用油 2 勺",
+          "name": "食用油",
+          "quantity": 2,
+          "unit": "勺",
+          "pending": false
+        }
+      ],
+      "steps": [
+        {
+          "text": "番茄切块，鸡蛋打散加一点盐。",
+          "section": null
+        },
+        {
+          "text": "热锅下油，把蛋液炒到刚凝固就盛出。",
+          "section": null
+        },
+        {
+          "text": "下番茄炒出汁，倒回鸡蛋翻匀。",
+          "section": null
+        },
+        {
+          "text": "加盐调味，撒葱花出锅。",
+          "section": null
+        }
+      ],
+      "source": {
+        "url": "https://cook.example.com/tomato-egg",
+        "site": "cook.example.com",
+        "title": "番茄炒蛋",
+        "via": "json-ld",
+        "publishedAt": null
+      },
+      "pendingFields": [
+        "difficulty",
+        "mealSlots"
+      ],
+      "notes": [
+        "草稿仅在本次响应里返回，确认后由 App 调用 POST /my/recipes 保存到当前账号；接口不写共享食谱库"
+      ]
+    }
+  }
+}

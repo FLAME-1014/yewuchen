@@ -1,0 +1,23 @@
+{
+  "name": "one-person-meal-backend",
+  "version": "1.5.1",
+  "private": true,
+  "description": "一人食 App 的食谱与购物清单服务：仅用 Node.js 标准库，无第三方依赖",
+  "main": "server.cjs",
+  "scripts": {
+    "start": "node server.cjs",
+    "test": "node selftest.cjs",
+    "test:qa": "node selftest.cjs --qa ../qa",
+    "verify": "powershell -NoProfile -ExecutionPolicy Bypass -File verify.ps1",
+    "content:validate": "node scripts/content.cjs validate",
+    "content:build": "node scripts/content.cjs build",
+    "content:samples": "node scripts/content.cjs samples",
+    "samples:import": "node scripts/import-samples.cjs",
+    "content:check": "node scripts/content.cjs check",
+    "content:archive": "node scripts/content.cjs archive",
+    "samples:auth": "node scripts/auth-samples.cjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

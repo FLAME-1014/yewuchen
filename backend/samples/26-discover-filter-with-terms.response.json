@@ -1,0 +1,113 @@
+{
+  "status": 200,
+  "body": {
+    "ingredients": [
+      "番茄",
+      "鸡蛋"
+    ],
+    "maxMinutes": null,
+    "difficulties": [],
+    "mealSlots": [
+      "breakfast"
+    ],
+    "count": 5,
+    "recipes": [
+      {
+        "id": "steamed-egg",
+        "name": "蒸水蛋",
+        "category": "蒸菜",
+        "difficulty": "medium",
+        "mealSlots": [
+          "breakfast",
+          "dinner"
+        ],
+        "timeMinutes": 15,
+        "matched": [
+          "鸡蛋"
+        ],
+        "missing": [
+          "小葱"
+        ],
+        "ready": false
+      },
+      {
+        "id": "tomato-noodle",
+        "name": "番茄鸡蛋面",
+        "category": "主食",
+        "difficulty": "medium",
+        "mealSlots": [
+          "breakfast",
+          "lunch"
+        ],
+        "timeMinutes": 15,
+        "matched": [
+          "番茄",
+          "鸡蛋"
+        ],
+        "missing": [
+          "面条"
+        ],
+        "ready": false
+      },
+      {
+        "id": "egg-fried-rice",
+        "name": "蛋炒饭",
+        "category": "主食",
+        "difficulty": "easy",
+        "mealSlots": [
+          "breakfast",
+          "lunch"
+        ],
+        "timeMinutes": 12,
+        "matched": [
+          "鸡蛋"
+        ],
+        "missing": [
+          "米饭",
+          "小葱"
+        ],
+        "ready": false
+      },
+      {
+        "id": "shrimp-egg",
+        "name": "虾仁蒸蛋",
+        "category": "蒸菜",
+        "difficulty": "medium",
+        "mealSlots": [
+          "breakfast",
+          "dinner"
+        ],
+        "timeMinutes": 15,
+        "matched": [
+          "鸡蛋"
+        ],
+        "missing": [
+          "虾仁",
+          "小葱"
+        ],
+        "ready": false
+      },
+      {
+        "id": "beef-noodle",
+        "name": "番茄牛肉面",
+        "category": "主食",
+        "difficulty": "hard",
+        "mealSlots": [
+          "breakfast",
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 25,
+        "matched": [
+          "番茄"
+        ],
+        "missing": [
+          "面条",
+          "牛肉片",
+          "小葱"
+        ],
+        "ready": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "method": "POST",
+  "path": "/my/recipes/<recipe-id>/photo",
+  "headers": {
+    "Authorization": "Bearer <token>",
+    "Content-Type": "image/png"
+  },
+  "bodyBase64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAAAAAAAAAAAAJXRFWHRHUFNMYXRpdHVkZT0zMS4yMztHUFNMb25naXR1ZGU9MTIxLjQ3AAAAAAAAAApJREFUeJxjYAAAAAIAAQAAAAAAAAAASUVORAAAAAA="
+}

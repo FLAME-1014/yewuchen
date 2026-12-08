@@ -1,0 +1,6 @@
+{
+  "status": 400,
+  "body": {
+    "error": "recipeIds 须为已知菜谱 ID 组成的数组"
+  }
+}

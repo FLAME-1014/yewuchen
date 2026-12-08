@@ -1,0 +1,6 @@
+{
+  "status": 400,
+  "body": {
+    "error": "privateSelections 须为 {recipeId, servings} 数组，recipeId 须属于当前账号、servings 须为 1 到 12 的整数"
+  }
+}

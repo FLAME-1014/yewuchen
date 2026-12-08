@@ -1,0 +1,16 @@
+{
+  "method": "POST",
+  "path": "/shopping-list",
+  "body": {
+    "selections": [
+      {
+        "recipeId": "garlic-greens",
+        "servings": 2
+      },
+      {
+        "recipeId": "corn-peas",
+        "servings": 1
+      }
+    ]
+  }
+}

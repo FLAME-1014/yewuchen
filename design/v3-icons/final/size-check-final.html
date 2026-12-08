@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>最终图标检查</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E8E8E5; color: #1B1B18; font-family: "HarmonyOS Sans SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif; }
+  .wrap { width: 1160px; margin: 0 auto; padding: 32px 24px 44px; }
+  h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -.02em; }
+  p.sub { margin: 0 0 22px; font-size: 13px; line-height: 1.7; color: #62625C; }
+  .panel { background: #F6F6F3; border: 1px solid #DADAD4; border-radius: 18px; padding: 26px 28px; }
+  .panel + .panel { margin-top: 18px; }
+  .panel.dark { background: #0B0C0F; border-color: #24262C; color: #F3EFE6; }
+  h2 { margin: 0 0 20px; font-size: 15px; font-weight: 650; }
+  .row { display: flex; align-items: flex-end; justify-content: center; gap: 34px; }
+  .size { text-align: center; }
+  .size img { display: block; margin: 0 auto; }
+  .size label { display: block; margin-top: 9px; font-size: 11px; color: #77776F; }
+  .panel.dark .size label { color: #9A9A91; }
+  .s240 img { width: 240px; height: 240px; }
+  .s120 img { width: 120px; height: 120px; }
+  .s72 img { width: 72px; height: 72px; }
+  .s62 img { width: 62px; height: 62px; }
+  .s48 img { width: 48px; height: 48px; }
+  .note { margin: 18px 0 0; text-align: center; font-size: 12px; line-height: 1.75; color: #66665F; }
+  .panel.dark .note { color: #9A9A91; }
+  .verdict { margin-top: 18px; padding: 20px 24px; border-radius: 16px; background: #F6F6F3; border: 1px solid #DADAD4; font-size: 12.5px; line-height: 1.8; color: #5C5C55; }
+  .verdict b { color: #1B1B18; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>最终图标 · 尺寸验收</h1>
+  <p class="sub">用户 2026-12-08 选定版；圆角启动图在 240 / 120 / 72 / 62 / 48px 下的实际显示。重点：断口在 48–62px 是否还成立、图形是否稳。</p>
+
+  <section class="panel">
+    <h2>浅色环境</h2>
+    <div class="row">
+      <div class="size s240"><img src="final-240.png" alt="最终图标 240px"><label>240 px</label></div>
+      <div class="size s120"><img src="final-120.png" alt="最终图标 120px"><label>120 px</label></div>
+      <div class="size s72"><img src="final-72.png" alt="最终图标 72px"><label>72 px</label></div>
+      <div class="size s62"><img src="final-62.png" alt="最终图标 62px"><label>桌面 62 px</label></div>
+      <div class="size s48"><img src="final-48.png" alt="最终图标 48px"><label>列表 48 px</label></div>
+    </div>
+    <p class="note">断口在 48px 仍占约 1–2px，缩略图上能读出“缺一口”；不会再退回正十字或彗星。</p>
+  </section>
+
+  <section class="panel dark">
+    <h2>深色环境</h2>
+    <div class="row">
+      <div class="size s120"><img src="final-120.png" alt="最终图标 120px 深色"><label>120 px</label></div>
+      <div class="size s62"><img src="final-62.png" alt="最终图标 62px 深色"><label>桌面 62 px</label></div>
+      <div class="size s48"><img src="final-48.png" alt="最终图标 48px 深色"><label>列表 48 px</label></div>
+    </div>
+    <p class="note">黑色底与深色壁纸会合并，骨白图形独立成立；这是有意为之，不再加描边。</p>
+  </section>
+
+  <div class="verdict"><b>验收结论：</b>通过。轮廓断口是轮廓级信息，不依赖内侧细节；48px 仍能成立。旧描边/蓝底图标全部退场，后续只从 `design/v3-icons/final/` 出发。</div>
+</div>
+</body>
+</html>

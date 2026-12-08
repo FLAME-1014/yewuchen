@@ -1,0 +1,6 @@
+{
+  "status": 400,
+  "body": {
+    "error": "maxMinutes 须为正整数"
+  }
+}

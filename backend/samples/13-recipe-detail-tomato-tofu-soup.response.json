@@ -1,0 +1,36 @@
+{
+  "status": 200,
+  "body": {
+    "recipe": {
+      "id": "tomato-tofu-soup",
+      "name": "番茄豆腐汤",
+      "category": "汤",
+      "difficulty": "medium",
+      "mealSlots": [
+        "lunch",
+        "dinner"
+      ],
+      "servings": 1,
+      "timeMinutes": 15,
+      "ingredients": [
+        {
+          "name": "番茄",
+          "quantity": 1,
+          "unit": "个"
+        },
+        {
+          "name": "豆腐",
+          "quantity": 1,
+          "unit": "块"
+        }
+      ],
+      "steps": [
+        "番茄切块，豆腐切小方块。",
+        "少油把番茄炒出红汤，加两碗水烧开。",
+        "下豆腐小火煮 5 分钟。",
+        "加盐调味，喜欢的话撒一点葱花。"
+      ],
+      "source": "首轮交付数据（2026-12-07），食材与数量保持不变"
+    }
+  }
+}

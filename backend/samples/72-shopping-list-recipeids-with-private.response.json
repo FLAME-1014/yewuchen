@@ -1,0 +1,6 @@
+{
+  "status": 400,
+  "body": {
+    "error": "recipeIds 与 privateSelections 只能给一个"
+  }
+}

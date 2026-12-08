@@ -1,0 +1,13 @@
+{
+  "status": 200,
+  "body": {
+    "ingredients": [
+      "巧克力"
+    ],
+    "maxMinutes": null,
+    "difficulties": [],
+    "mealSlots": [],
+    "count": 0,
+    "recipes": []
+  }
+}

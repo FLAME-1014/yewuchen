@@ -1,0 +1,755 @@
+{
+  "generatedAt": "2026-12-08",
+  "samples": [
+    {
+      "id": "00-recipes",
+      "method": "GET",
+      "path": "/recipes",
+      "status": 200,
+      "requestFile": "00-recipes.request.json",
+      "responseFile": "00-recipes.response.json",
+      "note": "菜谱列表（字段仍为 id/name/ingredients）"
+    },
+    {
+      "id": "01-empty",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 200,
+      "requestFile": "01-empty.request.json",
+      "responseFile": "01-empty.response.json"
+    },
+    {
+      "id": "02-two-dishes",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 200,
+      "requestFile": "02-two-dishes.request.json",
+      "responseFile": "02-two-dishes.response.json"
+    },
+    {
+      "id": "03-soup-only",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 200,
+      "requestFile": "03-soup-only.request.json",
+      "responseFile": "03-soup-only.response.json"
+    },
+    {
+      "id": "04-egg-only",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 200,
+      "requestFile": "04-egg-only.request.json",
+      "responseFile": "04-egg-only.response.json"
+    },
+    {
+      "id": "05-duplicate-ids",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 200,
+      "requestFile": "05-duplicate-ids.request.json",
+      "responseFile": "05-duplicate-ids.response.json"
+    },
+    {
+      "id": "06-unknown-id",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 400,
+      "requestFile": "06-unknown-id.request.json",
+      "responseFile": "06-unknown-id.response.json"
+    },
+    {
+      "id": "07-ids-not-array",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 400,
+      "requestFile": "07-ids-not-array.request.json",
+      "responseFile": "07-ids-not-array.response.json"
+    },
+    {
+      "id": "08-invalid-json",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 400,
+      "requestFile": "08-invalid-json.request.json",
+      "responseFile": "08-invalid-json.response.json"
+    },
+    {
+      "id": "09-method-not-allowed",
+      "method": "GET",
+      "path": "/shopping-list",
+      "status": 405,
+      "requestFile": "09-method-not-allowed.request.json",
+      "responseFile": "09-method-not-allowed.response.json"
+    },
+    {
+      "id": "10-unknown-path",
+      "method": "GET",
+      "path": "/nope",
+      "status": 404,
+      "requestFile": "10-unknown-path.request.json",
+      "responseFile": "10-unknown-path.response.json"
+    },
+    {
+      "id": "11-body-too-large",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 413,
+      "requestFile": "11-body-too-large.request.json",
+      "responseFile": "11-body-too-large.response.json",
+      "oversizeBytes": 17000
+    },
+    {
+      "id": "12-recipe-detail-tomato-egg",
+      "method": "GET",
+      "path": "/recipes/tomato-egg",
+      "status": 200,
+      "requestFile": "12-recipe-detail-tomato-egg.request.json",
+      "responseFile": "12-recipe-detail-tomato-egg.response.json",
+      "note": "首轮菜谱详情：份量、食材、有序步骤"
+    },
+    {
+      "id": "13-recipe-detail-tomato-tofu-soup",
+      "method": "GET",
+      "path": "/recipes/tomato-tofu-soup",
+      "status": 200,
+      "requestFile": "13-recipe-detail-tomato-tofu-soup.request.json",
+      "responseFile": "13-recipe-detail-tomato-tofu-soup.response.json",
+      "note": "首轮菜谱详情"
+    },
+    {
+      "id": "14-recipe-detail-garlic-greens",
+      "method": "GET",
+      "path": "/recipes/garlic-greens",
+      "status": 200,
+      "requestFile": "14-recipe-detail-garlic-greens.request.json",
+      "responseFile": "14-recipe-detail-garlic-greens.response.json",
+      "note": "新增菜谱详情（内容版本 1.1.0）"
+    },
+    {
+      "id": "15-recipe-detail-unknown",
+      "method": "GET",
+      "path": "/recipes/unknown-dish",
+      "status": 404,
+      "requestFile": "15-recipe-detail-unknown.request.json",
+      "responseFile": "15-recipe-detail-unknown.response.json",
+      "note": "未知 ID 返回 404 菜谱不存在"
+    },
+    {
+      "id": "16-shopping-list-new-dishes",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 200,
+      "requestFile": "16-shopping-list-new-dishes.request.json",
+      "responseFile": "16-shopping-list-new-dishes.response.json",
+      "note": "新菜合并：鸡蛋 4 个、小葱 2 根、米饭 1 碗"
+    },
+    {
+      "id": "17-discover-browse",
+      "method": "GET",
+      "path": "/recipes/discover",
+      "status": 200,
+      "requestFile": "17-discover-browse.request.json",
+      "responseFile": "17-discover-browse.response.json",
+      "note": "无食材浏览：按用时、稳定 ID 排序，matched/missing 为空"
+    },
+    {
+      "id": "18-discover-full-match",
+      "method": "GET",
+      "path": "/recipes/discover?ingredient=%E7%95%AA%E8%8C%84&ingredient=%E9%B8%A1%E8%9B%8B",
+      "status": 200,
+      "requestFile": "18-discover-full-match.request.json",
+      "responseFile": "18-discover-full-match.response.json",
+      "note": "两项都齐的排前；缺一种的按缺数、用时、ID 排"
+    },
+    {
+      "id": "19-discover-missing-one",
+      "method": "GET",
+      "path": "/recipes/discover?ingredient=%E7%95%AA%E8%8C%84&ingredient=%E8%B1%86%E8%85%90",
+      "status": 200,
+      "requestFile": "19-discover-missing-one.request.json",
+      "responseFile": "19-discover-missing-one.response.json",
+      "note": "缺一种：番茄豆腐汤已齐，其余注明缺哪项"
+    },
+    {
+      "id": "20-discover-time-cap",
+      "method": "GET",
+      "path": "/recipes/discover?ingredient=%E7%95%AA%E8%8C%84&ingredient=%E9%B8%A1%E8%9B%8B&maxMinutes=10",
+      "status": 200,
+      "requestFile": "20-discover-time-cap.request.json",
+      "responseFile": "20-discover-time-cap.response.json",
+      "note": "10 分钟上限：排除 15 分钟的汤和面"
+    },
+    {
+      "id": "21-discover-zero",
+      "method": "GET",
+      "path": "/recipes/discover?ingredient=%E5%B7%A7%E5%85%8B%E5%8A%9B",
+      "status": 200,
+      "requestFile": "21-discover-zero.request.json",
+      "responseFile": "21-discover-zero.response.json",
+      "note": "零结果：不认识的食材名不命中任何菜谱"
+    },
+    {
+      "id": "22-discover-bad-max-minutes",
+      "method": "GET",
+      "path": "/recipes/discover?ingredient=%E7%95%AA%E8%8C%84&maxMinutes=abc",
+      "status": 400,
+      "requestFile": "22-discover-bad-max-minutes.request.json",
+      "responseFile": "22-discover-bad-max-minutes.response.json",
+      "note": "maxMinutes 非整数时返回 400"
+    },
+    {
+      "id": "23-discover-filter-easy",
+      "method": "GET",
+      "path": "/recipes/discover?difficulty=easy",
+      "status": 200,
+      "requestFile": "23-discover-filter-easy.request.json",
+      "responseFile": "23-discover-filter-easy.response.json",
+      "note": "难度 easy 浏览：7 道，仍按用时、ID 排"
+    },
+    {
+      "id": "24-discover-filter-breakfast",
+      "method": "GET",
+      "path": "/recipes/discover?mealSlot=breakfast",
+      "status": 200,
+      "requestFile": "24-discover-filter-breakfast.request.json",
+      "responseFile": "24-discover-filter-breakfast.response.json",
+      "note": "早餐候选：5 道，按用时、ID 排"
+    },
+    {
+      "id": "25-discover-filter-easy-dinner",
+      "method": "GET",
+      "path": "/recipes/discover?difficulty=easy&mealSlot=dinner",
+      "status": 200,
+      "requestFile": "25-discover-filter-easy-dinner.request.json",
+      "responseFile": "25-discover-filter-easy-dinner.response.json",
+      "note": "easy 且供应晚餐：6 道（蛋炒饭只供早餐与午餐，被排除）"
+    },
+    {
+      "id": "26-discover-filter-with-terms",
+      "method": "GET",
+      "path": "/recipes/discover?ingredient=%E7%95%AA%E8%8C%84&ingredient=%E9%B8%A1%E8%9B%8B&mealSlot=breakfast",
+      "status": 200,
+      "requestFile": "26-discover-filter-with-terms.request.json",
+      "responseFile": "26-discover-filter-with-terms.response.json",
+      "note": "食材匹配叠加早餐筛选：5 道，先缺 1 种的蒸水蛋与番茄鸡蛋面，再缺 2 种的蛋炒饭与虾仁蒸蛋，最后番茄牛肉面"
+    },
+    {
+      "id": "27-discover-bad-difficulty",
+      "method": "GET",
+      "path": "/recipes/discover?difficulty=%E7%AE%80%E5%8D%95",
+      "status": 400,
+      "requestFile": "27-discover-bad-difficulty.request.json",
+      "responseFile": "27-discover-bad-difficulty.response.json",
+      "note": "difficulty 未知取值返回 400"
+    },
+    {
+      "id": "28-discover-bad-meal-slot",
+      "method": "GET",
+      "path": "/recipes/discover?mealSlot=supper",
+      "status": 400,
+      "requestFile": "28-discover-bad-meal-slot.request.json",
+      "responseFile": "28-discover-bad-meal-slot.response.json",
+      "note": "mealSlot 未知取值返回 400"
+    },
+    {
+      "id": "29-shopping-list-selections",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 200,
+      "requestFile": "29-shopping-list-selections.request.json",
+      "responseFile": "29-shopping-list-selections.response.json",
+      "note": "按份数缩放：番茄 4+1=5 个、鸡蛋 4 个、豆腐 1 块"
+    },
+    {
+      "id": "30-shopping-list-selections-grams",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 200,
+      "requestFile": "30-shopping-list-selections-grams.request.json",
+      "responseFile": "30-shopping-list-selections-grams.response.json",
+      "note": "克/瓣/根按份数放大：上海青 600 克、大蒜 4 瓣、玉米粒 100 克、豌豆 100 克、胡萝卜 1 根"
+    },
+    {
+      "id": "31-shopping-list-selections-dup",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 200,
+      "requestFile": "31-shopping-list-selections-dup.request.json",
+      "responseFile": "31-shopping-list-selections-dup.response.json",
+      "note": "同一 recipeId 出现两次：份数相加按 2 份算，番茄 4 个、鸡蛋 4 个"
+    },
+    {
+      "id": "33-shopping-list-bad-servings",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 400,
+      "requestFile": "33-shopping-list-bad-servings.request.json",
+      "responseFile": "33-shopping-list-bad-servings.response.json",
+      "note": "份数非 1–12 整数返回 400"
+    },
+    {
+      "id": "34-shopping-list-both-forms",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 400,
+      "requestFile": "34-shopping-list-both-forms.request.json",
+      "responseFile": "34-shopping-list-both-forms.response.json",
+      "note": "两种口径同时给返回 400，不猜意图"
+    },
+    {
+      "id": "35-recipe-import-jsonld",
+      "method": "POST",
+      "path": "/recipes/import",
+      "status": 200,
+      "requestFile": "35-recipe-import-jsonld.request.json",
+      "responseFile": "35-recipe-import-jsonld.response.json",
+      "fixture": "fixtures/recipe-jsonld.html",
+      "contentType": "text/html",
+      "note": "标准 Recipe JSON-LD：菜名、分类、2 人份、20 分钟、4 项配料、4 步，数量单位齐全"
+    },
+    {
+      "id": "36-recipe-import-graph",
+      "method": "POST",
+      "path": "/recipes/import",
+      "status": 200,
+      "requestFile": "36-recipe-import-graph.request.json",
+      "responseFile": "36-recipe-import-graph.response.json",
+      "fixture": "fixtures/recipe-graph.html",
+      "contentType": "text/html",
+      "note": "JSON-LD 在 @graph 里，步骤是 HowToSection 套 HowToStep：保留小节名，1 小时 10 分 → 70 分钟"
+    },
+    {
+      "id": "37-recipe-import-pending",
+      "method": "POST",
+      "path": "/recipes/import",
+      "status": 200,
+      "requestFile": "37-recipe-import-pending.request.json",
+      "responseFile": "37-recipe-import-pending.response.json",
+      "fixture": "fixtures/recipe-pending.html",
+      "contentType": "text/html",
+      "note": "用量待确认：适量/少许/2-3 勺留空并标 pending，猪里脊100克与两个、1/2 勺照抄，份数“2-3 人份”待确认"
+    },
+    {
+      "id": "38-recipe-import-microdata",
+      "method": "POST",
+      "path": "/recipes/import",
+      "status": 200,
+      "requestFile": "38-recipe-import-microdata.request.json",
+      "responseFile": "38-recipe-import-microdata.response.json",
+      "fixture": "fixtures/recipe-microdata.html",
+      "contentType": "text/html",
+      "note": "没有 JSON-LD，退回 schema.org 微数据提取，notes 注明来源方式，盐 适量仍待确认"
+    },
+    {
+      "id": "39-recipe-import-unsupported",
+      "method": "POST",
+      "path": "/recipes/import",
+      "status": 422,
+      "requestFile": "39-recipe-import-unsupported.request.json",
+      "responseFile": "39-recipe-import-unsupported.response.json",
+      "fixture": "fixtures/recipe-unsupported.html",
+      "contentType": "text/html",
+      "note": "纯手写页面没有 JSON-LD 也没有微数据：422，不编造菜谱"
+    },
+    {
+      "id": "40-recipe-import-empty-ingredients",
+      "method": "POST",
+      "path": "/recipes/import",
+      "status": 422,
+      "requestFile": "40-recipe-import-empty-ingredients.request.json",
+      "responseFile": "40-recipe-import-empty-ingredients.response.json",
+      "fixture": "fixtures/recipe-empty-ingredients.html",
+      "contentType": "text/html",
+      "note": "结构化数据只有菜名与份量、没有配料表：422，不补默认配料"
+    },
+    {
+      "id": "41-recipe-import-not-html",
+      "method": "POST",
+      "path": "/recipes/import",
+      "status": 422,
+      "requestFile": "41-recipe-import-not-html.request.json",
+      "responseFile": "41-recipe-import-not-html.response.json",
+      "fixture": "fixtures/recipe-jsonld.html",
+      "contentType": "application/pdf",
+      "note": "Content-Type 不是 HTML：422，不下载非网页内容"
+    },
+    {
+      "id": "42-recipe-import-bad-url",
+      "method": "POST",
+      "path": "/recipes/import",
+      "status": 400,
+      "requestFile": "42-recipe-import-bad-url.request.json",
+      "responseFile": "42-recipe-import-bad-url.response.json",
+      "note": "url 不是绝对地址（缺协议）：400，抓取前就拒"
+    },
+    {
+      "id": "43-recipe-import-blocked-url",
+      "method": "POST",
+      "path": "/recipes/import",
+      "status": 400,
+      "requestFile": "43-recipe-import-blocked-url.request.json",
+      "responseFile": "43-recipe-import-blocked-url.response.json",
+      "note": "url 指向本机：400，私有/保留地址一律不连"
+    },
+    {
+      "id": "44-recipe-import-missing-content-type",
+      "method": "POST",
+      "path": "/recipes/import",
+      "status": 422,
+      "requestFile": "44-recipe-import-missing-content-type.request.json",
+      "responseFile": "44-recipe-import-missing-content-type.response.json",
+      "fixture": "fixtures/recipe-jsonld.html",
+      "contentType": null,
+      "note": "响应没有 Content-Type：按非 HTML 拒绝并停止读取，错误里 contentType 为 null"
+    },
+    {
+      "id": "45-auth-register",
+      "method": "POST",
+      "path": "/auth/register",
+      "status": 201,
+      "requestFile": "45-auth-register.request.json",
+      "responseFile": "45-auth-register.response.json",
+      "note": "注册：201，返回 bearer 令牌与账号公开信息",
+      "auth": true,
+      "mask": [
+        "user.id",
+        "user.createdAt",
+        "token",
+        "expiresAt"
+      ]
+    },
+    {
+      "id": "46-auth-register-duplicate",
+      "method": "POST",
+      "path": "/auth/register",
+      "status": 409,
+      "requestFile": "46-auth-register-duplicate.request.json",
+      "responseFile": "46-auth-register-duplicate.response.json",
+      "note": "用户名大小写不敏感，重复注册 409",
+      "auth": true
+    },
+    {
+      "id": "47-auth-login",
+      "method": "POST",
+      "path": "/auth/login",
+      "status": 200,
+      "requestFile": "47-auth-login.request.json",
+      "responseFile": "47-auth-login.response.json",
+      "note": "登录：200，发新令牌",
+      "auth": true,
+      "mask": [
+        "user.id",
+        "user.createdAt",
+        "token",
+        "expiresAt"
+      ]
+    },
+    {
+      "id": "48-auth-login-wrong-password",
+      "method": "POST",
+      "path": "/auth/login",
+      "status": 401,
+      "requestFile": "48-auth-login-wrong-password.request.json",
+      "responseFile": "48-auth-login-wrong-password.response.json",
+      "note": "密码错误与账号不存在同一句，不探测用户名",
+      "auth": true
+    },
+    {
+      "id": "49-auth-me",
+      "method": "GET",
+      "path": "/auth/me",
+      "status": 200,
+      "requestFile": "49-auth-me.request.json",
+      "responseFile": "49-auth-me.response.json",
+      "note": "当前账号；需要 Bearer 令牌",
+      "auth": true,
+      "mask": [
+        "user.id",
+        "user.createdAt"
+      ]
+    },
+    {
+      "id": "50-auth-me-no-token",
+      "method": "GET",
+      "path": "/auth/me",
+      "status": 401,
+      "requestFile": "50-auth-me-no-token.request.json",
+      "responseFile": "50-auth-me-no-token.response.json",
+      "note": "没有 Authorization 头：401"
+    },
+    {
+      "id": "51-auth-me-bad-token",
+      "method": "GET",
+      "path": "/auth/me",
+      "status": 401,
+      "requestFile": "51-auth-me-bad-token.request.json",
+      "responseFile": "51-auth-me-bad-token.response.json",
+      "note": "令牌不认识或已过期：401"
+    },
+    {
+      "id": "52-my-recipes-empty",
+      "method": "GET",
+      "path": "/my/recipes",
+      "status": 200,
+      "requestFile": "52-my-recipes-empty.request.json",
+      "responseFile": "52-my-recipes-empty.response.json",
+      "note": "B 账号还没有菜谱：空数组；A 的条目对 B 不可见",
+      "auth": true
+    },
+    {
+      "id": "53-my-recipes-create",
+      "method": "POST",
+      "path": "/my/recipes",
+      "status": 201,
+      "requestFile": "53-my-recipes-create.request.json",
+      "responseFile": "53-my-recipes-create.response.json",
+      "note": "保存用户确认过的草稿：201，回显完整条目",
+      "auth": true,
+      "mask": [
+        "recipe.id",
+        "recipe.createdAt",
+        "recipe.updatedAt"
+      ]
+    },
+    {
+      "id": "54-my-recipe-get",
+      "method": "GET",
+      "path": "/my/recipes/<recipe-id>",
+      "status": 200,
+      "requestFile": "54-my-recipe-get.request.json",
+      "responseFile": "54-my-recipe-get.response.json",
+      "note": "读自己的条目：200；这份请求底稿也会被 selftest 用来建初始化菜谱",
+      "auth": true,
+      "mask": [
+        "recipe.createdAt",
+        "recipe.updatedAt"
+      ]
+    },
+    {
+      "id": "55-my-recipe-patch",
+      "method": "PATCH",
+      "path": "/my/recipes/<recipe-id>",
+      "status": 200,
+      "requestFile": "55-my-recipe-patch.request.json",
+      "responseFile": "55-my-recipe-patch.response.json",
+      "note": "部分更新：只给 name 与 servings，其余字段保持",
+      "auth": true,
+      "mask": [
+        "recipe.createdAt",
+        "recipe.updatedAt"
+      ]
+    },
+    {
+      "id": "56-my-recipe-photo-post",
+      "method": "POST",
+      "path": "/my/recipes/<recipe-id>/photo",
+      "status": 201,
+      "requestFile": "56-my-recipe-photo-post.request.json",
+      "responseFile": "56-my-recipe-photo-post.response.json",
+      "note": "上传照片：201；原图带 tEXt(GPS)，落盘前已清元数据",
+      "auth": true,
+      "mask": [
+        "recipe.createdAt",
+        "recipe.updatedAt",
+        "recipe.photo.bytes",
+        "recipe.photo.updatedAt"
+      ]
+    },
+    {
+      "id": "57-my-recipe-photo-get",
+      "method": "GET",
+      "path": "/my/recipes/<recipe-id>/photo",
+      "status": 200,
+      "requestFile": "57-my-recipe-photo-get.request.json",
+      "responseFile": "57-my-recipe-photo-get.response.json",
+      "note": "取自己的照片：200 图片字节，元数据已去掉",
+      "auth": true,
+      "binaryResponse": true
+    },
+    {
+      "id": "58-my-recipe-photo-delete",
+      "method": "DELETE",
+      "path": "/my/recipes/<recipe-id>/photo",
+      "status": 200,
+      "requestFile": "58-my-recipe-photo-delete.request.json",
+      "responseFile": "58-my-recipe-photo-delete.response.json",
+      "note": "删照片：200，photo 变回 null",
+      "auth": true,
+      "mask": [
+        "recipe.createdAt",
+        "recipe.updatedAt"
+      ]
+    },
+    {
+      "id": "58b-my-recipe-photo-delete-again",
+      "method": "DELETE",
+      "path": "/my/recipes/<recipe-id>/photo",
+      "status": 200,
+      "requestFile": "58b-my-recipe-photo-delete-again.request.json",
+      "responseFile": "58b-my-recipe-photo-delete-again.response.json",
+      "note": "再删一次：本来就没有照片也回 200，photo 保持 null（幂等，不报 404）",
+      "auth": true,
+      "mask": [
+        "recipe.createdAt",
+        "recipe.updatedAt"
+      ]
+    },
+    {
+      "id": "59-my-recipe-other-user",
+      "method": "GET",
+      "path": "/my/recipes/<recipe-id>",
+      "status": 404,
+      "requestFile": "59-my-recipe-other-user.request.json",
+      "responseFile": "59-my-recipe-other-user.response.json",
+      "note": "用 B 的令牌读 A 的条目：404，不区分「不存在」与「别人的」",
+      "auth": true
+    },
+    {
+      "id": "60-my-recipe-delete",
+      "method": "DELETE",
+      "path": "/my/recipes/<recipe-id>",
+      "status": 204,
+      "requestFile": "60-my-recipe-delete.request.json",
+      "responseFile": "60-my-recipe-delete.response.json",
+      "note": "删自己的条目：204 无响应体",
+      "auth": true
+    },
+    {
+      "id": "61-my-recipes-large-body",
+      "method": "POST",
+      "path": "/my/recipes",
+      "status": 201,
+      "requestFile": "61-my-recipes-large-body.request.json",
+      "responseFile": "61-my-recipes-large-body.response.json",
+      "note": "60 步、每步最多 400 字也能保存：201，证明私有菜谱的 128 KiB JSON 上限够用",
+      "auth": true,
+      "mask": [
+        "recipe.id",
+        "recipe.createdAt",
+        "recipe.updatedAt"
+      ]
+    },
+    {
+      "id": "62-my-recipes-body-too-large",
+      "method": "POST",
+      "path": "/my/recipes",
+      "status": 413,
+      "requestFile": "62-my-recipes-body-too-large.request.json",
+      "responseFile": "62-my-recipes-body-too-large.response.json",
+      "note": "超过 128 KiB：413，客户端按这个上限自行控制，不用更严的截断",
+      "auth": true,
+      "jsonOversizeBytes": 140000
+    },
+    {
+      "id": "63-shopping-list-private-merge",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 200,
+      "requestFile": "63-shopping-list-private-merge.request.json",
+      "responseFile": "63-shopping-list-private-merge.response.json",
+      "note": "公共 1 份 + 私有 2 份：番茄 2+3=5 合并一行，鸡蛋 2、豆腐 1",
+      "auth": true
+    },
+    {
+      "id": "64-shopping-list-private-dup",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 200,
+      "requestFile": "64-shopping-list-private-dup.request.json",
+      "responseFile": "64-shopping-list-private-dup.response.json",
+      "note": "同一私有菜谱出现两次：份数相加为 2，正好等于基准份数，番茄 3、豆腐 1",
+      "auth": true
+    },
+    {
+      "id": "65-shopping-list-private-no-token",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 401,
+      "requestFile": "65-shopping-list-private-no-token.request.json",
+      "responseFile": "65-shopping-list-private-no-token.response.json",
+      "note": "出现 privateSelections 就必须带 Bearer；空数组也一样"
+    },
+    {
+      "id": "66-shopping-list-private-pending",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 400,
+      "requestFile": "66-shopping-list-private-pending.request.json",
+      "responseFile": "66-shopping-list-private-pending.response.json",
+      "note": "含待确认配料：整单 400，不生成部分采购结果",
+      "auth": true
+    },
+    {
+      "id": "67-shopping-list-private-foreign",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 404,
+      "requestFile": "67-shopping-list-private-foreign.request.json",
+      "responseFile": "67-shopping-list-private-foreign.response.json",
+      "note": "B 引用 A 的私有菜谱：404，不泄漏条目存在性",
+      "auth": true
+    },
+    {
+      "id": "68-shopping-list-private-servings-zero",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 400,
+      "requestFile": "68-shopping-list-private-servings-zero.request.json",
+      "responseFile": "68-shopping-list-private-servings-zero.response.json",
+      "note": "份数下界 0：400",
+      "auth": true
+    },
+    {
+      "id": "69-shopping-list-private-servings-high",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 400,
+      "requestFile": "69-shopping-list-private-servings-high.request.json",
+      "responseFile": "69-shopping-list-private-servings-high.response.json",
+      "note": "份数上界 13：400（上限 12）",
+      "auth": true
+    },
+    {
+      "id": "70-shopping-list-private-no-servings",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 400,
+      "requestFile": "70-shopping-list-private-no-servings.request.json",
+      "responseFile": "70-shopping-list-private-no-servings.response.json",
+      "note": "私有菜谱 servings 为 null：400，不按 1 份硬算",
+      "auth": true
+    },
+    {
+      "id": "71-shopping-list-private-no-unit",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 400,
+      "requestFile": "71-shopping-list-private-no-unit.request.json",
+      "responseFile": "71-shopping-list-private-no-unit.response.json",
+      "note": "私有菜谱配料缺单位：400，不猜单位",
+      "auth": true
+    },
+    {
+      "id": "72-shopping-list-recipeids-with-private",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 400,
+      "requestFile": "72-shopping-list-recipeids-with-private.request.json",
+      "responseFile": "72-shopping-list-recipeids-with-private.response.json",
+      "note": "旧口径 recipeIds 与 privateSelections 同给：400，行为与 recipeIds+selections 一致",
+      "auth": true
+    },
+    {
+      "id": "73-shopping-list-private-too-many",
+      "method": "POST",
+      "path": "/shopping-list",
+      "status": 400,
+      "requestFile": "73-shopping-list-private-too-many.request.json",
+      "responseFile": "73-shopping-list-private-too-many.response.json",
+      "note": "私有菜谱选择 101 条：400 privateSelections 最多 100 条",
+      "auth": true
+    }
+  ],
+  "contentVersion": "1.3.0"
+}

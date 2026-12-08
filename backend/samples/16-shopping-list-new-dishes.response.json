@@ -1,0 +1,22 @@
+{
+  "status": 200,
+  "body": {
+    "items": [
+      {
+        "name": "米饭",
+        "quantity": 1,
+        "unit": "碗"
+      },
+      {
+        "name": "鸡蛋",
+        "quantity": 4,
+        "unit": "个"
+      },
+      {
+        "name": "小葱",
+        "quantity": 2,
+        "unit": "根"
+      }
+    ]
+  }
+}

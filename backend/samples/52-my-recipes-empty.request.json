@@ -1,0 +1,7 @@
+{
+  "method": "GET",
+  "path": "/my/recipes",
+  "headers": {
+    "Authorization": "Bearer <token-b>"
+  }
+}

@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生活 App · V3 · 欢迎页</title>
+<!--
+  生成依据（hmos-design-visual-mobile + ui-ux-pro-max + impeccable + UI设计研发与评审规范 v1.0）
+  Reference：0.governance/HarmonyOS Design.md、icon_role.md、hmsymbol-map.json；
+             2.theme/harmony-tokens.css、mobile-scale.css；3.component/statusbar.md、button.md、a11y；
+             4.template/statusbar-tem.html、aibottombar-tem.html。
+  欢迎页为根页面：没有返回与页面标题栏，只保留 statusbar；主页面大标题沿用 V3 的 30/36。
+  登录为可选动作，跳转与跳过都清楚可见（ui-ux-pro-max：Onboarding / User Freedom；impeccable onboard：跳过必须好找）。
+  版本：v1（2026-12-08）。
+-->
+<style>
+  /* ---------- HMSymbol 字体 ---------- */
+  @font-face {
+    font-family: "HMSymbol";
+    font-display: swap;
+    font-style: normal;
+    font-weight: 400;
+    src: url("assets/HMSymbolVF_1.ttf") format("truetype");
+  }
+
+  :root {
+    --harmony-padding-level4: 8px;
+    --harmony-padding-level6: 12px;
+    --harmony-padding-level8: 16px;
+    --harmony-padding-level10: 20px;
+    --harmony-corner-radius-level8: 16px;
+    --harmony-corner-radius-level10: 20px;
+    --harmony-control-height-40: 40px;
+    --harmony-control-height-56: 56px;
+    --harmony-page-canvas-width-mobile: 360px;
+    --harmony-page-padding-mobile: 16px;
+    --harmony-page-content-width-mobile: 328px;
+    --harmony-section-gap-mobile: 16px;
+
+    /* V3 亮色 */
+    --v3-page: rgba(241, 243, 245, 1);
+    --v3-surface: rgba(255, 255, 255, 1);
+    --v3-ink: rgba(26, 26, 26, 1);
+    --v3-muted: rgba(91, 100, 112, 1);
+    --v3-brand: rgba(10, 89, 247, 1);
+    --v3-on-brand: rgba(255, 255, 255, 1);
+    --v3-divider: rgba(226, 229, 234, 1);
+    --v3-tint: rgba(243, 244, 246, 1);
+    --v3-focus: rgba(10, 89, 247, 1);
+    --v3-text-link: rgba(10, 89, 247, 1);
+
+    --v3-body: rgba(232, 234, 236, 1);
+    --v3-body-ink: rgba(23, 26, 31, 1);
+    --v3-body-muted: rgba(74, 83, 97, 1);
+    --v3-body-line: rgba(0, 0, 0, 0.12);
+
+    --v3-ease: cubic-bezier(.2, .8, .2, 1);
+    --v3-font: "HarmonyOS Sans SC", "HarmonyOS Sans", "Harmony HeiTi", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--v3-body); color: var(--v3-body-ink); font-family: var(--v3-font); -webkit-font-smoothing: antialiased; }
+
+  /* ---------- HMSymbol 辅助类 ---------- */
+  .hm { font-family: "HMSymbol", "HarmonyOS Sans SC", sans-serif; font-style: normal; font-weight: 400; line-height: 1; display: inline-flex; align-items: center; justify-content: center; flex: none; color: currentColor; }
+  .hm-14 { font-size: 14px; width: 14px; height: 14px; }
+  .hm-16 { font-size: 16px; width: 16px; height: 16px; }
+  .hm-24 { font-size: 24px; width: 24px; height: 24px; }
+
+  /* ---------- 外部画布（评审夹具，非产品 UI） ---------- */
+  .page-head { max-width: 1120px; margin: 0 auto; padding: 34px 24px 4px; }
+  .page-head h1 { margin: 0 0 10px; font-size: 22px; letter-spacing: .2px; color: var(--v3-body-ink); }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .badge { font-size: 11px; font-weight: 500; padding: 3px 9px; border-radius: 999px; background: rgba(234, 241, 255, 1); color: var(--v3-brand); }
+  .badge.g { background: rgba(231, 245, 238, 1); color: rgba(31, 122, 69, 1); }
+  .badge.n { background: var(--v3-tint); color: var(--v3-body-muted); }
+  .page-head p { margin: 0; max-width: 860px; font-size: 13px; line-height: 1.75; color: var(--v3-body-muted); }
+  .page-head b { color: var(--v3-body-ink); }
+  .state-bar { max-width: 1120px; margin: 0 auto; padding: 6px 24px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .state-bar .state-label { font-size: 12px; color: var(--v3-body-muted); margin-right: 2px; }
+  .state-btn { height: 34px; padding: 0 12px; border: 1px solid var(--v3-body-line); border-radius: 17px; background: var(--v3-surface); color: var(--v3-body-muted); font-family: inherit; font-size: 12px; cursor: pointer; }
+  .state-btn.is-on { background: var(--v3-brand); border-color: var(--v3-brand); color: var(--v3-on-brand); }
+  .gallery { max-width: 1120px; margin: 0 auto; padding: 26px 24px 8px; display: flex; flex-wrap: wrap; gap: 36px; justify-content: center; align-items: flex-start; }
+  .col { width: 360px; }
+  .col-label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; font-size: 14px; font-weight: 600; color: var(--v3-body-ink); }
+  .col-label small { font-size: 11px; font-weight: 400; color: var(--v3-body-muted); }
+  footer { max-width: 1120px; margin: 0 auto; padding: 8px 24px 44px; font-size: 12px; line-height: 1.9; color: var(--v3-body-muted); }
+  footer b { color: var(--v3-body-ink); }
+  .fineprint { max-width: 860px; }
+  @media (max-width: 430px) {
+    .gallery { padding: 16px 12px 0; gap: 26px; }
+    .page-head { padding: 24px 16px 0; }
+    .state-bar { padding: 6px 16px 0; }
+    .col { width: 100%; max-width: 360px; }
+    footer { padding: 6px 16px 36px; }
+  }
+
+  /* ---------- 手机画布 360×792 ---------- */
+  .phone {
+    position: relative; width: 360px; height: 792px; border-radius: 40px; overflow: hidden;
+    background: var(--v3-page);
+    box-shadow: 0 28px 60px rgba(20, 25, 35, .20), 0 0 0 1px rgba(255, 255, 255, .65) inset;
+    font-size: 14px; color: var(--v3-ink); isolation: isolate;
+  }
+  .page-frame { position: absolute; inset: 0; display: flex; flex-direction: column; }
+
+  /* ---------- 状态栏 ---------- */
+  .harmony-statusbar { position: relative; z-index: 1; width: 360px; height: 36px; padding: 8px 24px; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; flex: none; }
+  .harmony-statusbar-light { background: transparent; color: rgba(0, 0, 0, .898); }
+  .harmony-statusbar-time { width: 40px; min-width: 40px; font-size: 15px; line-height: 20px; font-weight: 500; white-space: nowrap; }
+  .harmony-statusbar-icons { width: 96px; height: 13px; position: relative; flex: 0 0 auto; }
+  .harmony-statusbar-icon { position: absolute; display: block; background-repeat: no-repeat; background-position: center; background-size: contain; }
+  .harmony-statusbar-icon-wifi { left: 0.401px; top: calc(50% + 0.296px); width: 15.344px; height: 12.001px; background-image: var(--statusbar-wifi-icon); }
+  .harmony-statusbar-icon-single-card { left: 21.398px; top: calc(50% + 0.297px); width: 21.5px; height: 12px; background-image: var(--statusbar-single-card-icon); }
+  .harmony-statusbar-icon-dual-card { left: 47.398px; top: calc(50% + 0.297px); width: 17.5px; height: 12px; background-image: var(--statusbar-dual-card-icon); }
+  .harmony-statusbar-icon-battery { left: 70.25px; top: 50%; width: 25.75px; height: 13px; background-image: var(--statusbar-battery-icon); }
+  .harmony-statusbar-light {
+    --statusbar-wifi-icon: url("assets/statusbar-wifi-light.png");
+    --statusbar-single-card-icon: url("assets/statusbar-single-card-light.png");
+    --statusbar-dual-card-icon: url("assets/statusbar-dual-card-light.png");
+    --statusbar-battery-icon: url("assets/statusbar-battery-light.png");
+  }
+
+  /* ---------- 内容 ---------- */
+  .content {
+    flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none;
+    padding: 8px 16px 40px;
+    display: flex; flex-direction: column;
+  }
+  .content::-webkit-scrollbar { display: none; }
+
+  .welcome-kicker { margin: 8px 2px 0; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--v3-muted); }
+  .welcome-title { margin: 12px 2px 0; font-size: 30px; line-height: 38px; font-weight: 700; letter-spacing: -.02em; color: var(--v3-ink); }
+  .welcome-sub { margin: 10px 2px 0; font-size: 14px; line-height: 22px; color: var(--v3-muted); }
+  .welcome-photo { margin: auto 0; width: 100%; height: 240px; border-radius: var(--harmony-corner-radius-level10); overflow: hidden; background: rgba(28, 28, 30, 1); }
+  .welcome-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 56%; }
+
+  .welcome-actions { margin-top: auto; padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .btn-primary {
+    width: 100%; height: 44px; border: 0; border-radius: 22px; background: var(--v3-brand); color: var(--v3-on-brand);
+    font-family: inherit; font-size: 16px; font-weight: 500; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    transition: opacity .15s var(--v3-ease);
+  }
+  .btn-primary:hover { opacity: .9; }
+  .link-btn {
+    align-self: center; min-height: 44px; padding: 0 8px; border: 0; background: none;
+    font-family: inherit; font-size: 14px; color: var(--v3-text-link); cursor: pointer;
+    text-decoration: underline; text-underline-offset: 3px;
+  }
+  .link-btn:hover { opacity: .85; }
+  .welcome-note { margin: 2px 2px 0; font-size: 12px; line-height: 17px; color: var(--v3-muted); text-align: center; }
+
+  /* ---------- 底部系统条 ---------- */
+  .harmony-aibottombar { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; z-index: 10; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .harmony-aibottombar-indicator { width: 112px; height: 5px; border-radius: 2.5px; background: rgba(0, 0, 0, .2); }
+
+  button:focus-visible { outline: 2px solid var(--v3-focus); outline-offset: 2px; }
+
+  /* ---------- 深色 ---------- */
+  .phone.theme-dark {
+    --v3-page: rgba(12, 16, 22, 1);
+    --v3-surface: rgba(21, 28, 36, 1);
+    --v3-ink: rgba(242, 245, 248, 1);
+    --v3-muted: rgba(160, 168, 179, 1);
+    --v3-brand: rgba(31, 95, 204, 1);
+    --v3-divider: rgba(42, 51, 64, 1);
+    --v3-tint: rgba(31, 40, 50, 1);
+    --v3-focus: rgba(142, 197, 255, 1);
+    --v3-text-link: rgba(142, 197, 255, 1);
+    background: var(--v3-page);
+  }
+  .phone.theme-dark .harmony-statusbar-light {
+    --statusbar-wifi-icon: url("assets/statusbar-wifi-dark.png");
+    --statusbar-single-card-icon: url("assets/statusbar-single-card-dark.png");
+    --statusbar-dual-card-icon: url("assets/statusbar-dual-card-dark.png");
+    --statusbar-battery-icon: url("assets/statusbar-battery-dark.png");
+    color: rgba(255, 255, 255, 1);
+  }
+  .phone.theme-dark .harmony-aibottombar-indicator { background: rgba(255, 255, 255, .5); }
+
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <h1>生活 App · V3 · 欢迎页</h1>
+  <div class="badges">
+    <span class="badge">HarmonyOS 原生壳与 tokens</span>
+    <span class="badge n">入口流程：欢迎 → 登录 / 注册 → 今日</span>
+    <span class="badge g">明暗两态已画</span>
+  </div>
+  <p>首次启动的欢迎页，也是登录 / 注册入口：主按钮进<b>登录 / 注册主页面</b>，也可以<b>先不登录直接使用</b>。登录始终可选，不登录也能记录；登录后可以把自己导入的菜谱和照片保存到服务端，饮水、睡眠、运动记录始终只存本机。已登录后不再出现欢迎页，直接进今日；设置里的「账号」行仍可进入登录页。</p>
+</header>
+
+<div class="state-bar" role="group" aria-label="状态预览（评审夹具）">
+  <span class="state-label">状态预览</span>
+  <button class="state-btn is-on" data-state="default">默认</button>
+  <button class="state-btn" data-state="dark">暗色</button>
+</div>
+
+<main class="gallery">
+  <section class="col">
+    <div class="col-label">欢迎 <small>可操作 · 主按钮进登录</small></div>
+    <div class="phone" aria-label="欢迎页示意"></div>
+  </section>
+</main>
+
+<footer>
+  <div class="fineprint">
+    <b>真实承诺：</b>「登录后保存自己的菜谱和照片」对应 <code>backend/CONTRACT.md</code> 的 <code>POST /my/recipes</code> 与 <code>/my/recipes/{id}/photo</code>；「记录只存本机」对应契约「健康日志（饮水、运动、睡眠）仍只存手机本地，服务端不接收、不同步」。<b>照片：</b>菜品图来自 cookingwithlei.com，仅评审使用。<b>演示数据：</b>页面不联网，按钮只在本机跳转。状态预览按钮是评审夹具，不是产品 UI。
+  </div>
+</footer>
+
+<template id="screen-tpl">
+  <div class="page-frame">
+    <div class="harmony-statusbar harmony-statusbar-light" data-component="statusbar" data-figma-node-id="36:3656">
+      <span class="harmony-statusbar-time">9:41</span>
+      <span class="harmony-statusbar-icons" aria-hidden="true">
+        <i class="harmony-statusbar-icon harmony-statusbar-icon-wifi"></i>
+        <i class="harmony-statusbar-icon harmony-statusbar-icon-single-card"></i>
+        <i class="harmony-statusbar-icon harmony-statusbar-icon-dual-card"></i>
+        <i class="harmony-statusbar-icon harmony-statusbar-icon-battery"></i>
+      </span>
+    </div>
+
+    <div class="content" tabindex="0" aria-label="欢迎内容">
+      <p class="welcome-kicker">一人食 · 生活记录</p>
+      <h1 class="welcome-title">一个人，<br>也要好好吃饭。</h1>
+      <p class="welcome-sub">每天吃了什么、睡了多久，<br>都替你记着。</p>
+
+      <figure class="welcome-photo">
+        <img src="assets/dish-tomato-egg.jpg" alt="一盘番茄炒蛋">
+      </figure>
+
+      <div class="welcome-actions">
+        <button class="btn-primary js-auth">登录或注册</button>
+        <button class="link-btn js-skip">先不登录，直接使用</button>
+        <p class="welcome-note">不登录也能用。登录后可以保存自己的菜谱和照片；<br>饮水、睡眠、运动记录只存本机。</p>
+      </div>
+    </div>
+
+    <div class="harmony-aibottombar" data-component="aibottombar" data-figma-node-id="36:3882" aria-hidden="true">
+      <div class="harmony-aibottombar-indicator"></div>
+    </div>
+  </div>
+</template>
+
+<script>
+(function () {
+  var tpl = document.getElementById('screen-tpl');
+  var phones = Array.prototype.slice.call(document.querySelectorAll('.phone'));
+  phones.forEach(function (phone) { phone.appendChild(tpl.content.cloneNode(true)); });
+
+  function applyState(state) {
+    document.querySelectorAll('.state-btn').forEach(function (b) { b.classList.toggle('is-on', b.getAttribute('data-state') === state); });
+    phones.forEach(function (phone) { phone.classList.toggle('theme-dark', state === 'dark'); });
+  }
+
+  document.addEventListener('click', function (e) {
+    var stateBtn = e.target.closest('.state-btn');
+    if (stateBtn) { applyState(stateBtn.getAttribute('data-state')); return; }
+    var phone = e.target.closest('.phone');
+    if (!phone) return;
+
+    if (e.target.closest('.js-auth')) { window.location.href = 'auth-v3-native.html'; return; }
+    if (e.target.closest('.js-skip')) { window.location.href = '../v3-mock/today-v3-native.html'; return; }
+  });
+})();
+</script>
+</body>
+</html>

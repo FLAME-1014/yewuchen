@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录注册 Linear 方向</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E8E8E5; color: #1B1B18; font-family: "HarmonyOS Sans SC","HarmonyOS Sans","Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif; -webkit-font-smoothing: antialiased; }
+  .page { max-width: 1240px; margin: 0 auto; padding: 40px 24px 56px; }
+  .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px; padding-bottom: 22px; border-bottom: 1px solid #D8D8D2; }
+  .kicker { margin: 0 0 10px; font-size: 11px; letter-spacing: .16em; color: #77776F; }
+  h1 { margin: 0; font-size: 32px; line-height: 1.16; font-weight: 650; letter-spacing: -.02em; }
+  .lede { margin: 12px 0 0; max-width: 720px; font-size: 13.5px; line-height: 1.75; color: #5E5E57; }
+  .meta { margin: 0; font-size: 12px; line-height: 1.7; color: #7A7A72; text-align: right; }
+  .meta b { display: block; color: #33332E; font-weight: 600; }
+
+  .gallery { display: flex; flex-wrap: wrap; justify-content: center; gap: 30px; margin-top: 30px; }
+  .col { width: 360px; }
+  .col-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+  .idx { font-size: 11px; color: #94948C; letter-spacing: .08em; }
+  .col-head h2 { margin: 0; font-size: 13.5px; line-height: 1.3; font-weight: 650; }
+  .col-head small { margin-left: auto; font-size: 11px; color: #7C7C74; }
+  .col-note { margin: 11px 2px 0; font-size: 12px; line-height: 1.65; color: #68685F; }
+
+  .phone { position: relative; width: 360px; height: 780px; border-radius: 40px; overflow: hidden; background: var(--bg); color: var(--ink); box-shadow: 0 24px 54px rgba(20,26,34,.16), 0 0 0 1px rgba(255,255,255,.55) inset;
+    --bg:#F7F7F8; --field:#FFFFFF; --ink:#17171A; --muted:#6F6F76; --line:#DCDCD8; --line-strong:#CFCFCA; --primary:#17171A; --on-primary:#FFFFFF; --accent:#0A59F7; --danger:#C40012; --halo:rgba(10,89,247,.16); --spinner-track:rgba(255,255,255,.3); }
+  .phone.dark { --bg:#0C1016; --field:#141B23; --ink:#F2F5F8; --muted:#9AA3AE; --line:#2A3340; --line-strong:#333D4A; --primary:#F2F5F8; --on-primary:#0C1016; --accent:#8EC5FF; --danger:#FF7B7B; --halo:rgba(142,197,255,.16); --spinner-track:rgba(0,0,0,.24); }
+  .sb { height: 44px; padding: 0 22px; display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 600; }
+  .sb-icons { display: flex; align-items: center; gap: 5px; opacity: .9; }
+  .sb-icons svg { display: block; }
+  .auth { position: absolute; inset: 44px 0 0; padding: 0 28px 26px; display: flex; flex-direction: column; }
+  .auth-main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-bottom: 10px; }
+  .app-mark { display: block; width: 40px; height: 40px; border-radius: 9px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .phone.dark .app-mark { box-shadow: 0 0 0 1px rgba(255,255,255,.14); }
+  .auth h2 { margin: 14px 0 0; font-size: 18px; line-height: 24px; font-weight: 500; letter-spacing: -.01em; }
+  .form { margin-top: 30px; }
+  .field { display: block; }
+  .field + .field { margin-top: 14px; }
+  .lbl { display: block; margin: 0 0 6px 2px; font-size: 12px; line-height: 16px; color: var(--muted); }
+  .inp { width: 100%; height: 46px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; font-size: 15px; outline: none; -webkit-appearance: none; }
+  .inp::placeholder { color: var(--muted); opacity: .7; }
+  .inp:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--halo); }
+  .field.invalid .inp { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(196,0,18,.08); }
+  .phone.dark .field.invalid .inp { box-shadow: 0 0 0 3px rgba(255,123,123,.10); }
+  .err { min-height: 19px; margin: 7px 2px 4px; display: flex; align-items: center; font-size: 12px; line-height: 17px; color: var(--danger); visibility: hidden; }
+  .err.show { visibility: visible; }
+  .btn { width: 100%; height: 46px; border-radius: 10px; font: inherit; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+  .btn-primary { border: 1px solid var(--primary); background: var(--primary); color: var(--on-primary); font-weight: 600; }
+  .btn-primary:active { opacity: .86; }
+  .btn-primary[disabled] { cursor: default; opacity: 1; }
+  .btn-secondary { margin-top: 10px; border: 1px solid var(--line-strong); background: transparent; color: var(--ink); font-weight: 500; }
+  .btn-secondary:active { background: var(--field); }
+  .btn-skip { width: 100%; height: 44px; margin-top: 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+  .spinner { width: 15px; height: 15px; border: 2px solid var(--spinner-track); border-top-color: currentColor; border-radius: 50%; animation: spin .8s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+  .legal { margin: 0; padding: 0 0 6px; text-align: center; font-size: 11px; line-height: 16px; color: var(--muted); }
+  .home { position: absolute; left: 50%; bottom: 8px; width: 120px; height: 4px; border-radius: 2px; background: currentColor; opacity: .18; transform: translateX(-50%); }
+
+  .diff { margin-top: 34px; border-top: 1px solid #D8D8D2; padding-top: 18px; display: flex; flex-wrap: wrap; gap: 10px 26px; font-size: 12px; line-height: 1.7; color: #66665E; }
+  .diff b { color: #2C2C27; font-weight: 600; }
+  footer { margin-top: 18px; font-size: 12px; line-height: 1.7; color: #7A7A72; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="head">
+    <div>
+      <p class="kicker">ACCOUNT · LINEAR DIRECTION · ROUND 1</p>
+      <h1>登录 / 注册，按 Linear 的安静重做</h1>
+      <p class="lede">只取 Linear 的克制：40px 小标、18px 标题、304px 单列、细描边输入、黑白主操作、堆叠按钮；品牌蓝只给焦点，红色只给错误。不是把桌面登录页照搬成手机。</p>
+    </div>
+    <p class="meta"><b>5 个界面</b>360×780 · 2026-12-08<br>候选稿，未接入 ArkTS</p>
+  </header>
+
+  <main class="gallery">
+    <section class="col">
+      <div class="col-head"><span class="idx">01</span><h2>登录 · 默认</h2><small>浅色</small></div>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span class="sb-icons">
+          <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="3" width="3" height="8" rx="1"/><rect x="15" y="0" width="2" height="11" rx="1"/></svg>
+          <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1 3.5a10 10 0 0 1 13 0"/><path d="M3.5 6.2a6.5 6.5 0 0 1 8 0"/><path d="M6 8.8a3 3 0 0 1 3 0"/><circle cx="7.5" cy="10" r=".7" fill="currentColor" stroke="none"/></svg>
+          <svg width="23" height="11" viewBox="0 0 23 11" fill="none" aria-hidden="true"><rect x=".5" y=".5" width="19" height="10" rx="3" stroke="currentColor"/><rect x="2" y="2" width="15" height="7" rx="1.6" fill="currentColor"/><path d="M21.5 4v3" stroke="currentColor" stroke-linecap="round"/></svg>
+        </span></div>
+        <div class="auth">
+          <div class="auth-main">
+            <img class="app-mark" src="assets/icon.png" alt="贪狼化忌">
+            <h2>登录</h2>
+            <form class="form" onsubmit="return false">
+              <label class="field"><span class="lbl">用户名</span><input class="inp" type="text" autocomplete="username"></label>
+              <label class="field"><span class="lbl">密码</span><input class="inp" type="password" autocomplete="current-password"></label>
+              <p class="err" aria-live="polite"></p>
+              <button class="btn btn-primary" type="submit">登录</button>
+              <button class="btn btn-secondary" type="button">创建账号</button>
+              <button class="btn-skip" type="button">稍后再说</button>
+            </form>
+          </div>
+          <p class="legal">记录保存在本机 · 登录只同步菜谱与照片</p>
+        </div>
+        <div class="home"></div>
+      </div>
+      <p class="col-note">主操作黑底、次操作描边；本机模式只留一个文字入口，不再做大按钮。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><span class="idx">02</span><h2>注册 · 默认</h2><small>浅色</small></div>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span class="sb-icons">
+          <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="3" width="3" height="8" rx="1"/><rect x="15" y="0" width="2" height="11" rx="1"/></svg>
+          <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1 3.5a10 10 0 0 1 13 0"/><path d="M3.5 6.2a6.5 6.5 0 0 1 8 0"/><path d="M6 8.8a3 3 0 0 1 3 0"/><circle cx="7.5" cy="10" r=".7" fill="currentColor" stroke="none"/></svg>
+          <svg width="23" height="11" viewBox="0 0 23 11" fill="none" aria-hidden="true"><rect x=".5" y=".5" width="19" height="10" rx="3" stroke="currentColor"/><rect x="2" y="2" width="15" height="7" rx="1.6" fill="currentColor"/><path d="M21.5 4v3" stroke="currentColor" stroke-linecap="round"/></svg>
+        </span></div>
+        <div class="auth">
+          <div class="auth-main">
+            <img class="app-mark" src="assets/icon.png" alt="贪狼化忌">
+            <h2>创建账号</h2>
+            <form class="form" onsubmit="return false">
+              <label class="field"><span class="lbl">用户名</span><input class="inp" type="text" autocomplete="username"></label>
+              <label class="field"><span class="lbl">密码</span><input class="inp" type="password" autocomplete="new-password"></label>
+              <label class="field"><span class="lbl">确认密码</span><input class="inp" type="password" autocomplete="new-password"></label>
+              <p class="err" aria-live="polite"></p>
+              <button class="btn btn-primary" type="submit">创建账号</button>
+              <button class="btn btn-secondary" type="button">已有账号，登录</button>
+              <button class="btn-skip" type="button">稍后再说</button>
+            </form>
+          </div>
+          <p class="legal">记录保存在本机 · 登录只同步菜谱与照片</p>
+        </div>
+        <div class="home"></div>
+      </div>
+      <p class="col-note">三个字段仍是一列；用户名规则只在错误时出现，不常驻解释。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><span class="idx">03</span><h2>登录 · 深色</h2><small>V3 暗色 token</small></div>
+      <div class="phone dark">
+        <div class="sb"><span>9:41</span><span class="sb-icons">
+          <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="3" width="3" height="8" rx="1"/><rect x="15" y="0" width="2" height="11" rx="1"/></svg>
+          <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1 3.5a10 10 0 0 1 13 0"/><path d="M3.5 6.2a6.5 6.5 0 0 1 8 0"/><path d="M6 8.8a3 3 0 0 1 3 0"/><circle cx="7.5" cy="10" r=".7" fill="currentColor" stroke="none"/></svg>
+          <svg width="23" height="11" viewBox="0 0 23 11" fill="none" aria-hidden="true"><rect x=".5" y=".5" width="19" height="10" rx="3" stroke="currentColor"/><rect x="2" y="2" width="15" height="7" rx="1.6" fill="currentColor"/><path d="M21.5 4v3" stroke="currentColor" stroke-linecap="round"/></svg>
+        </span></div>
+        <div class="auth">
+          <div class="auth-main">
+            <img class="app-mark" src="assets/icon.png" alt="贪狼化忌">
+            <h2>登录</h2>
+            <form class="form" onsubmit="return false">
+              <label class="field"><span class="lbl">用户名</span><input class="inp" type="text" autocomplete="username"></label>
+              <label class="field"><span class="lbl">密码</span><input class="inp" type="password" autocomplete="current-password"></label>
+              <p class="err" aria-live="polite"></p>
+              <button class="btn btn-primary" type="submit">登录</button>
+              <button class="btn btn-secondary" type="button">创建账号</button>
+              <button class="btn-skip" type="button">稍后再说</button>
+            </form>
+          </div>
+          <p class="legal">记录保存在本机 · 登录只同步菜谱与照片</p>
+        </div>
+        <div class="home"></div>
+      </div>
+      <p class="col-note">暗色不反色：主按钮变骨白，图标补 1px 边，避免黑底融进背景。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><span class="idx">04</span><h2>登录 · 凭据错误</h2><small>401</small></div>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span class="sb-icons">
+          <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="3" width="3" height="8" rx="1"/><rect x="15" y="0" width="2" height="11" rx="1"/></svg>
+          <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1 3.5a10 10 0 0 1 13 0"/><path d="M3.5 6.2a6.5 6.5 0 0 1 8 0"/><path d="M6 8.8a3 3 0 0 1 3 0"/><circle cx="7.5" cy="10" r=".7" fill="currentColor" stroke="none"/></svg>
+          <svg width="23" height="11" viewBox="0 0 23 11" fill="none" aria-hidden="true"><rect x=".5" y=".5" width="19" height="10" rx="3" stroke="currentColor"/><rect x="2" y="2" width="15" height="7" rx="1.6" fill="currentColor"/><path d="M21.5 4v3" stroke="currentColor" stroke-linecap="round"/></svg>
+        </span></div>
+        <div class="auth">
+          <div class="auth-main">
+            <img class="app-mark" src="assets/icon.png" alt="贪狼化忌">
+            <h2>登录</h2>
+            <form class="form" onsubmit="return false">
+              <label class="field"><span class="lbl">用户名</span><input class="inp" type="text" autocomplete="username" value="yewuchen"></label>
+              <label class="field invalid"><span class="lbl">密码</span><input class="inp" type="password" autocomplete="current-password" aria-invalid="true" aria-describedby="login-err"></label>
+              <p class="err show" id="login-err" role="alert">用户名或密码不正确</p>
+              <button class="btn btn-primary" type="submit">登录</button>
+              <button class="btn btn-secondary" type="button">创建账号</button>
+              <button class="btn-skip" type="button">稍后再说</button>
+            </form>
+          </div>
+          <p class="legal">记录保存在本机 · 登录只同步菜谱与照片</p>
+        </div>
+        <div class="home"></div>
+      </div>
+      <p class="col-note">401 文案走预留的内联槽位，按钮不跳位；用户名保留，密码清空。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><span class="idx">05</span><h2>登录 · 提交中</h2><small>loading</small></div>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span class="sb-icons">
+          <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="3" width="3" height="8" rx="1"/><rect x="15" y="0" width="2" height="11" rx="1"/></svg>
+          <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1 3.5a10 10 0 0 1 13 0"/><path d="M3.5 6.2a6.5 6.5 0 0 1 8 0"/><path d="M6 8.8a3 3 0 0 1 3 0"/><circle cx="7.5" cy="10" r=".7" fill="currentColor" stroke="none"/></svg>
+          <svg width="23" height="11" viewBox="0 0 23 11" fill="none" aria-hidden="true"><rect x=".5" y=".5" width="19" height="10" rx="3" stroke="currentColor"/><rect x="2" y="2" width="15" height="7" rx="1.6" fill="currentColor"/><path d="M21.5 4v3" stroke="currentColor" stroke-linecap="round"/></svg>
+        </span></div>
+        <div class="auth">
+          <div class="auth-main">
+            <img class="app-mark" src="assets/icon.png" alt="贪狼化忌">
+            <h2>登录</h2>
+            <form class="form" onsubmit="return false">
+              <label class="field"><span class="lbl">用户名</span><input class="inp" type="text" autocomplete="username" value="yewuchen"></label>
+              <label class="field"><span class="lbl">密码</span><input class="inp" type="password" autocomplete="current-password" placeholder="••••••••"></label>
+              <p class="err" aria-live="polite"></p>
+              <button class="btn btn-primary" type="submit" disabled><span class="spinner" aria-hidden="true"></span>登录中</button>
+              <button class="btn btn-secondary" type="button">创建账号</button>
+              <button class="btn-skip" type="button">稍后再说</button>
+            </form>
+          </div>
+          <p class="legal">记录保存在本机 · 登录只同步菜谱与照片</p>
+        </div>
+        <div class="home"></div>
+      </div>
+      <p class="col-note">按钮内联 spinner，禁用重复提交；字段与输入内容保持不动。</p>
+    </section>
+  </main>
+
+  <section class="diff">
+    <span><b>相比 Apple V2：</b>图标 64→40，标题 28→18</span>
+    <span>输入框 白底填充→细描边</span>
+    <span>主按钮 蓝→黑（深色反白）</span>
+    <span>文字链→堆叠描边按钮</span>
+    <span>错误 字段下→表单内联槽位</span>
+    <span>品牌蓝只保留给焦点，红色只给错误</span>
+  </section>
+  <footer>先看方向与密度；确认后按这套结构落 ArkTS，并补齐用户名占用、服务器错误、离线、已登录等状态。</footer>
+</div>
+</body>
+</html>

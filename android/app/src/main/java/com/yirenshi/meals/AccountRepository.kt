@@ -1,0 +1,80 @@
+package com.yirenshi.meals
+
+import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Account endpoints and encrypted token lifecycle. */
+class AccountRepository(
+    private val transport: BearerHttpTransport,
+    private val tokenStore: SecureTokenStore,
+) {
+    suspend fun register(username: String, password: String): AuthSession = withContext(Dispatchers.IO) {
+        authenticate("/auth/register", username, password)
+    }
+
+    suspend fun login(username: String, password: String): AuthSession = withContext(Dispatchers.IO) {
+        authenticate("/auth/login", username, password)
+    }
+
+    suspend fun currentUser(): AuthUser {
+        val expectedSessionRevision = transport.sessionRevision()
+        return withContext(Dispatchers.IO) {
+            val response = requireSuccessful(
+                transport.request("GET", "/auth/me", requiresBearer = true, expectedSessionRevision = expectedSessionRevision),
+            )
+            parseUser(JSONObject(response.body).getJSONObject("user"))
+        }
+    }
+
+    suspend fun logout() {
+        val logoutSessionRevision = transport.sessionRevision()
+        withContext(Dispatchers.IO) {
+            synchronized(accountSessionLock) {
+                if (accountSessionRevision.get() != logoutSessionRevision) {
+                    throw ApiException(409, "会话已更改，未退出当前账号")
+                }
+                try {
+                    requireSuccessful(
+                        transport.request(
+                            "POST",
+                            "/auth/logout",
+                            requiresBearer = true,
+                            expectedSessionRevision = logoutSessionRevision,
+                        ),
+                    )
+                } finally {
+                    tokenStore.clear()
+                }
+            }
+        }
+    }
+
+    private fun authenticate(path: String, username: String, password: String): AuthSession = synchronized(accountSessionLock) {
+        require(username.matches(Regex("^[A-Za-z0-9_.-]{3,32}$"))) { "用户名须为 3 到 32 位字母、数字、下划线、点或连字符" }
+        require(password.length in 8..128) { "口令长度须为 8 到 128 位" }
+        val currentBase = transport.baseUrl()
+        val previousToken = tokenStore.read(currentBase)
+        val body = JSONObject().put("username", username).put("password", password).toString()
+        val response = requireSuccessful(transport.request("POST", path, body))
+        val value = JSONObject(response.body)
+        val bearer = value.getString("token")
+        require(bearer.isNotBlank()) { "服务未返回会话令牌" }
+        val session = AuthSession(
+            user = parseUser(value.getJSONObject("user")),
+            expiresAt = value.getString("expiresAt"),
+        )
+        if (previousToken != null) {
+            val logout = transport.request("POST", "/auth/logout", requiresBearer = true)
+            if (logout.statusCode != 401) requireSuccessful(logout)
+        }
+        tokenStore.save(bearer, currentBase)
+        session
+    }
+}
+
+internal fun parseUser(value: JSONObject): AuthUser = AuthUser(
+    id = value.getString("id"),
+    username = value.getString("username"),
+    createdAt = value.getString("createdAt"),
+)

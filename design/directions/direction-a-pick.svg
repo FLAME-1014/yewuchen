@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 375 812">
+  <defs>
+    <style>
+      .statusbar-time { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 500; fill: #000; }
+      .titlebar-title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 18px; font-weight: 600; fill: #000; }
+      .meta-text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 500; fill: #64748b; }
+      .dish-label { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 11px; font-weight: 600; fill: #3b82f6; }
+      .dish-name { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 16px; font-weight: 500; fill: #000; }
+      .dish-desc { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; fill: #6b7280; }
+      .button-text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 15px; font-weight: 600; fill: #ffffff; }
+      .hint-text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; fill: #6b7280; }
+      .count-text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; font-weight: 600; fill: #3b82f6; }
+      .arrow { stroke: #3b82f6; stroke-width: 2.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+
+  <!-- 背景 -->
+  <rect width="375" height="812" fill="#f5f7fa"/>
+
+  <!-- 状态栏 -->
+  <g id="statusbar">
+    <rect width="375" height="44" fill="#fff" stroke="#e2e8f0" stroke-width="1"/>
+    <text x="20" y="28" class="statusbar-time">08:08</text>
+    <text x="320" y="28" class="statusbar-time">●●●●●</text>
+  </g>
+
+  <!-- 标题栏 -->
+  <g id="titlebar">
+    <rect y="44" width="375" height="56" fill="#fff"/>
+    <circle cx="30" cy="72" r="22" fill="none" stroke="#e2e8f0" stroke-width="1"/>
+    <path d="M 22 68 L 26 72 L 22 76" class="arrow"/>
+    <text x="187.5" y="76" class="titlebar-title" text-anchor="middle">今天吃什么</text>
+    <text x="320" y="82" class="meta-text" text-anchor="middle">一人份 · 已选 1 道</text>
+  </g>
+
+  <!-- 内容区 -->
+  <g id="content-area">
+    <!-- 分区标题 -->
+    <text x="20" y="118" class="meta-text">可选菜</text>
+
+    <!-- 菜品卡片1：番茄炒蛋（已选） -->
+    <g id="dish-1">
+      <rect x="12" y="130" width="351" height="92" rx="10" fill="#fff" stroke="#e2e8f0" stroke-width="1"/>
+
+      <!-- 勾选框（已选，实心蓝圆 + 白勾） -->
+      <circle cx="32" cy="176" r="12" fill="#3b82f6" stroke="none"/>
+      <circle cx="32" cy="176" r="10" fill="#fff"/>
+      <circle cx="32" cy="176" r="6" fill="#3b82f6"/>
+
+      <!-- 分类标签（与菜名同行） -->
+      <rect x="54" y="145" width="40" height="22" rx="4" fill="#e0e7ff"/>
+      <text x="74" y="161" class="dish-label" text-anchor="middle">炒</text>
+
+      <!-- 菜名和配料 -->
+      <text x="104" y="161" class="dish-name">番茄炒蛋</text>
+      <text x="54" y="186" class="dish-desc">番茄 2 个，鸡蛋 2 个</text>
+      <text x="54" y="204" class="hint-text">酸酸下饭，10 分钟出锅</text>
+    </g>
+
+    <!-- 菜品卡片2：番茄豆腐汤（未选） -->
+    <g id="dish-2">
+      <rect x="12" y="232" width="351" height="92" rx="10" fill="#fff" stroke="#e2e8f0" stroke-width="1"/>
+
+      <!-- 勾选框（未选，空心圆环） -->
+      <circle cx="32" cy="278" r="12" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+
+      <!-- 分类标签（与菜名同行） -->
+      <rect x="54" y="247" width="40" height="22" rx="4" fill="#f0fdf4"/>
+      <text x="74" y="263" class="dish-label" text-anchor="middle" fill="#16a34a">汤</text>
+
+      <!-- 菜名和配料 -->
+      <text x="104" y="263" class="dish-name">番茄豆腐汤</text>
+      <text x="54" y="288" class="dish-desc">番茄 1 个，豆腐 1 块</text>
+      <text x="54" y="306" class="hint-text">清淡清胃，15 分钟出锅</text>
+    </g>
+
+    <!-- 空选提示已移除：主画面为已选 1 道，不再展示「还未选择菜品」常驻块；
+         空选场景仅在交互说明中另列，避免与已选态同屏导致状态矛盾 -->
+  </g>
+
+  <!-- 底部按钮区 -->
+  <g id="bottom-shell">
+    <!-- 按钮（52px 高度，可达 44px 触控目标） -->
+    <rect x="20" y="410" width="335" height="52" rx="10" fill="#3b82f6"/>
+    <text x="187.5" y="441" class="button-text" text-anchor="middle">生成采购清单（1 道菜）</text>
+
+    <!-- 底部说明 -->
+    <text x="20" y="480" class="hint-text" font-size="11">在菜市场时单手快速核对食材和数量</text>
+
+    <!-- AI 底部栏 -->
+    <rect y="740" width="375" height="72" fill="#fff" stroke="#e2e8f0" stroke-width="1"/>
+    <circle cx="187.5" cy="760" r="12" fill="#f1f5f9"/>
+    <line x1="187.5" y1="750" x2="187.5" y2="770" stroke="#3b82f6" stroke-width="2"/>
+    <line x1="180" y1="760" x2="195" y2="760" stroke="#3b82f6" stroke-width="2"/>
+  </g>
+
+  <!-- 文件信息 -->
+  <g opacity="0">
+    <text>direction-a-pick</text>
+    <text>清爽极简方向：选菜页（已选 1 道场景）</text>
+    <text>特点：灰蓝配色，严谨商务风，高信息密度，易于扫读</text>
+  </g>
+</svg>

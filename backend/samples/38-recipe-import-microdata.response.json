@@ -1,0 +1,68 @@
+{
+  "status": 200,
+  "body": {
+    "draft": {
+      "name": "蒜蓉青菜",
+      "category": "素菜",
+      "difficulty": null,
+      "mealSlots": [],
+      "servings": 2,
+      "servingsText": "2 人份",
+      "timeMinutes": 10,
+      "ingredients": [
+        {
+          "raw": "上海青 600 克",
+          "name": "上海青",
+          "quantity": 600,
+          "unit": "克",
+          "pending": false
+        },
+        {
+          "raw": "大蒜 3 瓣",
+          "name": "大蒜",
+          "quantity": 3,
+          "unit": "瓣",
+          "pending": false
+        },
+        {
+          "raw": "盐 适量",
+          "name": "盐",
+          "quantity": null,
+          "unit": null,
+          "pending": true,
+          "reason": "份量是“适量”，需确认具体用量"
+        }
+      ],
+      "steps": [
+        {
+          "text": "青菜洗净沥干，大蒜拍碎切末。",
+          "section": null
+        },
+        {
+          "text": "热锅下油，小火把蒜末爆香，转大火下青菜快炒。",
+          "section": null
+        },
+        {
+          "text": "加盐翻匀，立刻出锅。",
+          "section": null
+        }
+      ],
+      "source": {
+        "url": "https://cook.example.com/garlic-greens",
+        "site": "cook.example.com",
+        "title": "蒜蓉青菜",
+        "via": "microdata",
+        "publishedAt": null
+      },
+      "pendingFields": [
+        "difficulty",
+        "mealSlots"
+      ],
+      "notes": [
+        "页面没有 JSON-LD，按 schema.org 微数据提取，字段可能不全",
+        "1 项配料用量待确认（模糊份量或区间没有具体数值）",
+        "草稿仅在本次响应里返回，确认后由 App 调用 POST /my/recipes 保存到当前账号；接口不写共享食谱库"
+      ]
+    }
+  }
+}

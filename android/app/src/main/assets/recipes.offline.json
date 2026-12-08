@@ -1,0 +1,575 @@
+{
+  "contentVersion": "1.3.0",
+  "updatedAt": "2026-12-08",
+  "generatedBy": "backend/scripts/content.cjs",
+  "note": "App 离线打包用。字段与 GET /recipes/{id} 一致；discoverRule、filterRule 与 ingredients 供本地按食材找菜和浏览筛选，内容源 data/recipes.json。",
+  "discoverRule": {
+    "match": "只按配方清单里的食材名称匹配，忽略份量与单位",
+    "dedupe": "同一食材名重复出现只计一次",
+    "filter": "有食材时至少命中一种才返回；无食材时返回全部",
+    "sort": "食材已齐优先 → 缺少种数少 → 用时短 → 稳定 ID 字典序",
+    "maxMinutes": "可选上限，只保留 timeMinutes 不大于上限的菜谱"
+  },
+  "filterRule": {
+    "difficulty": "easy、medium、hard；可重复，同一参数内取或",
+    "mealSlot": "breakfast、lunch、dinner；可重复，按菜谱适合的餐次匹配",
+    "combine": "筛选先缩小候选，再按 ingredient 做已齐/缺料匹配；匹配与排序规则不受筛选影响"
+  },
+  "filters": {
+    "difficulty": [
+      "easy",
+      "medium",
+      "hard"
+    ],
+    "mealSlots": [
+      "breakfast",
+      "lunch",
+      "dinner"
+    ]
+  },
+  "maxServings": 12,
+  "ingredients": [
+    "上海青",
+    "土豆",
+    "大蒜",
+    "小葱",
+    "牛肉片",
+    "猪里脊",
+    "玉米粒",
+    "番茄",
+    "米饭",
+    "胡萝卜",
+    "虾仁",
+    "豆腐",
+    "豌豆",
+    "青椒",
+    "面条",
+    "香菇",
+    "鸡胸肉",
+    "鸡蛋",
+    "黄瓜"
+  ],
+  "recipes": [
+    {
+      "id": "tomato-egg",
+      "name": "番茄炒蛋",
+      "category": "炒菜",
+      "difficulty": "easy",
+      "mealSlots": [
+        "lunch",
+        "dinner"
+      ],
+      "servings": 1,
+      "timeMinutes": 10,
+      "ingredients": [
+        {
+          "name": "番茄",
+          "quantity": 2,
+          "unit": "个"
+        },
+        {
+          "name": "鸡蛋",
+          "quantity": 2,
+          "unit": "个"
+        }
+      ],
+      "steps": [
+        "番茄切滚刀块，鸡蛋打散加一小撮盐。",
+        "热锅下油，倒入蛋液炒到刚凝固就盛出。",
+        "用余油下番茄炒软出汁，倒回鸡蛋翻匀。",
+        "加盐调味，出锅装盘。"
+      ],
+      "source": "首轮交付数据（2026-12-07），食材与数量保持不变"
+    },
+    {
+      "id": "tomato-tofu-soup",
+      "name": "番茄豆腐汤",
+      "category": "汤",
+      "difficulty": "medium",
+      "mealSlots": [
+        "lunch",
+        "dinner"
+      ],
+      "servings": 1,
+      "timeMinutes": 15,
+      "ingredients": [
+        {
+          "name": "番茄",
+          "quantity": 1,
+          "unit": "个"
+        },
+        {
+          "name": "豆腐",
+          "quantity": 1,
+          "unit": "块"
+        }
+      ],
+      "steps": [
+        "番茄切块，豆腐切小方块。",
+        "少油把番茄炒出红汤，加两碗水烧开。",
+        "下豆腐小火煮 5 分钟。",
+        "加盐调味，喜欢的话撒一点葱花。"
+      ],
+      "source": "首轮交付数据（2026-12-07），食材与数量保持不变"
+    },
+    {
+      "id": "garlic-greens",
+      "name": "蒜蓉青菜",
+      "category": "素菜",
+      "difficulty": "easy",
+      "mealSlots": [
+        "lunch",
+        "dinner"
+      ],
+      "servings": 1,
+      "timeMinutes": 8,
+      "ingredients": [
+        {
+          "name": "上海青",
+          "quantity": 300,
+          "unit": "克"
+        },
+        {
+          "name": "大蒜",
+          "quantity": 2,
+          "unit": "瓣"
+        }
+      ],
+      "steps": [
+        "青菜洗净沥干，大蒜拍碎切末。",
+        "热锅下油，小火把蒜末爆香。",
+        "转大火下青菜快炒到断生。",
+        "加盐翻匀，立刻出锅。"
+      ],
+      "source": "本线原创整理（2026-12-07），家常做法"
+    },
+    {
+      "id": "egg-fried-rice",
+      "name": "蛋炒饭",
+      "category": "主食",
+      "difficulty": "easy",
+      "mealSlots": [
+        "breakfast",
+        "lunch"
+      ],
+      "servings": 1,
+      "timeMinutes": 12,
+      "ingredients": [
+        {
+          "name": "米饭",
+          "quantity": 1,
+          "unit": "碗"
+        },
+        {
+          "name": "鸡蛋",
+          "quantity": 2,
+          "unit": "个"
+        },
+        {
+          "name": "小葱",
+          "quantity": 1,
+          "unit": "根"
+        }
+      ],
+      "steps": [
+        "鸡蛋打散，小葱切葱花，米饭提前拨松。",
+        "热油倒入蛋液，半凝固时下米饭。",
+        "中火把米饭炒散，颗粒分明。",
+        "加盐、撒葱花，翻匀出锅。"
+      ],
+      "source": "本线原创整理（2026-12-07），家常做法"
+    },
+    {
+      "id": "steamed-egg",
+      "name": "蒸水蛋",
+      "category": "蒸菜",
+      "difficulty": "medium",
+      "mealSlots": [
+        "breakfast",
+        "dinner"
+      ],
+      "servings": 1,
+      "timeMinutes": 15,
+      "ingredients": [
+        {
+          "name": "鸡蛋",
+          "quantity": 2,
+          "unit": "个"
+        },
+        {
+          "name": "小葱",
+          "quantity": 1,
+          "unit": "根"
+        }
+      ],
+      "steps": [
+        "鸡蛋打散，加约 1.5 倍温水搅匀。",
+        "过筛滤掉泡沫，盖一层保鲜膜或盘子。",
+        "水开后中小火蒸 8 分钟。",
+        "出锅淋一点生抽，撒葱花。"
+      ],
+      "source": "本线原创整理（2026-12-07），家常做法"
+    },
+    {
+      "id": "cucumber-salad",
+      "name": "拍黄瓜",
+      "category": "凉菜",
+      "difficulty": "easy",
+      "mealSlots": [
+        "lunch",
+        "dinner"
+      ],
+      "servings": 1,
+      "timeMinutes": 10,
+      "ingredients": [
+        {
+          "name": "黄瓜",
+          "quantity": 1,
+          "unit": "根"
+        },
+        {
+          "name": "大蒜",
+          "quantity": 2,
+          "unit": "瓣"
+        }
+      ],
+      "steps": [
+        "黄瓜拍裂切段，大蒜切末。",
+        "加盐抓匀腌 3 分钟，倒掉渗出的水。",
+        "加蒜末、生抽、少许醋和香油拌匀。",
+        "冷藏 5 分钟更脆。"
+      ],
+      "source": "本线原创整理（2026-12-07），家常做法"
+    },
+    {
+      "id": "tomato-noodle",
+      "name": "番茄鸡蛋面",
+      "category": "主食",
+      "difficulty": "medium",
+      "mealSlots": [
+        "breakfast",
+        "lunch"
+      ],
+      "servings": 1,
+      "timeMinutes": 15,
+      "ingredients": [
+        {
+          "name": "面条",
+          "quantity": 100,
+          "unit": "克"
+        },
+        {
+          "name": "番茄",
+          "quantity": 1,
+          "unit": "个"
+        },
+        {
+          "name": "鸡蛋",
+          "quantity": 1,
+          "unit": "个"
+        }
+      ],
+      "steps": [
+        "番茄切块，鸡蛋打散。",
+        "热油炒蛋盛出，下番茄炒出汁。",
+        "加水烧开，下面条煮到软。",
+        "倒回鸡蛋，加盐调味。"
+      ],
+      "source": "本线原创整理（2026-12-07），家常做法"
+    },
+    {
+      "id": "potato-shreds",
+      "name": "清炒土豆丝",
+      "category": "素菜",
+      "difficulty": "easy",
+      "mealSlots": [
+        "lunch",
+        "dinner"
+      ],
+      "servings": 1,
+      "timeMinutes": 10,
+      "ingredients": [
+        {
+          "name": "土豆",
+          "quantity": 1,
+          "unit": "个"
+        },
+        {
+          "name": "青椒",
+          "quantity": 1,
+          "unit": "个"
+        },
+        {
+          "name": "大蒜",
+          "quantity": 2,
+          "unit": "瓣"
+        }
+      ],
+      "steps": [
+        "土豆去皮切细丝，清水冲两遍去淀粉。",
+        "青椒切丝，大蒜切末。",
+        "热油爆香蒜末，下土豆丝大火快炒。",
+        "加青椒丝、盐和一点醋，炒匀出锅。"
+      ],
+      "source": "本线原创整理（2026-12-08），家常做法"
+    },
+    {
+      "id": "mushroom-greens",
+      "name": "香菇油菜",
+      "category": "素菜",
+      "difficulty": "easy",
+      "mealSlots": [
+        "lunch",
+        "dinner"
+      ],
+      "servings": 1,
+      "timeMinutes": 12,
+      "ingredients": [
+        {
+          "name": "香菇",
+          "quantity": 4,
+          "unit": "朵"
+        },
+        {
+          "name": "上海青",
+          "quantity": 200,
+          "unit": "克"
+        },
+        {
+          "name": "大蒜",
+          "quantity": 1,
+          "unit": "瓣"
+        }
+      ],
+      "steps": [
+        "香菇切片，油菜洗净，大蒜切末。",
+        "少油炒香蒜末和香菇。",
+        "下油菜大火炒软。",
+        "加盐和一点生抽，出锅。"
+      ],
+      "source": "本线原创整理（2026-12-08），家常做法"
+    },
+    {
+      "id": "tofu-braise",
+      "name": "家常豆腐",
+      "category": "家常菜",
+      "difficulty": "medium",
+      "mealSlots": [
+        "lunch",
+        "dinner"
+      ],
+      "servings": 1,
+      "timeMinutes": 18,
+      "ingredients": [
+        {
+          "name": "豆腐",
+          "quantity": 1,
+          "unit": "块"
+        },
+        {
+          "name": "青椒",
+          "quantity": 1,
+          "unit": "个"
+        },
+        {
+          "name": "胡萝卜",
+          "quantity": 1,
+          "unit": "根"
+        }
+      ],
+      "steps": [
+        "豆腐切厚片，青椒和胡萝卜切片。",
+        "平底锅少油把豆腐两面煎黄。",
+        "下青椒、胡萝卜翻炒。",
+        "加生抽和少量水焖 3 分钟，收汁出锅。"
+      ],
+      "source": "本线原创整理（2026-12-08），家常做法"
+    },
+    {
+      "id": "chicken-mushroom",
+      "name": "香菇鸡丁",
+      "category": "肉类",
+      "difficulty": "hard",
+      "mealSlots": [
+        "lunch",
+        "dinner"
+      ],
+      "servings": 1,
+      "timeMinutes": 20,
+      "ingredients": [
+        {
+          "name": "鸡胸肉",
+          "quantity": 1,
+          "unit": "块"
+        },
+        {
+          "name": "香菇",
+          "quantity": 3,
+          "unit": "朵"
+        },
+        {
+          "name": "青椒",
+          "quantity": 1,
+          "unit": "个"
+        }
+      ],
+      "steps": [
+        "鸡胸肉切丁，用生抽和淀粉抓匀。",
+        "香菇、青椒切丁。",
+        "热油滑炒鸡丁到变色盛出。",
+        "下香菇青椒炒香，倒回鸡丁翻匀调味。"
+      ],
+      "source": "本线原创整理（2026-12-08），家常做法"
+    },
+    {
+      "id": "pork-pepper",
+      "name": "青椒肉丝",
+      "category": "肉类",
+      "difficulty": "medium",
+      "mealSlots": [
+        "lunch",
+        "dinner"
+      ],
+      "servings": 1,
+      "timeMinutes": 18,
+      "ingredients": [
+        {
+          "name": "猪里脊",
+          "quantity": 100,
+          "unit": "克"
+        },
+        {
+          "name": "青椒",
+          "quantity": 2,
+          "unit": "个"
+        },
+        {
+          "name": "大蒜",
+          "quantity": 2,
+          "unit": "瓣"
+        }
+      ],
+      "steps": [
+        "里脊切丝，加生抽、淀粉抓匀腌 5 分钟。",
+        "青椒切丝，大蒜切末。",
+        "热油滑散肉丝盛出。",
+        "下蒜末、青椒炒香，倒回肉丝加盐翻匀。"
+      ],
+      "source": "本线原创整理（2026-12-08），家常做法"
+    },
+    {
+      "id": "beef-noodle",
+      "name": "番茄牛肉面",
+      "category": "主食",
+      "difficulty": "hard",
+      "mealSlots": [
+        "breakfast",
+        "lunch",
+        "dinner"
+      ],
+      "servings": 1,
+      "timeMinutes": 25,
+      "ingredients": [
+        {
+          "name": "面条",
+          "quantity": 100,
+          "unit": "克"
+        },
+        {
+          "name": "番茄",
+          "quantity": 1,
+          "unit": "个"
+        },
+        {
+          "name": "牛肉片",
+          "quantity": 100,
+          "unit": "克"
+        },
+        {
+          "name": "小葱",
+          "quantity": 1,
+          "unit": "根"
+        }
+      ],
+      "steps": [
+        "番茄切块，小葱切花。",
+        "热油炒番茄出汁，加水烧开。",
+        "下牛肉片煮到变色，再下面条煮熟。",
+        "加盐调味，撒葱花。"
+      ],
+      "source": "本线原创整理（2026-12-08），家常做法"
+    },
+    {
+      "id": "shrimp-egg",
+      "name": "虾仁蒸蛋",
+      "category": "蒸菜",
+      "difficulty": "medium",
+      "mealSlots": [
+        "breakfast",
+        "dinner"
+      ],
+      "servings": 1,
+      "timeMinutes": 15,
+      "ingredients": [
+        {
+          "name": "鸡蛋",
+          "quantity": 2,
+          "unit": "个"
+        },
+        {
+          "name": "虾仁",
+          "quantity": 50,
+          "unit": "克"
+        },
+        {
+          "name": "小葱",
+          "quantity": 1,
+          "unit": "根"
+        }
+      ],
+      "steps": [
+        "鸡蛋打散加 1.5 倍温水过筛。",
+        "虾仁焯水后放在蛋液上。",
+        "盖盘中小火蒸 8 分钟。",
+        "淋生抽、撒葱花。"
+      ],
+      "source": "本线原创整理（2026-12-08），家常做法"
+    },
+    {
+      "id": "corn-peas",
+      "name": "玉米炒豌豆",
+      "category": "素菜",
+      "difficulty": "easy",
+      "mealSlots": [
+        "lunch",
+        "dinner"
+      ],
+      "servings": 1,
+      "timeMinutes": 12,
+      "ingredients": [
+        {
+          "name": "玉米粒",
+          "quantity": 100,
+          "unit": "克"
+        },
+        {
+          "name": "豌豆",
+          "quantity": 100,
+          "unit": "克"
+        },
+        {
+          "name": "胡萝卜",
+          "quantity": 1,
+          "unit": "根"
+        }
+      ],
+      "steps": [
+        "玉米粒、豌豆冲净，胡萝卜切小丁。",
+        "水开把三样焯 1 分钟捞出。",
+        "热油下锅大火翻炒。",
+        "加盐炒匀出锅。"
+      ],
+      "source": "本线原创整理（2026-12-08），家常做法"
+    }
+  ]
+}

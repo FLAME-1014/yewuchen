@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="375" height="812" viewBox="0 0 375 812" role="img" aria-labelledby="title" font-family="Inter,Segoe UI,Microsoft YaHei,sans-serif">
+<title id="title">方向 A · 饮水快记</title>
+<rect x="0" y="0" width="375" height="812" rx="0" fill="#F3F6FA"/>
+<g id="system-status">
+<text x="24" y="29" fill="#172B44" font-size="13" font-weight="650" >08:08</text>
+<rect x="294" y="23" width="2.6" height="2" rx="1" fill="#172B44"/>
+<rect x="298" y="21" width="2.6" height="4" rx="1" fill="#172B44"/>
+<rect x="302" y="19" width="2.6" height="6" rx="1" fill="#172B44"/>
+<rect x="306" y="17" width="2.6" height="8" rx="1" fill="#172B44"/>
+<path d="M314 19q6-5 12 0m-10 3q4-3 8 0m-6 3q2-2 4 0" fill="none" stroke="#172B44" stroke-width="1.5"/>
+<rect x="331" y="17" width="18" height="9" rx="2" fill="#172B44"/>
+<rect x="350" y="20" width="2" height="3" rx="1" fill="#506278"/>
+</g>
+<g id="page-heading">
+<text x="22" y="67" fill="#174D88" font-size="15" font-weight="600" >‹  今天</text>
+<text x="22" y="120" fill="#172B44" font-size="31" font-weight="700" >喝水快记</text>
+</g>
+<g id="summary">
+<rect x="18" y="155" width="339" height="154" rx="20" fill="#FFFFFF"/>
+<text x="36" y="192" fill="#506278" font-size="15" font-weight="600" >今天已喝</text>
+<text x="33" y="258" fill="#172B44" font-size="52" font-weight="600" font-family="Inter,Segoe UI,Microsoft YaHei,sans-serif" letter-spacing="-2">1,200</text>
+<text x="188" y="255" fill="#506278" font-size="17" font-weight="400" >mL</text>
+<text x="36" y="286" fill="#506278" font-size="13" font-weight="400" >12 月 7 日　星期一</text>
+</g>
+<g id="quantity">
+<text x="24" y="370" fill="#172B44" font-size="18" font-weight="650" >这一杯</text>
+<rect x="23" y="395" width="103" height="67" rx="14" fill="#FFFFFF"/>
+<text x="75" y="436" fill="#172B44" font-size="16" font-weight="600" text-anchor="middle">150 mL</text>
+<rect x="136" y="395" width="103" height="67" rx="14" fill="#174D88"/>
+<text x="188" y="436" fill="white" font-size="16" font-weight="600" text-anchor="middle">250 mL</text>
+<rect x="249" y="395" width="103" height="67" rx="14" fill="#FFFFFF"/>
+<text x="301" y="436" fill="#172B44" font-size="16" font-weight="600" text-anchor="middle">350 mL</text>
+<text x="24" y="514" fill="#506278" font-size="14" font-weight="400" >记入后</text>
+<text x="351" y="514" fill="#172B44" font-size="16" font-weight="600" text-anchor="end">今日合计 1,450 mL</text>
+<path d="M24 535L351 535" fill="none" stroke="#CFD8E3" stroke-width="1" stroke-linecap="round"/>
+</g>
+<g id="confirmation">
+<rect x="23" y="720" width="329" height="44" rx="14" fill="#174D88"/>
+<text x="187.5" y="748" fill="white" font-size="15" font-weight="600" text-anchor="middle">记下 250 mL</text>
+</g>
+<rect x="131" y="797" width="113" height="4" rx="2" fill="#172B44"/>
+</svg>

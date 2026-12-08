@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>一人食 · 菜谱与采购清单</title>
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body>
+    <main>
+      <h1>一人食</h1>
+      <label for="source">菜谱来源</label>
+      <select id="source">
+        <option value="local">本地菜谱包</option>
+        <option value="backend">本机后端</option>
+      </select>
+      <button type="button" id="reload">重新读取</button>
+      <p id="catalog-status" role="status">正在读取本地菜谱包…</p>
+      <form id="shopping-form">
+        <fieldset id="shopping-fields" disabled>
+          <legend>采购清单样例</legend>
+          <div id="portions"></div>
+          <button type="submit">从本机后端生成清单</button>
+        </fieldset>
+      </form>
+      <p id="shopping-status" role="status"></p>
+      <ul id="items"></ul>
+    </main>
+  </body>
+</html>

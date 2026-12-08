@@ -1,0 +1,32 @@
+{
+  "status": 200,
+  "body": {
+    "ingredients": [
+      "番茄",
+      "鸡蛋"
+    ],
+    "maxMinutes": 10,
+    "difficulties": [],
+    "mealSlots": [],
+    "count": 1,
+    "recipes": [
+      {
+        "id": "tomato-egg",
+        "name": "番茄炒蛋",
+        "category": "炒菜",
+        "difficulty": "easy",
+        "mealSlots": [
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 10,
+        "matched": [
+          "番茄",
+          "鸡蛋"
+        ],
+        "missing": [],
+        "ready": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "contentVersion": "1.1.0",
+  "updatedAt": "2026-12-07",
+  "note": "一人食菜谱内容源。详情接口、采购清单计算与 dist/recipes.offline.json 都从本文件派生；改内容只改这里，再跑 npm run content:build。",
+  "recipes": [
+    {
+      "id": "tomato-egg",
+      "name": "番茄炒蛋",
+      "category": "炒菜",
+      "servings": 1,
+      "timeMinutes": 10,
+      "ingredients": [
+        { "name": "番茄", "quantity": 2, "unit": "个" },
+        { "name": "鸡蛋", "quantity": 2, "unit": "个" }
+      ],
+      "steps": [
+        "番茄切滚刀块，鸡蛋打散加一小撮盐。",
+        "热锅下油，倒入蛋液炒到刚凝固就盛出。",
+        "用余油下番茄炒软出汁，倒回鸡蛋翻匀。",
+        "加盐调味，出锅装盘。"
+      ],
+      "source": "首轮交付数据（2026-12-07），食材与数量保持不变"
+    },
+    {
+      "id": "tomato-tofu-soup",
+      "name": "番茄豆腐汤",
+      "category": "汤",
+      "servings": 1,
+      "timeMinutes": 15,
+      "ingredients": [
+        { "name": "番茄", "quantity": 1, "unit": "个" },
+        { "name": "豆腐", "quantity": 1, "unit": "块" }
+      ],
+      "steps": [
+        "番茄切块，豆腐切小方块。",
+        "少油把番茄炒出红汤，加两碗水烧开。",
+        "下豆腐小火煮 5 分钟。",
+        "加盐调味，喜欢的话撒一点葱花。"
+      ],
+      "source": "首轮交付数据（2026-12-07），食材与数量保持不变"
+    },
+    {
+      "id": "garlic-greens",
+      "name": "蒜蓉青菜",
+      "category": "素菜",
+      "servings": 1,
+      "timeMinutes": 8,
+      "ingredients": [
+        { "name": "上海青", "quantity": 300, "unit": "克" },
+        { "name": "大蒜", "quantity": 2, "unit": "瓣" }
+      ],
+      "steps": [
+        "青菜洗净沥干，大蒜拍碎切末。",
+        "热锅下油，小火把蒜末爆香。",
+        "转大火下青菜快炒到断生。",
+        "加盐翻匀，立刻出锅。"
+      ],
+      "source": "本线原创整理（2026-12-07），家常做法"
+    },
+    {
+      "id": "egg-fried-rice",
+      "name": "蛋炒饭",
+      "category": "主食",
+      "servings": 1,
+      "timeMinutes": 12,
+      "ingredients": [
+        { "name": "米饭", "quantity": 1, "unit": "碗" },
+        { "name": "鸡蛋", "quantity": 2, "unit": "个" },
+        { "name": "小葱", "quantity": 1, "unit": "根" }
+      ],
+      "steps": [
+        "鸡蛋打散，小葱切葱花，米饭提前拨松。",
+        "热油倒入蛋液，半凝固时下米饭。",
+        "中火把米饭炒散，颗粒分明。",
+        "加盐、撒葱花，翻匀出锅。"
+      ],
+      "source": "本线原创整理（2026-12-07），家常做法"
+    },
+    {
+      "id": "steamed-egg",
+      "name": "蒸水蛋",
+      "category": "蒸菜",
+      "servings": 1,
+      "timeMinutes": 15,
+      "ingredients": [
+        { "name": "鸡蛋", "quantity": 2, "unit": "个" },
+        { "name": "小葱", "quantity": 1, "unit": "根" }
+      ],
+      "steps": [
+        "鸡蛋打散，加约 1.5 倍温水搅匀。",
+        "过筛滤掉泡沫，盖一层保鲜膜或盘子。",
+        "水开后中小火蒸 8 分钟。",
+        "出锅淋一点生抽，撒葱花。"
+      ],
+      "source": "本线原创整理（2026-12-07），家常做法"
+    },
+    {
+      "id": "cucumber-salad",
+      "name": "拍黄瓜",
+      "category": "凉菜",
+      "servings": 1,
+      "timeMinutes": 10,
+      "ingredients": [
+        { "name": "黄瓜", "quantity": 1, "unit": "根" },
+        { "name": "大蒜", "quantity": 2, "unit": "瓣" }
+      ],
+      "steps": [
+        "黄瓜拍裂切段，大蒜切末。",
+        "加盐抓匀腌 3 分钟，倒掉渗出的水。",
+        "加蒜末、生抽、少许醋和香油拌匀。",
+        "冷藏 5 分钟更脆。"
+      ],
+      "source": "本线原创整理（2026-12-07），家常做法"
+    },
+    {
+      "id": "tomato-noodle",
+      "name": "番茄鸡蛋面",
+      "category": "主食",
+      "servings": 1,
+      "timeMinutes": 15,
+      "ingredients": [
+        { "name": "面条", "quantity": 100, "unit": "克" },
+        { "name": "番茄", "quantity": 1, "unit": "个" },
+        { "name": "鸡蛋", "quantity": 1, "unit": "个" }
+      ],
+      "steps": [
+        "番茄切块，鸡蛋打散。",
+        "热油炒蛋盛出，下番茄炒出汁。",
+        "加水烧开，下面条煮到软。",
+        "倒回鸡蛋，加盐调味。"
+      ],
+      "source": "本线原创整理（2026-12-07），家常做法"
+    }
+  ]
+}

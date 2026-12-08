@@ -1,0 +1,112 @@
+{
+  "status": 200,
+  "body": {
+    "ingredients": [],
+    "maxMinutes": null,
+    "difficulties": [
+      "easy"
+    ],
+    "mealSlots": [],
+    "count": 7,
+    "recipes": [
+      {
+        "id": "garlic-greens",
+        "name": "蒜蓉青菜",
+        "category": "素菜",
+        "difficulty": "easy",
+        "mealSlots": [
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 8,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      },
+      {
+        "id": "cucumber-salad",
+        "name": "拍黄瓜",
+        "category": "凉菜",
+        "difficulty": "easy",
+        "mealSlots": [
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 10,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      },
+      {
+        "id": "potato-shreds",
+        "name": "清炒土豆丝",
+        "category": "素菜",
+        "difficulty": "easy",
+        "mealSlots": [
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 10,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      },
+      {
+        "id": "tomato-egg",
+        "name": "番茄炒蛋",
+        "category": "炒菜",
+        "difficulty": "easy",
+        "mealSlots": [
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 10,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      },
+      {
+        "id": "corn-peas",
+        "name": "玉米炒豌豆",
+        "category": "素菜",
+        "difficulty": "easy",
+        "mealSlots": [
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 12,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      },
+      {
+        "id": "egg-fried-rice",
+        "name": "蛋炒饭",
+        "category": "主食",
+        "difficulty": "easy",
+        "mealSlots": [
+          "breakfast",
+          "lunch"
+        ],
+        "timeMinutes": 12,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      },
+      {
+        "id": "mushroom-greens",
+        "name": "香菇油菜",
+        "category": "素菜",
+        "difficulty": "easy",
+        "mealSlots": [
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 12,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      }
+    ]
+  }
+}

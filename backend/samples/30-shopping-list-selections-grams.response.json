@@ -1,0 +1,32 @@
+{
+  "status": 200,
+  "body": {
+    "items": [
+      {
+        "name": "上海青",
+        "quantity": 600,
+        "unit": "克"
+      },
+      {
+        "name": "大蒜",
+        "quantity": 4,
+        "unit": "瓣"
+      },
+      {
+        "name": "玉米粒",
+        "quantity": 100,
+        "unit": "克"
+      },
+      {
+        "name": "豌豆",
+        "quantity": 100,
+        "unit": "克"
+      },
+      {
+        "name": "胡萝卜",
+        "quantity": 1,
+        "unit": "根"
+      }
+    ]
+  }
+}

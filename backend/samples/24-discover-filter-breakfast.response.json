@@ -1,0 +1,85 @@
+{
+  "status": 200,
+  "body": {
+    "ingredients": [],
+    "maxMinutes": null,
+    "difficulties": [],
+    "mealSlots": [
+      "breakfast"
+    ],
+    "count": 5,
+    "recipes": [
+      {
+        "id": "egg-fried-rice",
+        "name": "蛋炒饭",
+        "category": "主食",
+        "difficulty": "easy",
+        "mealSlots": [
+          "breakfast",
+          "lunch"
+        ],
+        "timeMinutes": 12,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      },
+      {
+        "id": "shrimp-egg",
+        "name": "虾仁蒸蛋",
+        "category": "蒸菜",
+        "difficulty": "medium",
+        "mealSlots": [
+          "breakfast",
+          "dinner"
+        ],
+        "timeMinutes": 15,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      },
+      {
+        "id": "steamed-egg",
+        "name": "蒸水蛋",
+        "category": "蒸菜",
+        "difficulty": "medium",
+        "mealSlots": [
+          "breakfast",
+          "dinner"
+        ],
+        "timeMinutes": 15,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      },
+      {
+        "id": "tomato-noodle",
+        "name": "番茄鸡蛋面",
+        "category": "主食",
+        "difficulty": "medium",
+        "mealSlots": [
+          "breakfast",
+          "lunch"
+        ],
+        "timeMinutes": 15,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      },
+      {
+        "id": "beef-noodle",
+        "name": "番茄牛肉面",
+        "category": "主食",
+        "difficulty": "hard",
+        "mealSlots": [
+          "breakfast",
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 25,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      }
+    ]
+  }
+}

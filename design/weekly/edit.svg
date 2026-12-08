@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 375 812" width="375" height="812" font-family="Inter,Segoe UI,Microsoft YaHei,sans-serif" aria-labelledby="screen-title">
+<title id="screen-title">编辑计划</title>
+<rect width="375" height="812" fill="#FAF6ED"/>
+<g id="status" aria-hidden="true">
+<text x="24" y="24" fill="#352C22" font-size="13" font-weight="650" >08:08</text>
+<rect x="328" y="14" width="22" height="9" rx="2" fill="#352C22"/>
+<rect x="351" y="16" width="2" height="5" rx="1" fill="#6F6050"/>
+</g>
+<g id="edit-content">
+<g data-do="go:week" role="button" tabindex="0" aria-label="本周计划" class="tap">
+<rect x="13" y="34" width="180" height="44" rx="8" fill="#FAF6ED"/>
+<text x="23" y="62" fill="#964422" font-size="15" font-weight="600" >‹  本周计划</text>
+</g>
+<text x="24" y="100" fill="#6F6050" font-size="13" font-weight="400" >12 月 7 日 — 13 日</text>
+<text x="22" y="151" fill="#352C22" font-size="35" font-weight="650" >编辑计划</text>
+<text x="24" y="212" fill="#6F6050" font-size="15" font-weight="600" >要做的事</text>
+<rect x="24" y="231" width="327" height="62" rx="14" fill="#FFFCF5"/>
+<text x="38" y="270" fill="#352C22" font-size="18" font-weight="600" >散步 30 分钟</text>
+<text x="24" y="361" fill="#6F6050" font-size="15" font-weight="600" >安排日期</text>
+<g data-do="date:0" role="button" tabindex="0" aria-label="周一 12月7日" class="tap">
+<rect x="20" y="383" width="44" height="63" rx="14" fill="#FFFCF5"/>
+<text x="42" y="404" fill="#6F6050" font-size="12" font-weight="450" text-anchor="middle">一</text>
+<text x="42" y="430" fill="#352C22" font-size="18" font-weight="650" text-anchor="middle">7</text>
+</g>
+<g data-do="date:1" role="button" tabindex="0" aria-label="周二 12月8日" class="tap">
+<rect x="68" y="383" width="44" height="63" rx="14" fill="#FFFCF5"/>
+<text x="90" y="404" fill="#6F6050" font-size="12" font-weight="450" text-anchor="middle">二</text>
+<text x="90" y="430" fill="#352C22" font-size="18" font-weight="650" text-anchor="middle">8</text>
+</g>
+<g data-do="date:2" role="button" tabindex="0" aria-label="周三 12月9日" class="tap">
+<rect x="116" y="383" width="44" height="63" rx="14" fill="#FFFCF5"/>
+<text x="138" y="404" fill="#6F6050" font-size="12" font-weight="450" text-anchor="middle">三</text>
+<text x="138" y="430" fill="#352C22" font-size="18" font-weight="650" text-anchor="middle">9</text>
+</g>
+<g data-do="date:3" role="button" tabindex="0" aria-label="周四 12月10日" class="tap">
+<rect x="164" y="383" width="44" height="63" rx="14" fill="#FFFCF5"/>
+<text x="186" y="404" fill="#6F6050" font-size="12" font-weight="450" text-anchor="middle">四</text>
+<text x="186" y="430" fill="#352C22" font-size="18" font-weight="650" text-anchor="middle">10</text>
+</g>
+<g data-do="date:4" role="button" tabindex="0" aria-label="周五 12月11日" class="tap">
+<rect x="212" y="383" width="44" height="63" rx="14" fill="#964422"/>
+<text x="234" y="404" fill="white" font-size="12" font-weight="450" text-anchor="middle">五</text>
+<text x="234" y="430" fill="white" font-size="18" font-weight="650" text-anchor="middle">11</text>
+</g>
+<g data-do="date:5" role="button" tabindex="0" aria-label="周六 12月12日" class="tap">
+<rect x="260" y="383" width="44" height="63" rx="14" fill="#FFFCF5"/>
+<text x="282" y="404" fill="#6F6050" font-size="12" font-weight="450" text-anchor="middle">六</text>
+<text x="282" y="430" fill="#352C22" font-size="18" font-weight="650" text-anchor="middle">12</text>
+</g>
+<g data-do="date:6" role="button" tabindex="0" aria-label="周日 12月13日" class="tap">
+<rect x="308" y="383" width="44" height="63" rx="14" fill="#FFFCF5"/>
+<text x="330" y="404" fill="#6F6050" font-size="12" font-weight="450" text-anchor="middle">日</text>
+<text x="330" y="430" fill="#352C22" font-size="18" font-weight="650" text-anchor="middle">13</text>
+</g>
+<g data-do="save" role="button" tabindex="0" aria-label="保存计划" class="tap">
+<rect x="24" y="673" width="327" height="46" rx="13" fill="#964422"/>
+<text x="187.5" y="702" fill="white" font-size="15" font-weight="600" text-anchor="middle">保存计划</text>
+</g>
+<g data-do="delete" role="button" tabindex="0" aria-label="删除这条计划" class="tap">
+<rect x="24" y="731" width="327" height="46" rx="13" fill="#F5E4CF"/>
+<text x="187.5" y="760" fill="#964422" font-size="15" font-weight="600" text-anchor="middle">删除这条计划</text>
+</g>
+</g>
+<rect x="131" y="797" width="113" height="4" rx="2" fill="#352C22"/>
+</svg>

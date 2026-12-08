@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录页参考画廊</title>
+<style>
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: #F4F4F2; color: #1C1C1A;
+    font-family: "HarmonyOS Sans SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1360px; margin: 0 auto; padding: 44px 28px 64px; }
+  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; padding-bottom: 22px; border-bottom: 1px solid #DCDCD7; }
+  .kicker { margin: 0 0 10px; font-size: 11px; letter-spacing: .16em; color: #76766F; }
+  h1 { margin: 0; font-size: clamp(26px, 3vw, 38px); line-height: 1.15; font-weight: 650; letter-spacing: -.02em; }
+  .lede { margin: 12px 0 0; max-width: 720px; font-size: 14px; line-height: 1.75; color: #5F5F59; }
+  .meta { flex: none; margin: 0; font-size: 12px; line-height: 1.7; color: #7A7A73; text-align: right; }
+  .meta b { display: block; color: #34342F; font-weight: 600; }
+
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; margin-top: 28px; }
+  figure { margin: 0; min-width: 0; }
+  .shot {
+    display: block; width: 100%; padding: 0; border: 1px solid #DCDCD7; border-radius: 14px;
+    background: #fff; overflow: hidden; cursor: zoom-in; position: relative;
+    box-shadow: 0 1px 2px rgba(20,24,30,.04), 0 12px 28px rgba(20,24,30,.06);
+    transition: box-shadow .2s ease, transform .2s ease;
+  }
+  .shot:hover { box-shadow: 0 2px 4px rgba(20,24,30,.05), 0 18px 40px rgba(20,24,30,.10); }
+  .shot:active { transform: scale(.997); }
+  .shot:focus-visible { outline: 2px solid #0A59F7; outline-offset: 3px; }
+  .shot img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: contain; background: #fff; }
+  .zoom { position: absolute; right: 12px; bottom: 12px; height: 28px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 14px; background: rgba(20,22,26,.72); color: #fff; font-size: 11px; letter-spacing: .04em; opacity: 0; transition: opacity .18s ease; }
+  .shot:hover .zoom, .shot:focus-visible .zoom { opacity: 1; }
+  figcaption { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 13px 2px 0; }
+  .name { display: flex; align-items: baseline; gap: 9px; margin: 0; font-size: 16px; line-height: 1.3; font-weight: 650; }
+  .name span { font-size: 11px; font-weight: 500; color: #8A8A83; letter-spacing: .08em; }
+  .note { margin: 5px 0 0; font-size: 12.5px; line-height: 1.6; color: #62625C; }
+  .src { flex: none; margin-top: 2px; font-size: 12px; color: #6D6D66; text-decoration: none; border-bottom: 1px solid #C9C9C3; padding-bottom: 1px; white-space: nowrap; }
+  .src:hover { color: #1C1C1A; border-bottom-color: #1C1C1A; }
+  .src:focus-visible { outline: 2px solid #0A59F7; outline-offset: 3px; }
+
+  footer { margin-top: 44px; padding-top: 18px; border-top: 1px solid #DCDCD7; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 12px; line-height: 1.7; color: #777770; }
+  footer p { margin: 0; }
+
+  .lb { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; padding: 28px; background: rgba(14,16,18,.86); backdrop-filter: blur(6px); }
+  .lb.on { display: flex; }
+  .lb img { max-width: min(1440px, 100%); max-height: calc(100vh - 56px); width: auto; height: auto; border-radius: 8px; box-shadow: 0 30px 80px rgba(0,0,0,.45); }
+  .lb-close { position: fixed; top: 18px; right: 18px; width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff; font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+  .lb-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .lb-hint { position: fixed; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 12px; color: rgba(255,255,255,.55); pointer-events: none; }
+
+  @media (max-width: 860px) {
+    .wrap { padding: 28px 16px 44px; }
+    .grid { grid-template-columns: 1fr; gap: 22px; }
+    .meta { text-align: left; }
+    .zoom { opacity: 1; }
+    .shot img { aspect-ratio: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .shot { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <p class="kicker">REFERENCE GALLERY · 2026.12</p>
+      <h1>国外产品的登录页，原样 8 张</h1>
+      <p class="lede">均为各产品官网当前登录页，桌面 1440×900 截取；只裁掉了 Figma 底部的 cookie 提示条，未重绘、未改字。点击任一截图可放大查看。</p>
+    </div>
+    <p class="meta"><b>8 个产品</b>截图日期 2026-12-08<br>按“品牌表达 → 克制表单”排序</p>
+  </header>
+
+  <main class="grid">
+    <figure>
+      <button class="shot" type="button" data-full="evidence/airbnb-1440.png" aria-label="放大查看 Airbnb 登录页">
+        <img src="evidence/airbnb-1440.png" alt="Airbnb 登录或注册页面：城市插画背景，中央白色弹窗，手机号或邮箱输入框与红色继续按钮" loading="eager">
+        <span class="zoom">点击放大</span>
+      </button>
+      <figcaption>
+        <div>
+          <h2 class="name">Airbnb <span>01</span></h2>
+          <p class="note">整幅城市插画作背景，登录收进一张白色圆角卡；暖色按钮是唯一强色。</p>
+        </div>
+        <a class="src" href="https://www.airbnb.com/login" target="_blank" rel="noreferrer">当前页面 ↗</a>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <button class="shot" type="button" data-full="evidence/spotify-1440.png" aria-label="放大查看 Spotify 登录页">
+        <img src="evidence/spotify-1440.png" alt="Spotify 登录页面：近黑背景，白色大标题 Welcome back，邮箱输入框与荧光绿继续按钮" loading="eager">
+        <span class="zoom">点击放大</span>
+      </button>
+      <figcaption>
+        <div>
+          <h2 class="name">Spotify <span>02</span></h2>
+          <p class="note">近黑底 + 荧光绿主按钮；先收邮箱，社交登录留到下一步。</p>
+        </div>
+        <a class="src" href="https://accounts.spotify.com/en/login" target="_blank" rel="noreferrer">当前页面 ↗</a>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <button class="shot" type="button" data-full="evidence/stripe-1440.png" aria-label="放大查看 Stripe 登录页">
+        <img src="evidence/stripe-1440.png" alt="Stripe 登录页面：右侧大幅橙粉渐变图形，左侧白色登录卡片，邮箱密码字段与淡紫色登录按钮" loading="lazy">
+        <span class="zoom">点击放大</span>
+      </button>
+      <figcaption>
+        <div>
+          <h2 class="name">Stripe <span>03</span></h2>
+          <p class="note">一幅抽象渐变成唯一装饰；表单卡横跨画面，灰紫交互色克制。</p>
+        </div>
+        <a class="src" href="https://dashboard.stripe.com/login" target="_blank" rel="noreferrer">当前页面 ↗</a>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <button class="shot" type="button" data-full="evidence/luma-1440.png" aria-label="放大查看 Luma 登录页">
+        <img src="evidence/luma-1440.png" alt="Luma 登录页面：柔和粉蓝渐变背景，中央白色卡片，Welcome to Luma 标题与邮箱输入" loading="lazy">
+        <span class="zoom">点击放大</span>
+      </button>
+      <figcaption>
+        <div>
+          <h2 class="name">Luma <span>04</span></h2>
+          <p class="note">柔和渐变底衬一张小卡；字重和圆角都偏轻，气质友好。</p>
+        </div>
+        <a class="src" href="https://lu.ma/signin" target="_blank" rel="noreferrer">当前页面 ↗</a>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <button class="shot" type="button" data-full="evidence/notion-1440.png" aria-label="放大查看 Notion 登录页">
+        <img src="evidence/notion-1440.png" alt="Notion 登录页面：白色背景，Your AI workspace 标题，邮箱输入框和六宫格第三方登录按钮" loading="lazy">
+        <span class="zoom">点击放大</span>
+      </button>
+      <figcaption>
+        <div>
+          <h2 class="name">Notion <span>05</span></h2>
+          <p class="note">白底单列；大标题、大圆角输入框、第三方登录做成六宫格。</p>
+        </div>
+        <a class="src" href="https://www.notion.so/login" target="_blank" rel="noreferrer">当前页面 ↗</a>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <button class="shot" type="button" data-full="evidence/linear-1440.png" aria-label="放大查看 Linear 登录页">
+        <img src="evidence/linear-1440.png" alt="Linear 登录页面：纯白背景，黑色几何 Logo，四个等宽登录方式按钮" loading="lazy">
+        <span class="zoom">点击放大</span>
+      </button>
+      <figcaption>
+        <div>
+          <h2 class="name">Linear <span>06</span></h2>
+          <p class="note">纯白底只留 Logo、标题和四个等宽按钮；没有卡片，也没有装饰。</p>
+        </div>
+        <a class="src" href="https://linear.app/login" target="_blank" rel="noreferrer">当前页面 ↗</a>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <button class="shot" type="button" data-full="evidence/vercel-1440.png" aria-label="放大查看 Vercel 登录页">
+        <img src="evidence/vercel-1440.png" alt="Vercel 登录页面：白底黑字，邮箱输入框、黑色继续按钮和纵向第三方登录列表" loading="lazy">
+        <span class="zoom">点击放大</span>
+      </button>
+      <figcaption>
+        <div>
+          <h2 class="name">Vercel <span>07</span></h2>
+          <p class="note">黑白灰到底；一个邮箱框、一颗黑色主按钮，第三方登录纵向排开。</p>
+        </div>
+        <a class="src" href="https://vercel.com/login" target="_blank" rel="noreferrer">当前页面 ↗</a>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <button class="shot" type="button" data-full="evidence/figma-1440-clean.png" aria-label="放大查看 Figma 登录页">
+        <img src="evidence/figma-1440-clean.png" alt="Figma 登录页面：白底居中表单，Google 登录按钮、邮箱密码输入框与深色登录按钮" loading="lazy">
+        <span class="zoom">点击放大</span>
+      </button>
+      <figcaption>
+        <div>
+          <h2 class="name">Figma <span>08</span></h2>
+          <p class="note">工具型表单：字段、深色主按钮、蓝色文字链，信息直给。</p>
+        </div>
+        <a class="src" href="https://www.figma.com/login" target="_blank" rel="noreferrer">当前页面 ↗</a>
+      </figcaption>
+    </figure>
+  </main>
+
+  <footer>
+    <p>截图仅作个人项目视觉参考，版权归各产品所有。Figma 图裁去了底部 cookie 条，其余为完整视口。</p>
+    <p>下一轮按你选中的方向，翻译成 360×780 的手机登录 / 注册稿。</p>
+  </footer>
+</div>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="截图放大预览">
+  <img id="lb-img" src="" alt="">
+  <button class="lb-close" id="lb-close" type="button" aria-label="关闭预览">×</button>
+  <span class="lb-hint">Esc 或点击空白处关闭</span>
+</div>
+
+<script>
+  (function () {
+    var lb = document.getElementById('lb');
+    var lbImg = document.getElementById('lb-img');
+    var closeBtn = document.getElementById('lb-close');
+    var opener = null;
+
+    function open(src, alt) {
+      opener = document.activeElement;
+      lbImg.src = src;
+      lbImg.alt = alt || '';
+      lb.classList.add('on');
+      closeBtn.focus();
+      document.body.style.overflow = 'hidden';
+    }
+    function close() {
+      lb.classList.remove('on');
+      lbImg.src = '';
+      document.body.style.overflow = '';
+      if (opener) opener.focus();
+    }
+
+    document.querySelectorAll('.shot').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var img = btn.querySelector('img');
+        open(btn.dataset.full, img ? img.alt : '');
+      });
+    });
+    closeBtn.addEventListener('click', close);
+    lb.addEventListener('click', function (e) { if (e.target === lb) close(); });
+    document.addEventListener('keydown', function (e) {
+      if (!lb.classList.contains('on')) return;
+      if (e.key === 'Escape') close();
+      if (e.key === 'Tab') { e.preventDefault(); closeBtn.focus(); }
+    });
+  })();
+</script>
+</body>
+</html>

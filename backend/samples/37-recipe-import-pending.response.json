@@ -1,0 +1,104 @@
+{
+  "status": 200,
+  "body": {
+    "draft": {
+      "name": "青椒肉丝",
+      "category": null,
+      "difficulty": null,
+      "mealSlots": [],
+      "servings": null,
+      "servingsText": "2-3 人份",
+      "timeMinutes": null,
+      "ingredients": [
+        {
+          "raw": "猪里脊100克",
+          "name": "猪里脊",
+          "quantity": 100,
+          "unit": "克",
+          "pending": false
+        },
+        {
+          "raw": "青椒 两个",
+          "name": "青椒",
+          "quantity": 2,
+          "unit": "个",
+          "pending": false
+        },
+        {
+          "raw": "生抽 2-3 勺",
+          "name": "生抽",
+          "quantity": null,
+          "unit": "勺",
+          "pending": true,
+          "reason": "份量是区间（2–3），需确认具体用量"
+        },
+        {
+          "raw": "白糖 1/2 勺",
+          "name": "白糖",
+          "quantity": 0.5,
+          "unit": "勺",
+          "pending": false
+        },
+        {
+          "raw": "盐 适量",
+          "name": "盐",
+          "quantity": null,
+          "unit": null,
+          "pending": true,
+          "reason": "份量是“适量”，需确认具体用量"
+        },
+        {
+          "raw": "小葱 少许",
+          "name": "小葱",
+          "quantity": null,
+          "unit": null,
+          "pending": true,
+          "reason": "份量是“少许”，需确认具体用量"
+        },
+        {
+          "raw": "食用油 适量",
+          "name": "食用油",
+          "quantity": null,
+          "unit": null,
+          "pending": true,
+          "reason": "份量是“适量”，需确认具体用量"
+        }
+      ],
+      "steps": [
+        {
+          "text": "里脊切丝，加生抽、淀粉抓匀腌 5 分钟。",
+          "section": null
+        },
+        {
+          "text": "青椒切丝，大蒜切末。",
+          "section": null
+        },
+        {
+          "text": "热油滑散肉丝盛出，下蒜末青椒炒香。",
+          "section": null
+        },
+        {
+          "text": "倒回肉丝加盐翻匀出锅。",
+          "section": null
+        }
+      ],
+      "source": {
+        "url": "https://cook.example.com/pork-pepper",
+        "site": "cook.example.com",
+        "title": "青椒肉丝",
+        "via": "json-ld",
+        "publishedAt": null
+      },
+      "pendingFields": [
+        "servings",
+        "timeMinutes",
+        "difficulty",
+        "mealSlots"
+      ],
+      "notes": [
+        "4 项配料用量待确认（模糊份量或区间没有具体数值）",
+        "草稿仅在本次响应里返回，确认后由 App 调用 POST /my/recipes 保存到当前账号；接口不写共享食谱库"
+      ]
+    }
+  }
+}

@@ -1,0 +1,302 @@
+{
+  "status": 200,
+  "body": {
+    "recipes": [
+      {
+        "id": "tomato-egg",
+        "name": "番茄炒蛋",
+        "ingredients": [
+          {
+            "name": "番茄",
+            "quantity": 2,
+            "unit": "个"
+          },
+          {
+            "name": "鸡蛋",
+            "quantity": 2,
+            "unit": "个"
+          }
+        ]
+      },
+      {
+        "id": "tomato-tofu-soup",
+        "name": "番茄豆腐汤",
+        "ingredients": [
+          {
+            "name": "番茄",
+            "quantity": 1,
+            "unit": "个"
+          },
+          {
+            "name": "豆腐",
+            "quantity": 1,
+            "unit": "块"
+          }
+        ]
+      },
+      {
+        "id": "garlic-greens",
+        "name": "蒜蓉青菜",
+        "ingredients": [
+          {
+            "name": "上海青",
+            "quantity": 300,
+            "unit": "克"
+          },
+          {
+            "name": "大蒜",
+            "quantity": 2,
+            "unit": "瓣"
+          }
+        ]
+      },
+      {
+        "id": "egg-fried-rice",
+        "name": "蛋炒饭",
+        "ingredients": [
+          {
+            "name": "米饭",
+            "quantity": 1,
+            "unit": "碗"
+          },
+          {
+            "name": "鸡蛋",
+            "quantity": 2,
+            "unit": "个"
+          },
+          {
+            "name": "小葱",
+            "quantity": 1,
+            "unit": "根"
+          }
+        ]
+      },
+      {
+        "id": "steamed-egg",
+        "name": "蒸水蛋",
+        "ingredients": [
+          {
+            "name": "鸡蛋",
+            "quantity": 2,
+            "unit": "个"
+          },
+          {
+            "name": "小葱",
+            "quantity": 1,
+            "unit": "根"
+          }
+        ]
+      },
+      {
+        "id": "cucumber-salad",
+        "name": "拍黄瓜",
+        "ingredients": [
+          {
+            "name": "黄瓜",
+            "quantity": 1,
+            "unit": "根"
+          },
+          {
+            "name": "大蒜",
+            "quantity": 2,
+            "unit": "瓣"
+          }
+        ]
+      },
+      {
+        "id": "tomato-noodle",
+        "name": "番茄鸡蛋面",
+        "ingredients": [
+          {
+            "name": "面条",
+            "quantity": 100,
+            "unit": "克"
+          },
+          {
+            "name": "番茄",
+            "quantity": 1,
+            "unit": "个"
+          },
+          {
+            "name": "鸡蛋",
+            "quantity": 1,
+            "unit": "个"
+          }
+        ]
+      },
+      {
+        "id": "potato-shreds",
+        "name": "清炒土豆丝",
+        "ingredients": [
+          {
+            "name": "土豆",
+            "quantity": 1,
+            "unit": "个"
+          },
+          {
+            "name": "青椒",
+            "quantity": 1,
+            "unit": "个"
+          },
+          {
+            "name": "大蒜",
+            "quantity": 2,
+            "unit": "瓣"
+          }
+        ]
+      },
+      {
+        "id": "mushroom-greens",
+        "name": "香菇油菜",
+        "ingredients": [
+          {
+            "name": "香菇",
+            "quantity": 4,
+            "unit": "朵"
+          },
+          {
+            "name": "上海青",
+            "quantity": 200,
+            "unit": "克"
+          },
+          {
+            "name": "大蒜",
+            "quantity": 1,
+            "unit": "瓣"
+          }
+        ]
+      },
+      {
+        "id": "tofu-braise",
+        "name": "家常豆腐",
+        "ingredients": [
+          {
+            "name": "豆腐",
+            "quantity": 1,
+            "unit": "块"
+          },
+          {
+            "name": "青椒",
+            "quantity": 1,
+            "unit": "个"
+          },
+          {
+            "name": "胡萝卜",
+            "quantity": 1,
+            "unit": "根"
+          }
+        ]
+      },
+      {
+        "id": "chicken-mushroom",
+        "name": "香菇鸡丁",
+        "ingredients": [
+          {
+            "name": "鸡胸肉",
+            "quantity": 1,
+            "unit": "块"
+          },
+          {
+            "name": "香菇",
+            "quantity": 3,
+            "unit": "朵"
+          },
+          {
+            "name": "青椒",
+            "quantity": 1,
+            "unit": "个"
+          }
+        ]
+      },
+      {
+        "id": "pork-pepper",
+        "name": "青椒肉丝",
+        "ingredients": [
+          {
+            "name": "猪里脊",
+            "quantity": 100,
+            "unit": "克"
+          },
+          {
+            "name": "青椒",
+            "quantity": 2,
+            "unit": "个"
+          },
+          {
+            "name": "大蒜",
+            "quantity": 2,
+            "unit": "瓣"
+          }
+        ]
+      },
+      {
+        "id": "beef-noodle",
+        "name": "番茄牛肉面",
+        "ingredients": [
+          {
+            "name": "面条",
+            "quantity": 100,
+            "unit": "克"
+          },
+          {
+            "name": "番茄",
+            "quantity": 1,
+            "unit": "个"
+          },
+          {
+            "name": "牛肉片",
+            "quantity": 100,
+            "unit": "克"
+          },
+          {
+            "name": "小葱",
+            "quantity": 1,
+            "unit": "根"
+          }
+        ]
+      },
+      {
+        "id": "shrimp-egg",
+        "name": "虾仁蒸蛋",
+        "ingredients": [
+          {
+            "name": "鸡蛋",
+            "quantity": 2,
+            "unit": "个"
+          },
+          {
+            "name": "虾仁",
+            "quantity": 50,
+            "unit": "克"
+          },
+          {
+            "name": "小葱",
+            "quantity": 1,
+            "unit": "根"
+          }
+        ]
+      },
+      {
+        "id": "corn-peas",
+        "name": "玉米炒豌豆",
+        "ingredients": [
+          {
+            "name": "玉米粒",
+            "quantity": 100,
+            "unit": "克"
+          },
+          {
+            "name": "豌豆",
+            "quantity": 100,
+            "unit": "克"
+          },
+          {
+            "name": "胡萝卜",
+            "quantity": 1,
+            "unit": "根"
+          }
+        ]
+      }
+    ]
+  }
+}

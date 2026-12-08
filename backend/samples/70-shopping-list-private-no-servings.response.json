@@ -1,0 +1,6 @@
+{
+  "status": 400,
+  "body": {
+    "error": "私有菜谱 <noserv-recipe-id> 不能用于采购：没有基准份数"
+  }
+}

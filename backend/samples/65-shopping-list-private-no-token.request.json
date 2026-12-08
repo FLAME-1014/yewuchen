@@ -1,0 +1,15 @@
+{
+  "method": "POST",
+  "path": "/shopping-list",
+  "headers": {
+    "Content-Type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "privateSelections": [
+      {
+        "recipeId": "<shop-recipe-id>",
+        "servings": 1
+      }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "method": "DELETE",
+  "path": "/my/recipes/<recipe-id>",
+  "headers": {
+    "Authorization": "Bearer <token>"
+  }
+}

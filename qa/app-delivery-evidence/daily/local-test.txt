@@ -1,0 +1,21 @@
+class=ShoppingList
+test=useServerRowsQuantityAndOrder
+result=Success
+test=emptyAndSingleRecipe
+result=Success
+test=mergeFullSelectionWithoutDoubleCounting
+result=Success
+test=toggleThenResetOnlyIncreasedQuantity
+result=Success
+test=keepReducedDropRemovedAndRecalculate
+result=Success
+test=keepDifferentUnitsSeparate
+result=Success
+class=PersonalJournal
+test=wakeDayAcrossYearBoundary
+result=Success
+test=wholeBackupRetainsCookingAndFavorites
+result=Success
+test=invalidBackupLeavesOriginalStateIntact
+result=Success
+Tests run: 9, Failure: 0, Error: 0, Pass: 9, Ignore: 0

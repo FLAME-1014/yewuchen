@@ -1,0 +1,7 @@
+{
+  "method": "POST",
+  "path": "/shopping-list",
+  "body": {
+    "note": "体积见 index.json 的 oversizeBytes，实际请求体为 recipeIds 合法但总字节 > 16384"
+  }
+}

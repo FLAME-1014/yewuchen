@@ -1,0 +1,1799 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生活 App V3 四页</title>
+<style>
+  @font-face {
+    font-family: "HMSymbol";
+    font-display: swap;
+    font-style: normal;
+    font-weight: 400;
+    src: url("assets/HMSymbolVF_1.ttf") format("truetype");
+  }
+
+  :root {
+    --harmony-brand: rgba(10, 89, 247, 1);
+    --harmony-font-primary: rgba(0, 0, 0, .898);
+    --harmony-font-secondary: rgba(0, 0, 0, .6);
+    --harmony-font-tertiary: rgba(0, 0, 0, .55);
+    --harmony-bg: rgba(241, 243, 245, 1);
+    --harmony-surface: #fff;
+    --harmony-divider: rgba(0, 0, 0, .08);
+    --water: #4A90E2;
+    --sleep: #8B7CF6;
+    --run: #34C759;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #E8EAEC;
+    color: #171A1F;
+    font-family: "HarmonyOS Sans SC", "HarmonyOS Sans", "Harmony HeiTi", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .hm { font-family: "HMSymbol", "HarmonyOS Sans SC", sans-serif; font-style: normal; font-weight: 400; line-height: 1; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .hm-14 { font-size: 14px; width: 14px; height: 14px; }
+  .hm-16 { font-size: 16px; width: 16px; height: 16px; }
+  .hm-20 { font-size: 20px; width: 20px; height: 20px; }
+
+  .page-head { max-width: 1120px; margin: 0 auto; padding: 34px 24px 4px; }
+  .page-head h1 { margin: 0 0 10px; font-size: 22px; letter-spacing: .2px; color: #14181F; }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .badge { font-size: 11px; font-weight: 500; padding: 3px 9px; border-radius: 999px; background: #E9F0FF; color: #0A59F7; }
+  .badge.g { background: #E9F7EE; color: #1F7A45; }
+  .badge.n { background: #F0F1F3; color: #4A5361; }
+  .page-head p { margin: 0; max-width: 860px; font-size: 13px; line-height: 1.75; color: #4A5361; }
+  .state-bar { max-width: 1120px; margin: 0 auto; padding: 6px 24px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .state-bar .state-label { font-size: 12px; color: #5A5348; margin-right: 2px; }
+  .state-btn { height: 34px; padding: 0 12px; border: 1px solid rgba(0,0,0,.12); border-radius: 17px; background: #fff; color: #4A5361; font-family: inherit; font-size: 12px; cursor: pointer; }
+  .state-btn.is-on { background: #0A59F7; border-color: #0A59F7; color: #fff; }
+  .state-overlay { display: none; position: absolute; top: 36px; left: 0; right: 0; bottom: 100px; z-index: 4; background: var(--harmony-bg); padding: 20px; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
+  .phone[data-state="empty"] .state-empty, .phone[data-state="loading"] .state-loading, .phone[data-state="error"] .state-error { display: flex; }
+  .state-overlay h2 { margin: 0; font-size: 20px; line-height: 26px; font-weight: 600; }
+  .state-overlay p { margin: 0; max-width: 260px; font-size: 13px; line-height: 1.7; color: var(--harmony-font-secondary); }
+  .state-cta { height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--harmony-brand); color: #fff; font-family: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+  .skeleton { width: 100%; max-width: 300px; display: flex; flex-direction: column; gap: 10px; }
+  .skeleton div { height: 16px; border-radius: 8px; background: rgba(0,0,0,.08); }
+  .skeleton div:nth-child(1) { height: 44px; border-radius: 12px; }
+  .skeleton div:nth-child(4) { height: 72px; border-radius: 16px; }
+  .offline-banner, .complete-banner { display: none; position: absolute; top: 36px; left: 0; right: 0; height: 40px; z-index: 4; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; }
+  .offline-banner { background: rgba(255, 149, 0, .14); color: #8A5A00; }
+  .complete-banner { background: rgba(52,199,89,.14); color: #14603A; }
+  .phone[data-state="offline"] .offline-banner, .phone[data-state="complete"] .complete-banner { display: flex; }
+  .phone[data-state="offline"] .content, .phone[data-state="complete"] .content { top: 76px; }
+  /* dark */
+  .phone.theme-dark {
+    --harmony-bg: #0C1016; --harmony-surface: #151C24;
+    --harmony-font-primary: rgba(255,255,255,.92); --harmony-font-secondary: rgba(255,255,255,.6); --harmony-font-tertiary: rgba(255,255,255,.55);
+    --harmony-divider: rgba(255,255,255,.12); --harmony-brand: #1F5FCC;
+    --water: #5AA9FF; --sleep: #A78BFA; --run: #30D158;
+    background: var(--harmony-bg);
+  }
+  .phone.theme-dark .search, .phone.theme-dark .filter-chip, .phone.theme-dark .recipe-card,
+  .phone.theme-dark .shop-list, .phone.theme-dark .stats-hero, .phone.theme-dark .mini-card,
+  .phone.theme-dark .sheet, .phone.theme-dark .cook-sheet, .phone.theme-dark .settings-sheet,
+  .phone.theme-dark .meal-pill, .phone.theme-dark .shop-card, .phone.theme-dark .log-card,
+  .phone.theme-dark .stats, .phone.theme-dark .cook-progress { background: var(--harmony-surface); }
+  .phone.theme-dark .icon-btn, .phone.theme-dark .stat-plus, .phone.theme-dark .stepper,
+  .phone.theme-dark .chip, .phone.theme-dark .custom-row input, .phone.theme-dark .inline-confirm { background: rgba(255,255,255,.08); }
+  .phone.theme-dark .seg { background: rgba(255,255,255,.08); }
+  .phone.theme-dark .seg-btn[aria-selected="true"] { background: var(--harmony-brand); color: #fff; }
+  .phone.theme-dark .filter-chip { border-color: rgba(255,255,255,.16); }
+  .phone.theme-dark .meal-pill { border-color: rgba(255,255,255,.16); }
+  .phone.theme-dark .shop-check { border-color: rgba(255,255,255,.4); }
+  .phone.theme-dark .sheet-handle { background: rgba(255,255,255,.3); }
+  .phone.theme-dark .stat-bar { background: rgba(255,255,255,.12); }
+  .phone.theme-dark .stat-bar i { background: rgba(255,255,255,.5); }
+  .phone.theme-dark .week-bar i { background: rgba(255,255,255,.2); }
+  .phone.theme-dark .insight { background: #152A45; color: #9CC3FF; }
+  .phone.theme-dark .harmony-statusbar { background: transparent; color: #fff; }
+  .phone.theme-dark .harmony-statusbar-light {
+    --statusbar-wifi-icon: url("assets/statusbar-wifi-dark.png");
+    --statusbar-single-card-icon: url("assets/statusbar-single-card-dark.png");
+    --statusbar-dual-card-icon: url("assets/statusbar-dual-card-dark.png");
+    --statusbar-battery-icon: url("assets/statusbar-battery-dark.png");
+    color: #fff;
+  }
+  .phone.theme-dark .harmony-bottomtab {
+    --bt-font-primary: rgba(255,255,255,.92); --bt-icon-primary: rgba(255,255,255,.92);
+    --bt-icon-emphasize: #8EC5FF; --bt-font-emphasize: #8EC5FF; --bt-indicator-fill: rgba(255,255,255,.3);
+    --bt-bar-fill-top: rgba(255,255,255,.06); --bt-bar-fill-bottom: rgba(255,255,255,.12);
+    --bt-bar-shadow: 0 4px 48px rgba(0,0,0,.4);
+    --bt-container-gradient: linear-gradient(to bottom, rgba(12,16,22,0) 0%, rgba(12,16,22,.2) 100%);
+  }
+  .phone.theme-dark .meal-pill.is-done { background: #1F7A45; border-color: #1F7A45; color: #fff; }
+  .phone.theme-dark .btn-save:disabled { background: rgba(255,255,255,.08); color: rgba(255,255,255,.45); }
+  .phone.theme-dark .chip[aria-pressed="true"] { background: var(--harmony-brand); color: #fff; }
+  .phone.theme-dark .input-error { color: #FF8A80; }
+  .phone.theme-dark .inline-undo { color: #8EC5FF; }
+  .phone.theme-dark .offline-banner { background: rgba(255,149,0,.18); color: #FFC766; }
+  .phone.theme-dark .stat.is-achieved .stat-goal { color: #6EE7A0; }
+  .phone.theme-dark .skeleton div { background: rgba(255,255,255,.12); }
+  .phone.theme-dark .cook-step, .phone.theme-dark .quick-entry, .phone.theme-dark .link-btn:hover { color: #8EC5FF; }
+  .phone.theme-dark .quick-entry { border-color: #8EC5FF; }
+  .phone.theme-dark .toast { background: #2A3340; box-shadow: 0 4px 16px rgba(0,0,0,.5); }
+  .phone.theme-dark .shop-card.flash { animation: none; background: #152A45; box-shadow: 0 0 0 2px var(--harmony-brand); }
+  .phone.theme-dark .stat:hover, .phone.theme-dark .shop-item:hover, .phone.theme-dark .shop-row:hover, .phone.theme-dark .log-btn:hover, .phone.theme-dark .filter-chip:hover { background: rgba(255,255,255,.06); }
+  .phone.theme-dark .complete-banner { background: rgba(52,199,89,.18); color: #6EE7A0; }
+  .page-head b { color: #14181F; }
+  .gallery { max-width: 1120px; margin: 0 auto; padding: 26px 24px 8px; display: flex; flex-wrap: wrap; gap: 36px; justify-content: center; align-items: flex-start; }
+  .col { width: 360px; }
+  .col-label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; font-size: 14px; font-weight: 600; color: #14181F; }
+  .col-label small { font-size: 11px; font-weight: 400; color: #5A5348; }
+  footer { max-width: 1120px; margin: 0 auto; padding: 8px 24px 44px; font-size: 12px; line-height: 1.9; color: #5A5348; }
+  footer b { color: #14181F; }
+  .refs { display: flex; gap: 12px; margin: 12px 0 14px; flex-wrap: wrap; }
+  .ref { width: 108px; }
+  .ref img { width: 108px; height: 160px; object-fit: cover; border-radius: 10px; display: block; border: 1px solid rgba(0,0,0,.08); background: #fff; }
+  .ref span { display: block; margin-top: 4px; font-size: 11px; color: #4B5563; line-height: 1.45; }
+  .fineprint { max-width: 820px; }
+
+  /* ---------- phone ---------- */
+  .phone {
+    color: var(--harmony-font-primary);
+    position: relative; width: 360px; height: 780px; border-radius: 40px; overflow: hidden;
+    background: var(--harmony-bg);
+    box-shadow: 0 28px 60px rgba(20, 25, 35, .20), 0 0 0 1px rgba(255,255,255,.65) inset;
+    font-size: 14px; color: var(--harmony-font-primary);
+  }
+  .page-frame { position: absolute; inset: 0; display: flex; flex-direction: column; }
+
+  /* ---------- HarmonyOS statusbar (template values) ---------- */
+  .harmony-statusbar {
+    width: 360px; height: 36px; padding: 8px 24px; display: flex; justify-content: space-between; align-items: center;
+    box-sizing: border-box; font-size: 15px;
+  }
+  .harmony-statusbar-light { background: transparent; color: rgba(0,0,0,.898); }
+  .harmony-statusbar-time { width: 40px; min-width: 40px; font-size: 15px; line-height: 20px; font-weight: 500; white-space: nowrap; }
+  .harmony-statusbar-icons { width: 96px; height: 13px; position: relative; flex: 0 0 auto; }
+  .harmony-statusbar-icon { position: absolute; top: 50%; transform: translateY(-50%); display: block; background-repeat: no-repeat; background-position: center; background-size: contain; }
+  .harmony-statusbar-light {
+    --statusbar-wifi-icon: url("assets/statusbar-wifi-light.png");
+    --statusbar-single-card-icon: url("assets/statusbar-single-card-light.png");
+    --statusbar-dual-card-icon: url("assets/statusbar-dual-card-light.png");
+    --statusbar-battery-icon: url("assets/statusbar-battery-light.png");
+  }
+  .harmony-statusbar-icon-wifi { left: 0.401px; top: calc(50% + 0.296px); width: 15.344px; height: 12.001px; background-image: var(--statusbar-wifi-icon); }
+  .harmony-statusbar-icon-single-card { left: 21.398px; top: calc(50% + 0.297px); width: 21.5px; height: 12px; background-image: var(--statusbar-single-card-icon); }
+  .harmony-statusbar-icon-dual-card { left: 47.398px; top: calc(50% + 0.297px); width: 17.5px; height: 12px; background-image: var(--statusbar-dual-card-icon); }
+  .harmony-statusbar-icon-battery { left: 70.25px; top: 50%; width: 25.75px; height: 13px; background-image: var(--statusbar-battery-icon); }
+
+  /* ---------- scroll content ---------- */
+  .content {
+    position: absolute; top: 36px; left: 0; right: 0; bottom: 100px;
+    overflow-y: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    padding: 4px 16px 16px;
+  }
+  .content::-webkit-scrollbar { display: none; }
+
+  .view[hidden] { display: none; }
+  .view-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px 0; margin-bottom: 12px; }
+  .view-head h1 { margin: 0; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -.02em; }
+  .view-head .head-sub { font-size: 12px; color: var(--harmony-font-secondary); }
+  .search { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 22px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.03); }
+  .search .hm { color: var(--harmony-font-secondary); }
+  .search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font-family: inherit; font-size: 14px; color: var(--harmony-font-primary); }
+  .search input::placeholder { color: var(--harmony-font-tertiary); }
+  .filter-chips { display: flex; gap: 8px; margin: 10px 0 12px; }
+  .filter-chip { height: 44px; padding: 0 14px; border: 1.5px solid rgba(0,0,0,.1); border-radius: 22px; background: #fff; color: var(--harmony-font-secondary); font-family: inherit; font-size: 13px; cursor: pointer; }
+  .filter-chip.is-on { background: var(--harmony-brand); border-color: var(--harmony-brand); color: #fff; font-weight: 500; }
+  .recipe-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .recipe-card { border: 0; padding: 0; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.03); text-align: left; cursor: pointer; }
+  .recipe-card img { width: 100%; height: 96px; object-fit: cover; display: block; }
+  .recipe-body { padding: 8px 10px 10px; }
+  .recipe-title { display: block; font-size: 14px; font-weight: 600; }
+  .recipe-meta { display: block; margin-top: 2px; font-size: 11px; color: var(--harmony-font-secondary); }
+  .recipe-empty { padding: 28px 12px; text-align: center; color: var(--harmony-font-secondary); font-size: 13px; }
+  .recipe-empty p { margin: 0 0 6px; }
+  .list-note { margin: 12px 2px 0; font-size: 12px; color: var(--harmony-font-secondary); }
+  .recent-recipe { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 0 14px; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; }
+  .recent-recipe + .recent-recipe { border-top: 1px solid var(--harmony-divider); }
+  .recent-recipe .recent-title { font-size: 14px; font-weight: 500; }
+  .recent-recipe .recent-meta { margin-left: auto; font-size: 12px; color: var(--harmony-font-secondary); }
+  .recent-recipe .hm { color: var(--harmony-font-tertiary); }
+  .subhead { margin: 14px 2px 6px; font-size: 13px; font-weight: 500; color: var(--harmony-font-secondary); }
+  .subhead-row { display: flex; align-items: center; justify-content: space-between; }
+  .shop-list { background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.03); }
+  .shop-row { display: flex; align-items: center; gap: 10px; width: 100%; height: 48px; padding: 0 14px; border: 0; background: none; font-family: inherit; font-size: 14px; color: var(--harmony-font-primary); cursor: pointer; text-align: left; }
+  .shop-row + .shop-row { border-top: 1px solid var(--harmony-divider); }
+  .shop-row[aria-checked="true"] .shop-check { background: var(--harmony-brand); border-color: var(--harmony-brand); color: #fff; }
+  .shop-row[aria-checked="true"] .shop-item-name { color: var(--harmony-font-secondary); text-decoration: line-through; }
+  .stats-hero { background: #fff; border-radius: 20px; padding: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.03); }
+  .stats-hero-label { font-size: 12px; color: var(--harmony-font-secondary); }
+  .stats-hero-value { display: block; margin-top: 2px; font-size: 30px; line-height: 36px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .week-bars { display: flex; align-items: flex-end; gap: 8px; height: 96px; margin-top: 12px; }
+  .week-bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; }
+  .week-bar i { width: 100%; max-height: calc(100% - 18px); background: rgba(0,0,0,.12); border-radius: 4px; display: block; }
+  .week-bar.is-today i { background: rgba(0,0,0,.45); }
+  .week-bar em { font-style: normal; font-size: 11px; color: var(--harmony-font-secondary); }
+  .week-bar span { font-size: 11px; color: var(--harmony-font-tertiary); }
+  .phone.theme-dark .week-bar.is-today i { background: rgba(255,255,255,.6); }
+  .mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .mini-card { background: #fff; border-radius: 16px; padding: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.03); }
+  .mini-card span { font-size: 11px; color: var(--harmony-font-secondary); }
+  .mini-card b { display: block; margin-top: 4px; font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .insight { margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: #EAF1FF; color: #1F4FA8; font-size: 12px; line-height: 1.6; }
+  .head { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px 0; }
+  .head h1 { margin: 0; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -.02em; }
+  .head-actions { display: flex; align-items: center; gap: 8px; }
+  .quick-entry { height: 44px; padding: 0 14px; border: 1.5px solid var(--harmony-brand); border-radius: 22px; background: #fff; color: var(--harmony-brand); font-family: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+  .phone.theme-dark .quick-entry { background: var(--harmony-surface); }
+  .icon-btn {
+    width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0,0,0,.05);
+    display: flex; align-items: center; justify-content: center; color: var(--harmony-font-primary);
+    cursor: pointer; transition: background-color .15s var(--ease);
+  }
+  .icon-btn:hover { background: rgba(0,0,0,.08); }
+  .icon-btn:active { background: rgba(0,0,0,.12); }
+
+  .cook-progress { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; padding: 10px 12px; border-radius: 16px; background: var(--harmony-surface); box-shadow: 0 2px 8px rgba(0,0,0,.03); }
+  .cook-progress-head { flex: 1; min-width: 0; }
+  .cook-title { font-size: 18px; line-height: 24px; font-weight: 700; color: var(--harmony-font-primary); }
+  .cook-sub { display: block; margin-top: 2px; font-size: 12px; color: var(--harmony-font-secondary); }
+  .cook-sub b { font-size: 16px; font-weight: 600; color: var(--harmony-font-primary); font-variant-numeric: tabular-nums; }
+  .meal-pills { display: flex; gap: 5px; }
+  .meal-pill { height: 44px; padding: 0 8px; border: 1.5px solid rgba(0,0,0,.12); border-radius: 22px; background: #fff; color: var(--harmony-font-secondary); font-family: inherit; font-size: 12px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: background-color .15s var(--ease), color .15s var(--ease); }
+  .meal-pill:hover { background: rgba(0,0,0,.03); }
+  .meal-pill.is-done { background: #1F7A45; border-color: #1F7A45; color: #fff; }
+  .meal-pill .meal-check { display: none; }
+  .meal-pill.is-done .meal-check { display: inline-flex; }
+  .streak { display: flex; align-items: center; gap: 6px; margin: 6px 2px 0; font-size: 13px; color: var(--harmony-font-secondary); }
+  .streak b { font-weight: 600; color: var(--harmony-font-primary); font-variant-numeric: tabular-nums; }
+  .dot-ok { width: 6px; height: 6px; border-radius: 50%; background: var(--run); flex: none; }
+  .streak .sep { color: rgba(0,0,0,.25); }
+
+  .hero {
+    position: relative; margin-top: 12px; width: 100%; height: 180px; border-radius: 20px; overflow: hidden;
+    background: #1C1C1E;
+  }
+  .hero img { width: 100%; height: 100%; object-fit: cover; object-position: center 56%; display: block; }
+  .hero-shade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,.72) 0%, rgba(0,0,0,.28) 38%, rgba(0,0,0,0) 62%); }
+  .hero-chip {
+    position: absolute; top: 12px; left: 12px; height: 24px; padding: 0 10px; border-radius: 999px;
+    background: rgba(255,255,255,.88); color: #14181F; font-size: 11px; font-weight: 500;
+    display: inline-flex; align-items: center;
+  }
+  .hero-body { position: absolute; left: 14px; right: 14px; bottom: 12px; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+  .hero h2 { margin: 0; color: #fff; font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -.01em; }
+  .hero p { margin: 4px 0 0; color: rgba(255,255,255,.82); font-size: 12px; line-height: 16px; }
+  .hero-cta {
+    height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--harmony-brand); color: #fff;
+    font-family: inherit; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+    transition: background-color .15s var(--ease);
+  }
+  .hero-cta:hover { opacity: .92; }
+  .hero-cta .hm { color: #fff; }
+
+
+  .section-head { display: flex; align-items: center; justify-content: space-between; margin: 12px 2px 6px; }
+  .section-head h2 { margin: 0; font-size: 20px; line-height: 24px; font-weight: 700; letter-spacing: -.01em; }
+  .section-sub { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--harmony-font-secondary); }
+  .link-btn { border: 0; background: none; min-height: 44px; padding: 10px 0 10px 8px; font-family: inherit; font-size: 13px; color: var(--harmony-font-secondary); cursor: pointer; display: inline-flex; align-items: center; gap: 2px; }
+  .link-btn b { margin: 0 2px; font-weight: 500; color: var(--harmony-font-primary); font-variant-numeric: tabular-nums; }
+  .link-btn .chev-toggle { transition: transform .18s var(--ease); margin-left: 2px; }
+  .link-btn.is-expanded .chev-toggle { transform: rotate(90deg); }
+  .link-btn:hover { color: var(--harmony-brand); }
+
+  .stats {
+    width: 100%; height: 104px; border-radius: 20px; background: var(--harmony-surface);
+    box-shadow: 0 2px 8px rgba(0,0,0,.03); display: flex; align-items: stretch; overflow: hidden;
+  }
+  .stat-cell { position: relative; flex: 1; min-width: 0; display: flex; }
+  .stat {
+    position: relative;
+    flex: 1; min-width: 0; border: 0; background: none; padding: 12px 12px 12px; font-family: inherit;
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; cursor: pointer;
+    text-align: left; transition: background-color .15s var(--ease);
+  }
+  .stat:hover { background: rgba(0,0,0,.02); }
+  .stat-cell + .stat-cell { border-left: 1px solid var(--harmony-divider); }
+  .stat-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: var(--harmony-font-secondary); }
+  .stat-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+  .stat-value { display: flex; align-items: baseline; gap: 2px; font-size: 28px; line-height: 32px; font-weight: 500; color: var(--harmony-font-primary); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .stat-value small { font-size: 12px; font-weight: 400; color: var(--harmony-font-secondary); }
+  .stat-goal { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; line-height: 14px; color: var(--harmony-font-tertiary); }
+  .stat.is-achieved .stat-goal { color: #1F7A45; font-weight: 500; }
+  .stat-bar { width: 100%; height: 3px; margin-top: 6px; border-radius: 2px; background: rgba(0,0,0,.08); overflow: hidden; }
+  .stat-bar i { display: block; height: 100%; border-radius: 2px; background: rgba(0,0,0,.35); }
+  .stat.is-achieved .stat-bar i { background: var(--run); }
+
+  .stat-plus { position: absolute; top: 8px; right: 6px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(0,0,0,.05); color: var(--harmony-font-secondary); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .stat-plus::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
+  .stat-plus:hover { background: rgba(0,0,0,.08); }
+  .stat[data-type="sleep"] .stat-value { font-size: 24px; }
+  .stat:focus-visible { outline-offset: -2px; }
+
+  .shop-card { width: 100%; border-radius: 20px; background: var(--harmony-surface); box-shadow: 0 2px 8px rgba(0,0,0,.03); overflow: hidden; transition: box-shadow .2s var(--ease), background-color .2s var(--ease); }
+  .shop-item.is-bought { display: none; }
+  .shop-item.just-checked { display: flex; }
+  .shop-item[aria-checked="true"] .shop-item-name { color: var(--harmony-font-secondary); text-decoration: line-through; }
+  .shop-card.shop-expanded .shop-item.is-bought { display: flex; }
+  .shop-item {
+    display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 14px;
+    border: 0; background: none; font-family: inherit; font-size: 14px; color: var(--harmony-font-primary);
+    cursor: pointer; text-align: left; transition: background-color .15s var(--ease);
+  }
+  .shop-item:hover { background: rgba(0,0,0,.02); }
+  .shop-item + .shop-item { border-top: 1px solid var(--harmony-divider); }
+  .shop-check {
+    width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,.45);
+    display: flex; align-items: center; justify-content: center; color: transparent; flex: none;
+    transition: background-color .15s var(--ease), border-color .15s var(--ease);
+  }
+  .shop-item[aria-checked="true"] .shop-check { background: var(--harmony-brand); border-color: var(--harmony-brand); color: #fff; }
+  .shop-item[aria-checked="true"] .shop-item-name { color: var(--harmony-font-tertiary); }
+  .shop-item-name { font-weight: 500; }
+  .shop-item-qty { margin-left: auto; font-size: 12px; color: var(--harmony-font-tertiary); }
+  .log-card { display: none; width: 100%; border-radius: 20px; background: var(--harmony-surface); box-shadow: 0 2px 8px rgba(0,0,0,.03); overflow: hidden; }
+  .log-card.show { display: block; }
+  .log-item { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 8px 4px 14px; }
+  .log-item + .log-item { border-top: 1px solid var(--harmony-divider); }
+  .log-time { width: 44px; flex: none; font-size: 12px; color: var(--harmony-font-secondary); font-variant-numeric: tabular-nums; }
+  .log-main { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; }
+  .log-main small { margin-left: 4px; font-size: 12px; font-weight: 400; color: var(--harmony-font-secondary); }
+  .log-actions { display: flex; gap: 4px; }
+  .log-btn { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--harmony-font-secondary); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .log-btn:hover { background: rgba(0,0,0,.05); }
+
+  /* ---------- HarmonyOS bottomtab (template geometry) ---------- */
+  .harmony-bottomtab {
+    --bt-font-emphasize: rgba(10, 89, 247, 1);
+    --bt-font-primary: rgba(0, 0, 0, .898);
+    --bt-icon-emphasize: rgba(10, 89, 247, 1);
+    --bt-icon-primary: rgba(0, 0, 0, .898);
+    --bt-bar-fill-top: rgba(255,255,255,.15);
+    --bt-bar-fill-bottom: rgba(255,255,255,.4);
+    --bt-bar-shadow: 0 4px 48px rgba(0,0,0,.08);
+    --bt-blur: 80px;
+    --bt-glass-blur: 8px;
+    --bt-indicator-fill: rgba(0,0,0,.2);
+    --bt-container-gradient: linear-gradient(to bottom, rgba(241,243,245,0) 0%, rgba(241,243,245,.0017) 11.8%, rgba(241,243,245,.0141) 29.1%, rgba(241,243,245,.0363) 40.4%, rgba(241,243,245,.0656) 48.2%, rgba(241,243,245,.0994) 55.4%, rgba(241,243,245,.1348) 64.7%, rgba(241,243,245,.1693) 78.6%, rgba(241,243,245,.1853) 88.2%, rgba(241,243,245,.2) 100%);
+    width: 360px; height: 100px; position: absolute; left: 0; bottom: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end; overflow: hidden;
+    font-family: "HarmonyOS Sans SC", "HarmonyOS Sans", "Noto Sans SC", sans-serif; box-sizing: border-box;
+  }
+  .harmony-bottomtab::before { content: ""; position: absolute; inset: 0; background: var(--bt-container-gradient); pointer-events: none; }
+  .harmony-bottomtab__bar {
+    height: 56px; border-radius: 100px; padding: 4px 12px; display: flex; align-items: center; position: relative; z-index: 1; flex-shrink: 0;
+    background: var(--bt-bar-fill-top), var(--bt-bar-fill-bottom); background-blend-mode: plus-lighter;
+    box-shadow: var(--bt-bar-shadow); backdrop-filter: blur(var(--bt-blur)) blur(var(--bt-glass-blur)); -webkit-backdrop-filter: blur(var(--bt-blur)) blur(var(--bt-glass-blur));
+  }
+  .harmony-bottomtab__bar--4 { width: 328px; }
+  .harmony-bottomtab__indicator { width: 360px; height: 28px; display: flex; justify-content: center; align-items: center; flex-shrink: 0; position: relative; }
+  .harmony-bottomtab__indicator-bar { width: 112px; height: 5px; border-radius: 2.5px; background: var(--bt-indicator-fill); }
+  .harmony-bottomtab__tabs { display: flex; align-items: center; justify-content: center; height: 48px; flex: 1; }
+  .harmony-bottomtab__tab {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    height: 48px; flex: 1; cursor: pointer; border: 0; background: transparent; padding: 0;
+    color: var(--bt-icon-primary); font-family: inherit; transition: color .15s ease; appearance: none; min-width: 0;
+  }
+  .harmony-bottomtab__tab:focus-visible { outline: 2px solid var(--bt-font-emphasize); outline-offset: -2px; border-radius: 8px; }
+  .harmony-bottomtab__tab--active { color: var(--bt-icon-emphasize); }
+  .harmony-bottomtab__tab-icon { font-family: "HMSymbol", "HarmonyOS Sans SC", sans-serif; font-size: 24px; line-height: 1; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; color: inherit; pointer-events: none; }
+  .harmony-bottomtab__tab-label { font-size: 11px; font-weight: 500; line-height: 14px; color: inherit; pointer-events: none; white-space: nowrap; }
+
+  /* ---------- sheet ---------- */
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,.32); opacity: 0; pointer-events: none; transition: opacity .2s var(--ease); z-index: 5; }
+  .phone.sheet-open .overlay { opacity: 1; pointer-events: auto; }
+  .sheet-wrap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; transform: translateY(104%); visibility: hidden; pointer-events: none; transition: transform .26s var(--ease), visibility 0s .26s; }
+  .phone.sheet-open .sheet-wrap { transform: translateY(0); visibility: visible; pointer-events: auto; transition: transform .26s var(--ease); }
+  .sheet { background: #fff; border-radius: 24px 24px 0 0; padding: 8px 16px 20px; box-shadow: 0 -10px 32px rgba(0,0,0,.14); }
+  .sheet-handle { width: 40px; height: 4px; border-radius: 2px; background: rgba(0,0,0,.16); margin: 2px auto 10px; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .sheet-head h2 { margin: 0; font-size: 20px; line-height: 24px; font-weight: 700; }
+  .sheet-head h2:focus { outline: none; }
+  .sheet-head .icon-btn { width: 44px; height: 44px; background: rgba(0,0,0,.05); }
+  .seg { display: flex; gap: 8px; }
+  .seg-btn {
+    flex: 1; height: 44px; border: 0; border-radius: 22px; background: rgba(0,0,0,.05); color: var(--harmony-font-secondary);
+    font-family: inherit; font-size: 14px; font-weight: 400; cursor: pointer; transition: background-color .15s var(--ease), color .15s var(--ease);
+  }
+  .seg-btn:hover { background: rgba(0,0,0,.08); }
+  .seg-btn[aria-selected="true"] { background: var(--harmony-brand); color: #fff; font-weight: 500; }
+  .inline-confirm { display: none; align-items: center; gap: 8px; margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(0,0,0,.05); font-size: 12px; color: var(--harmony-font-primary); }
+  .inline-confirm.show { display: flex; }
+  .inline-undo { margin-left: auto; border: 0; background: none; color: var(--harmony-brand); font-family: inherit; font-size: 12px; font-weight: 600; min-height: 44px; min-width: 44px; padding: 0 10px; cursor: pointer; }
+  .panel { padding-top: 14px; }
+  .summary { font-size: 13px; line-height: 18px; color: var(--harmony-font-secondary); margin-bottom: 12px; }
+  .summary b { font-size: 16px; font-weight: 600; color: var(--harmony-font-primary); font-variant-numeric: tabular-nums; }
+  .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .chips.three { grid-template-columns: repeat(3, 1fr); }
+  .chip {
+    height: 44px; border: 0; border-radius: 22px; background: rgba(0,0,0,.05); color: var(--harmony-font-primary);
+    font-family: inherit; font-size: 13px; font-weight: 400; cursor: pointer;
+    transition: background-color .15s var(--ease), color .15s var(--ease);
+  }
+  .chip:hover { background: rgba(0,0,0,.08); }
+  .chip[aria-pressed="true"] { background: var(--harmony-brand); color: #fff; font-weight: 500; }
+  .chip.is-done, .chip[aria-disabled="true"] { background: rgba(0,0,0,.03); color: var(--harmony-font-tertiary); cursor: default; }
+  .custom-row { display: none; align-items: center; gap: 8px; margin-top: 10px; }
+  .custom-row.on { display: flex; }
+  .custom-row input {
+    width: 132px; height: 44px; border: 0; border-radius: 12px; background: rgba(0,0,0,.05);
+    padding: 0 12px; font-family: inherit; font-size: 15px; color: var(--harmony-font-primary);
+  }
+  .custom-row input:focus-visible { outline: 2px solid var(--harmony-brand); outline-offset: 1px; }
+  .custom-row span { font-size: 12px; color: var(--harmony-font-secondary); }
+  .input-error { display: none; margin-top: 8px; font-size: 12px; color: #B3261E; }
+  .input-error.show { display: block; }
+  .hint { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--harmony-font-secondary); }
+  .meta-row { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 12px; color: var(--harmony-font-tertiary); }
+  .sheet-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+  .btn-save {
+    height: 44px; border: 0; border-radius: 22px; background: var(--harmony-brand); color: #fff;
+    font-family: inherit; font-size: 16px; font-weight: 500; cursor: pointer; transition: opacity .15s var(--ease);
+  }
+  .btn-save:hover:not(:disabled) { opacity: .9; }
+  .btn-save:disabled { background: rgba(0,0,0,.1); color: rgba(0,0,0,.4); cursor: not-allowed; }
+  .btn-ghost { height: 44px; border: 0; background: none; font-family: inherit; font-size: 13px; color: var(--harmony-font-secondary); cursor: pointer; }
+  .cook-wrap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 8; transform: translateY(104%); visibility: hidden; pointer-events: none; transition: transform .26s var(--ease), visibility 0s .26s; }
+  .phone.cook-open .cook-wrap { transform: translateY(0); visibility: visible; pointer-events: auto; transition: transform .26s var(--ease); }
+  .phone.cook-open .overlay { opacity: 1; pointer-events: auto; }
+  .cook-sheet { background: #fff; border-radius: 24px 24px 0 0; padding: 8px 16px 20px; box-shadow: 0 -10px 32px rgba(0,0,0,.14); }
+  .cook-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .cook-head h2 { margin: 0; font-size: 20px; line-height: 26px; font-weight: 700; }
+  .cook-head h2:focus { outline: none; }
+  .cook-head p { margin: 2px 0 0; font-size: 12px; color: var(--harmony-font-secondary); }
+  .cook-ings { margin-top: 12px; padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,.04); font-size: 12px; color: var(--harmony-font-secondary); }
+  .cook-meals { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 12px; color: var(--harmony-font-secondary); }
+  .cook-meals[hidden] { display: none; }
+  .cook-meal { height: 44px; padding: 0 14px; border: 1.5px solid rgba(0,0,0,.12); border-radius: 22px; background: #fff; color: var(--harmony-font-primary); font-family: inherit; font-size: 13px; cursor: pointer; }
+  .cook-meal:hover { background: rgba(0,0,0,.03); }
+  .phone.theme-dark .cook-meal { background: var(--harmony-surface); border-color: rgba(255,255,255,.16); }
+  .cook-step { margin-top: 14px; font-size: 12px; font-weight: 500; color: var(--harmony-brand); }
+  .cook-step-title { margin: 6px 0 0; font-size: 17px; line-height: 24px; font-weight: 600; }
+  .cook-step-desc { margin: 6px 0 0; font-size: 13px; line-height: 20px; color: var(--harmony-font-secondary); }
+  .cook-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+  .cook-primary { height: 44px; border: 0; border-radius: 22px; background: var(--harmony-brand); color: #fff; font-family: inherit; font-size: 16px; font-weight: 500; cursor: pointer; }
+  .cook-primary:hover { opacity: .92; }
+  .settings-wrap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 9; transform: translateY(104%); visibility: hidden; pointer-events: none; transition: transform .26s var(--ease), visibility 0s .26s; }
+  .phone.settings-open .settings-wrap { transform: translateY(0); visibility: visible; pointer-events: auto; transition: transform .26s var(--ease); }
+  .phone.settings-open .overlay { opacity: 1; pointer-events: auto; }
+  .settings-sheet { background: #fff; border-radius: 24px 24px 0 0; padding: 8px 16px 20px; box-shadow: 0 -10px 32px rgba(0,0,0,.14); }
+  .settings-sheet h2 { margin: 0; font-size: 20px; line-height: 26px; font-weight: 700; }
+  .settings-sheet h2:focus { outline: none; }
+  .settings-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .goal-row { display: flex; align-items: center; gap: 8px; min-height: 56px; border-top: 1px solid var(--harmony-divider); }
+  .goal-row:first-of-type { border-top: 0; }
+  .goal-name { flex: 1; font-size: 14px; font-weight: 500; }
+  .goal-value { min-width: 64px; text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--harmony-font-secondary); }
+  .stepper { width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0,0,0,.05); color: var(--harmony-font-primary); font-family: inherit; font-size: 20px; cursor: pointer; }
+  .stepper:hover { background: rgba(0,0,0,.08); }
+  .help-block { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--harmony-divider); }
+  .help-block h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+  .help-block ul { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.8; color: var(--harmony-font-secondary); }
+  .settings-actions { margin-top: 16px; }
+  .toast {
+    position: absolute; left: 50%; bottom: 140px; transform: translateX(-50%) translateY(8px);
+    display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,.86); color: #fff;
+    font-size: 12px; font-weight: 400; padding: 8px 12px 8px 14px; border-radius: 999px;
+    opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .18s var(--ease), transform .18s var(--ease), visibility 0s .18s; z-index: 10; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); pointer-events: auto; transition: opacity .18s var(--ease), transform .18s var(--ease); }
+  .toast-redo { border: 0; background: none; color: #8EC5FF; font-family: inherit; font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; min-width: 44px; min-height: 44px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; }
+  .toast-undo { border: 0; background: none; color: #F5C518; font-family: inherit; font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; min-width: 44px; min-height: 44px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; }
+
+  button:focus-visible, .stat:focus-visible { outline: 2px solid var(--harmony-brand); outline-offset: 2px; }
+  .shop-item:focus-visible, .log-btn:focus-visible { outline-offset: -2px; }
+  .content:focus-visible { outline: 2px solid var(--harmony-brand); outline-offset: -2px; }
+  @keyframes flash { 0%, 100% { background: var(--harmony-surface); } 30% { background: #EAF1FF; } }
+  .shop-card.flash { animation: flash .9s var(--ease); box-shadow: 0 0 0 2px var(--harmony-brand); }
+  @media (max-width: 430px) {
+    .gallery { padding: 16px 12px 0; gap: 26px; }
+    .page-head { padding: 24px 16px 0; }
+    .col { width: 100%; max-width: 360px; }
+    footer { padding: 6px 16px 36px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <h1>生活 App · V3 · 四页 + 六态</h1>
+  <div class="badges">
+    <span class="badge">HarmonyOS 原生壳与 tokens</span>
+    <span class="badge g">Apple HIG 原则</span>
+    <span class="badge n">参考图驱动 · 真实素材</span>
+  </div>
+  <p>这版按参照物重做：<b>华为运动健康</b>的大数字与语义分色、<b>下厨房</b>的菜品实拍、<b>Apple HIG</b> 的 Clarity / Deference / Depth 与“强调色只给交互”。平台组件用鸿蒙原生真值：canvas #F1F3F5、内容宽 328、卡片圆角 20、状态栏 36、底部 Tab 100。右侧的快记抽屉可直接操作。</p>
+</header>
+
+<div class="state-bar" role="group" aria-label="状态预览">
+  <span class="state-label">状态预览</span>
+  <button class="state-btn is-on" data-state="default">默认</button>
+  <button class="state-btn" data-state="empty">空态</button>
+  <button class="state-btn" data-state="loading">加载</button>
+  <button class="state-btn" data-state="error">错误</button>
+  <button class="state-btn" data-state="offline">离线</button>
+  <button class="state-btn" data-state="complete">完成</button>
+  <button class="state-btn" data-state="dark">暗色</button>
+</div>
+
+<main class="gallery">
+  <section class="col">
+    <div class="col-label">今日页 <small>原生壳 · 真实菜品</small></div>
+    <div class="phone" data-initial="closed" aria-label="今日页 V3 示意"></div>
+  </section>
+  <section class="col">
+    <div class="col-label">快记面板 <small>可操作 · 保存可撤销</small></div>
+    <div class="phone" data-initial="open" aria-label="快记面板示意"></div>
+  </section>
+</main>
+
+<footer>
+  <b>参考物（本地评审素材，发布前需替换授权图）</b>
+  <div class="refs">
+    <div class="ref"><img src="assets/ref-hw-health.jpg" alt="华为运动健康首页截图"><span>华为运动健康：大数字、三色语义、白卡浮灰底</span></div>
+    <div class="ref"><img src="assets/ref-xcf-home.jpg" alt="下厨房首页截图"><span>下厨房：菜品实拍、两列图卡、搜索优先</span></div>
+    <div class="ref"><img src="assets/dish-tomato-egg.jpg" alt="番茄炒蛋实拍"><span>菜品图：cookingwithlei.com（评审用）</span></div>
+  </div>
+  <div class="fineprint">
+    <b>Apple HIG 应用：</b>Clarity（主次一眼可辨：一道菜 → 采购 → 身体数据）、Deference（照片与数字是主角，容器不描边不炫技）、Depth（照片底部渐变、浮卡与底栏材质分层）；强调色 <b>#0A59F7 只出现在可交互元素</b>（按钮、激活 Tab、选中 chip），静态数值一律用语义文字色。
+    <b>鸿蒙原生：</b>状态栏与底栏使用 HarmonyOS 模板与 PNG/Symbol 资源；canvas/间距/圆角/字阶取自 harmony-tokens 与 mobile-scale。
+    <b>W1–W3 已做：</b>今日 + 食谱/采购/统计四页；自炊三格、目标进度、采购共享状态、5 步烹饪、设置与帮助、记录可改可删、撤销/重做、输入夹取；空/加载/错误/离线/完成/暗色六态；鸿蒙原生状态栏/底栏、明暗双套。
+  </div>
+</footer>
+
+<template id="page-tpl">
+  <div class="page-frame">
+    <div class="harmony-statusbar harmony-statusbar-light" data-component="statusbar" data-figma-node-id="36:3656">
+      <span class="harmony-statusbar-time">9:41</span>
+      <span class="harmony-statusbar-icons">
+        <i class="harmony-statusbar-icon harmony-statusbar-icon-wifi"></i>
+        <i class="harmony-statusbar-icon harmony-statusbar-icon-single-card"></i>
+        <i class="harmony-statusbar-icon harmony-statusbar-icon-dual-card"></i>
+        <i class="harmony-statusbar-icon harmony-statusbar-icon-battery"></i>
+      </span>
+    </div>
+
+    <div class="content" tabindex="0" aria-label="内容，可滚动">
+      <section class="view view-today">
+      <div class="head">
+        <h1>今日</h1>
+        <div class="head-actions">
+          <button class="icon-btn js-settings" aria-label="设置与帮助"><span class="hm hm-20">&#xF0020;</span></button>
+          <button class="quick-entry js-open"><span class="hm hm-16">&#xF0035;</span>记一笔</button>
+        </div>
+      </div>
+      <div class="cook-progress" role="group" aria-label="今日自炊">
+        <div class="cook-progress-head">
+          <span class="cook-title">连续自炊 2 天</span>
+          <span class="cook-sub">今天 <b class="js-cook-val">1</b><span class="js-cook-label"> 餐</span></span>
+        </div>
+        <div class="meal-pills">
+          <button class="meal-pill is-done" data-meal="早饭" aria-pressed="true"><span class="hm hm-14">&#xF000E;</span>早饭</button>
+          <button class="meal-pill" data-meal="午饭" aria-pressed="false"><span class="hm hm-14 meal-check">&#xF000E;</span>午饭</button>
+          <button class="meal-pill" data-meal="晚饭" aria-pressed="false"><span class="hm hm-14 meal-check">&#xF000E;</span>晚饭</button>
+        </div>
+      </div>
+
+      <section class="hero" aria-label="今晚推荐：番茄炒蛋">
+        <img src="assets/dish-tomato-egg.jpg" alt="番茄炒蛋">
+        <div class="hero-shade"></div>
+        <span class="hero-chip">今晚做这道</span>
+        <div class="hero-body">
+          <div>
+            <h2>番茄炒蛋</h2>
+            <p>15 分钟 · 2 人份 · 电磁炉 · 5 步</p>
+          </div>
+          <button class="hero-cta js-start" aria-label="开始做番茄炒蛋"><span class="js-start-label">开始做</span><span class="hm hm-14">&#xF00D9;</span></button>
+        </div>
+      </section>
+
+      <div class="section-head">
+        <h2>采购<span class="section-sub js-shop-missing">还差 2 样</span></h2>
+        <button class="link-btn js-shop-toggle"><span class="js-shop-toggle-label">已买</span> <b class="js-shop-count">6/8</b><span class="hm hm-14 chev-toggle">&#xF00D9;</span></button>
+      </div>
+      <div class="shop-card" role="group" aria-label="采购清单">
+        <button class="shop-item" role="checkbox" aria-checked="false" data-item="小葱" aria-label="小葱，1 把，待买">
+          <span class="shop-check"><span class="hm hm-14">&#xF000E;</span></span>
+          <span class="shop-item-name">小葱</span>
+          <span class="shop-item-qty">1 把</span>
+        </button>
+        <button class="shop-item" role="checkbox" aria-checked="false" data-item="米饭" aria-label="米饭，2 碗，待买">
+          <span class="shop-check"><span class="hm hm-14">&#xF000E;</span></span>
+          <span class="shop-item-name">米饭</span>
+          <span class="shop-item-qty">2 碗</span>
+        </button>
+        <button class="shop-item is-bought" role="checkbox" aria-checked="true" data-item="鸡蛋" aria-label="鸡蛋，3 个，已买">
+          <span class="shop-check"><span class="hm hm-14">&#xF000E;</span></span>
+          <span class="shop-item-name">鸡蛋</span>
+          <span class="shop-item-qty">3 个</span>
+        </button>
+        <button class="shop-item is-bought" role="checkbox" aria-checked="true" data-item="番茄" aria-label="番茄，2 个，已买">
+          <span class="shop-check"><span class="hm hm-14">&#xF000E;</span></span>
+          <span class="shop-item-name">番茄</span>
+          <span class="shop-item-qty">2 个</span>
+        </button>
+        <button class="shop-item is-bought" role="checkbox" aria-checked="true" data-item="食用油" aria-label="食用油，已买">
+          <span class="shop-check"><span class="hm hm-14">&#xF000E;</span></span>
+          <span class="shop-item-name">食用油</span>
+          <span class="shop-item-qty">1 瓶</span>
+        </button>
+        <button class="shop-item is-bought" role="checkbox" aria-checked="true" data-item="盐" aria-label="盐，已买">
+          <span class="shop-check"><span class="hm hm-14">&#xF000E;</span></span>
+          <span class="shop-item-name">盐</span>
+          <span class="shop-item-qty">1 袋</span>
+        </button>
+        <button class="shop-item is-bought" role="checkbox" aria-checked="true" data-item="生抽" aria-label="生抽，已买">
+          <span class="shop-check"><span class="hm hm-14">&#xF000E;</span></span>
+          <span class="shop-item-name">生抽</span>
+          <span class="shop-item-qty">1 瓶</span>
+        </button>
+        <button class="shop-item is-bought" role="checkbox" aria-checked="true" data-item="大蒜" aria-label="大蒜，已买">
+          <span class="shop-check"><span class="hm hm-14">&#xF000E;</span></span>
+          <span class="shop-item-name">大蒜</span>
+          <span class="shop-item-qty">2 瓣</span>
+        </button>
+      </div>
+
+      <div class="section-head">
+        <h2>身体</h2>
+        <button class="link-btn js-log-toggle"><span class="js-log-toggle-label">记录</span> <b class="js-log-count">2</b> 条<span class="hm hm-14">&#xF00D9;</span></button>
+      </div>
+
+      <section class="stats" aria-label="身体数据">
+        <div class="stat-cell">
+          <button class="stat" data-type="water" aria-label="记饮水，已记 1.2 升，目标 2 升">
+            <span class="stat-label"><span class="stat-dot" style="background:var(--water)"></span>饮水</span>
+            <span class="stat-value"><b class="js-water-val">1.2</b><small>L</small></span>
+            <span class="stat-goal js-water-goal">目标 2 L</span>
+            <span class="stat-bar"><i class="js-water-goalbar" style="width:60%"></i></span>
+          </button>
+          <button class="stat-plus js-quick-water" aria-label="快速记 250 毫升饮水"><span class="hm hm-14">&#xF0035;</span></button>
+        </div>
+        <div class="stat-cell">
+          <button class="stat" data-type="sleep" aria-label="记睡眠，昨晚 7 小时 20 分，目标 8 小时">
+            <span class="stat-label"><span class="stat-dot" style="background:var(--sleep)"></span>睡眠</span>
+            <span class="stat-value"><b class="js-sleep-val">7h20m</b></span>
+            <span class="stat-goal js-sleep-goal">目标 8 小时</span>
+            <span class="stat-bar"><i class="js-sleep-goalbar" style="width:92%"></i></span>
+          </button>
+        </div>
+        <div class="stat-cell">
+          <button class="stat" data-type="workout" aria-label="记运动，今天跑了 32 分钟">
+            <span class="stat-label"><span class="stat-dot" style="background:var(--run)"></span>跑步</span>
+            <span class="stat-value"><b class="js-workout-val">32</b><small>min</small></span>
+            <span class="stat-goal js-workout-goal">目标 30 分钟</span>
+            <span class="stat-bar"><i class="js-workout-goalbar" style="width:100%"></i></span>
+          </button>
+        </div>
+      </section>
+
+      <div class="log-card" role="group" aria-label="今日记录"></div>
+      </section>
+
+      <section class="view view-recipes" hidden>
+        <div class="view-head"><h1>食谱</h1><span class="head-sub js-recipe-count">3 道</span></div>
+        <div class="search"><span class="hm hm-16">&#xF0029;</span><input class="js-search" type="search" placeholder="搜菜名、食材" aria-label="搜索菜名或食材"></div>
+        <div class="filter-chips">
+          <button class="filter-chip is-on" data-filter="all">全部</button>
+          <button class="filter-chip" data-filter="quick">快手</button>
+          <button class="filter-chip" data-filter="induction">电磁炉</button>
+          <button class="filter-chip" data-filter="new">新手</button>
+        </div>
+        <div class="recipe-grid">
+          <button class="recipe-card" data-recipe="番茄炒蛋" data-tags="quick induction new" data-ingredients="番茄 鸡蛋 小葱">
+            <img src="assets/dish-tomato-egg.jpg" alt="番茄炒蛋">
+            <span class="recipe-body"><span class="recipe-title">番茄炒蛋</span><span class="recipe-meta">15 分钟 · 新手 · 电磁炉</span></span>
+          </button>
+          <button class="recipe-card" data-recipe="青椒土豆丝" data-tags="quick induction" data-ingredients="土豆 青椒 醋">
+            <img src="assets/dish-potato.jpg" alt="青椒土豆丝">
+            <span class="recipe-body"><span class="recipe-title">青椒土豆丝</span><span class="recipe-meta">12 分钟 · 快手 · 电磁炉</span></span>
+          </button>
+          <button class="recipe-card" data-recipe="蒜蓉西兰花" data-tags="induction new" data-ingredients="西兰花 大蒜 蚝油">
+            <img src="assets/dish-broccoli.jpg" alt="蒜蓉西兰花">
+            <span class="recipe-body"><span class="recipe-title">蒜蓉西兰花</span><span class="recipe-meta">10 分钟 · 新手 · 电磁炉</span></span>
+          </button>
+        </div>
+        <div class="recipe-empty js-recipe-empty" hidden><p>没有找到匹配的食谱。</p><button class="link-btn js-clear-filters">清除筛选</button></div>
+        <p class="list-note">本周做过 2 道 · 连续自炊 2 天</p>
+        <h2 class="subhead">最近做过</h2>
+        <div class="shop-list">
+          <button class="recent-recipe" data-recipe="番茄炒蛋">
+            <span class="recent-title">番茄炒蛋</span><span class="recent-meta">昨天 · 15 分钟</span><span class="hm hm-14">&#xF00D9;</span>
+          </button>
+          <button class="recent-recipe" data-recipe="青椒土豆丝">
+            <span class="recent-title">青椒土豆丝</span><span class="recent-meta">周二 · 12 分钟</span><span class="hm hm-14">&#xF00D9;</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="view view-shopping" hidden>
+        <div class="view-head"><h1>采购</h1><span class="head-sub"><span class="js-shop-count">6/8</span> · <span class="js-shop-missing">还差 2 样</span></span></div>
+        <div class="subhead-row"><h2 class="subhead js-shopping-pending">待买 2</h2><button class="link-btn js-buy-all">全部买齐</button></div>
+        <div class="shop-list js-pending-list">
+          <button class="shop-row" role="checkbox" aria-checked="false" data-item="小葱">
+            <span class="shop-check"><span class="hm hm-14">&#xF000E;</span></span><span class="shop-item-name">小葱</span><span class="shop-item-qty">1 把</span>
+          </button>
+          <button class="shop-row" role="checkbox" aria-checked="false" data-item="米饭">
+            <span class="shop-check"><span class="hm hm-14">&#xF000E;</span></span><span class="shop-item-name">米饭</span><span class="shop-item-qty">2 碗</span>
+          </button>
+        </div>
+        <h2 class="subhead">已买 <span class="js-shopping-bought">6</span></h2>
+        <div class="shop-list js-bought-list">
+          <button class="shop-row" role="checkbox" aria-checked="true" data-item="鸡蛋">
+            <span class="shop-check"><span class="hm hm-14">&#xF000E;</span></span><span class="shop-item-name">鸡蛋</span><span class="shop-item-qty">3 个</span>
+          </button>
+          <button class="shop-row" role="checkbox" aria-checked="true" data-item="番茄">
+            <span class="shop-check"><span class="hm hm-14">&#xF000E;</span></span><span class="shop-item-name">番茄</span><span class="shop-item-qty">2 个</span>
+          </button>
+          <button class="shop-row" role="checkbox" aria-checked="true" data-item="食用油">
+            <span class="shop-check"><span class="hm hm-14">&#xF000E;</span></span><span class="shop-item-name">食用油</span><span class="shop-item-qty">1 瓶</span>
+          </button>
+          <button class="shop-row" role="checkbox" aria-checked="true" data-item="盐">
+            <span class="shop-check"><span class="hm hm-14">&#xF000E;</span></span><span class="shop-item-name">盐</span><span class="shop-item-qty">1 袋</span>
+          </button>
+          <button class="shop-row" role="checkbox" aria-checked="true" data-item="生抽">
+            <span class="shop-check"><span class="hm hm-14">&#xF000E;</span></span><span class="shop-item-name">生抽</span><span class="shop-item-qty">1 瓶</span>
+          </button>
+          <button class="shop-row" role="checkbox" aria-checked="true" data-item="大蒜">
+            <span class="shop-check"><span class="hm hm-14">&#xF000E;</span></span><span class="shop-item-name">大蒜</span><span class="shop-item-qty">2 瓣</span>
+          </button>
+        </div>
+        <p class="list-note">点一下即勾选；8 秒内可在本页撤销。</p>
+      </section>
+
+      <section class="view view-stats" hidden>
+        <div class="view-head"><h1>统计</h1><span class="head-sub">本周</span></div>
+        <div class="stats-hero">
+          <span class="stats-hero-label">本周自炊</span>
+          <span class="stats-hero-value">7 餐</span>
+          <div class="week-bars" aria-label="本周每日自炊餐数">
+            <div class="week-bar"><em>1</em><i style="height:33%"></i><span>一</span></div>
+            <div class="week-bar"><em>2</em><i style="height:66%"></i><span>二</span></div>
+            <div class="week-bar"><em>0</em><i style="height:0%"></i><span>三</span></div>
+            <div class="week-bar"><em>0</em><i style="height:0%"></i><span>四</span></div>
+            <div class="week-bar"><em>2</em><i style="height:66%"></i><span>五</span></div>
+            <div class="week-bar"><em>1</em><i style="height:33%"></i><span>六</span></div>
+            <div class="week-bar is-today"><em>1</em><i style="height:33%"></i><span>日</span></div>
+          </div>
+        </div>
+        <div class="mini-grid">
+          <div class="mini-card"><span>饮水日均</span><b>1.6 L</b></div>
+          <div class="mini-card"><span>睡眠日均</span><b>7h10m</b></div>
+          <div class="mini-card"><span>跑步</span><b>3 次</b></div>
+          <div class="mini-card"><span>连续自炊</span><b>2 天</b></div>
+        </div>
+        <div class="insight">本周睡眠 ≥ 7h 的 4 天里，跑步都完成了。</div>
+      </section>
+    </div>
+
+    <div class="state-overlay state-empty" role="region" aria-label="空态">
+      <h2 class="state-title">今天还没有记录</h2>
+      <p>从一杯水，或者今晚的一顿饭开始。</p>
+      <button class="state-cta js-empty-record">记第一笔</button>
+    </div>
+    <div class="state-overlay state-loading" role="status" aria-live="polite" aria-label="加载中">
+      <div class="skeleton"><div></div><div></div><div></div><div></div></div>
+      <p>正在加载今日数据…</p>
+    </div>
+    <div class="state-overlay state-error" role="region" aria-label="错误">
+      <h2 class="state-title">网络连接失败</h2>
+      <p>刚才的记录没有同步。可以先离线记录，联网后自动补传。</p>
+      <button class="state-cta js-retry">重试</button>
+      <button class="btn-ghost js-offline-continue">离线记录</button>
+    </div>
+    <div class="offline-banner" role="status">离线 · 正在显示上次同步的数据</div>
+    <div class="complete-banner" role="status">今天 3 餐 · 全部目标已达标</div>
+
+    <nav class="harmony-bottomtab" data-component="bottomtab" data-variant="4" data-figma-node-id="52:17585" aria-label="主导航">
+      <div class="harmony-bottomtab__bar harmony-bottomtab__bar--4">
+        <div class="harmony-bottomtab__tabs">
+          <button class="harmony-bottomtab__tab harmony-bottomtab__tab--active" aria-pressed="true" data-view="today">
+            <span class="harmony-bottomtab__tab-icon" aria-hidden="true">&#xF0026;</span>
+            <span class="harmony-bottomtab__tab-label">今日</span>
+          </button>
+          <button class="harmony-bottomtab__tab" aria-pressed="false" data-view="recipes">
+            <span class="harmony-bottomtab__tab-icon" aria-hidden="true">&#xF08BF;</span>
+            <span class="harmony-bottomtab__tab-label">食谱</span>
+          </button>
+          <button class="harmony-bottomtab__tab" aria-pressed="false" data-view="shopping">
+            <span class="harmony-bottomtab__tab-icon" aria-hidden="true">&#xF0142;</span>
+            <span class="harmony-bottomtab__tab-label">采购</span>
+          </button>
+          <button class="harmony-bottomtab__tab" aria-pressed="false" data-view="stats">
+            <span class="harmony-bottomtab__tab-icon" aria-hidden="true">&#xF0670;</span>
+            <span class="harmony-bottomtab__tab-label">统计</span>
+          </button>
+        </div>
+      </div>
+      <div class="harmony-bottomtab__indicator"><div class="harmony-bottomtab__indicator-bar"></div></div>
+    </nav>
+  </div>
+
+  <div class="overlay" aria-hidden="true"></div>
+
+  <div class="sheet-wrap">
+    <div class="sheet" role="dialog" aria-modal="false" aria-label="记一笔">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2>记一笔</h2>
+        <button class="icon-btn js-close" aria-label="关闭"><span class="hm hm-16">&#xF0056;</span></button>
+      </div>
+
+      <div class="seg" role="tablist" aria-label="记录类型">
+        <button class="seg-btn" role="tab" data-tab="water" aria-selected="true">饮水</button>
+        <button class="seg-btn" role="tab" data-tab="sleep" aria-selected="false">睡眠</button>
+        <button class="seg-btn" role="tab" data-tab="workout" aria-selected="false">运动</button>
+        <button class="seg-btn" role="tab" data-tab="cook" aria-selected="false">自炊</button>
+      </div>
+
+      <div class="inline-confirm" role="status" aria-live="polite"><span class="js-inline-text"></span><button class="inline-undo js-inline-undo">撤销</button></div>
+
+      <div class="panel" data-panel="water" role="tabpanel" aria-label="饮水记录">
+        <div class="summary">已记 <b class="js-water-val">1.2</b> L · 目标 <span class="js-water-target">2 L</span></div>
+        <div class="chips">
+          <button class="chip" aria-pressed="false" data-value="200">200ml</button>
+          <button class="chip" aria-pressed="false" data-value="250">250ml</button>
+          <button class="chip" aria-pressed="false" data-value="500">500ml</button>
+          <button class="chip" aria-pressed="false" data-custom="ml">自定义</button>
+        </div>
+        <div class="custom-row"><input class="custom-input" type="number" min="1" max="2000" inputmode="numeric" placeholder="输入"><span>ml</span></div>
+        <div class="input-error js-error"></div>
+        <div class="meta-row"><span class="hm hm-14">&#xF03DD;</span>记录时间 · 现在 9:41</div>
+      </div>
+
+      <div class="panel" data-panel="sleep" role="tabpanel" aria-label="睡眠记录" hidden>
+        <div class="summary">昨晚 <b class="js-sleep-val">7h20m</b> · 目标 <span class="js-sleep-target">8 小时</span></div>
+        <div class="chips">
+          <button class="chip js-sleep-same" aria-pressed="false" data-same="true" data-value="7.3333" aria-label="同昨晚 7 小时 20 分">同昨晚</button>
+          <button class="chip" aria-pressed="false" data-value="8">8 小时</button>
+          <button class="chip" aria-pressed="false" data-value="7">7 小时</button>
+          <button class="chip" aria-pressed="false" data-custom="h">自定义</button>
+        </div>
+        <div class="custom-row"><input class="custom-input" type="number" min="0.5" max="14" step="0.5" inputmode="decimal" placeholder="输入"><span>小时</span></div>
+        <div class="input-error js-error"></div>
+        <div class="hint"><span class="hm hm-14">&#xF03DD;</span>与昨晚相差超过 30 分钟会二次确认</div>
+        <div class="meta-row"><span class="hm hm-14">&#xF03DD;</span>手环数据稍后接入</div>
+      </div>
+
+      <div class="panel" data-panel="workout" role="tabpanel" aria-label="运动记录" hidden>
+        <div class="summary">今天 <b class="js-workout-val">32</b> 分钟 · 目标 <span class="js-workout-target">30 分钟</span></div>
+        <div class="chips">
+          <button class="chip" aria-pressed="false" data-value="20">跑步 20</button>
+          <button class="chip" aria-pressed="false" data-value="30">跑步 30</button>
+          <button class="chip" aria-pressed="false" data-value="45">跑步 45</button>
+          <button class="chip" aria-pressed="false" data-custom="min">自定义</button>
+        </div>
+        <div class="custom-row"><input class="custom-input" type="number" min="1" max="300" inputmode="numeric" placeholder="输入"><span>分钟</span></div>
+        <div class="input-error js-error"></div>
+        <div class="meta-row"><span class="hm hm-14">&#xF03DD;</span>记录时间 · 现在 9:41</div>
+      </div>
+
+      <div class="panel" data-panel="cook" role="tabpanel" aria-label="自炊记录" hidden>
+        <div class="summary">今天 <b class="js-cook-val">1</b> 餐</div>
+        <div class="chips three">
+          <button class="chip" aria-pressed="false" data-value="1" data-meal="早饭">早饭</button>
+          <button class="chip" aria-pressed="false" data-value="1" data-meal="午饭">午饭</button>
+          <button class="chip" aria-pressed="false" data-value="1" data-meal="晚饭">晚饭</button>
+        </div>
+        <div class="meta-row"><span class="hm hm-14">&#xF0142;</span>关联食谱 · 番茄炒蛋</div>
+      </div>
+
+      <div class="sheet-actions">
+        <button class="btn-save js-save" disabled>选择一项</button>
+        <button class="btn-ghost js-close">再想想</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="cook-wrap">
+    <div class="cook-sheet" role="dialog" aria-modal="false" aria-label="开始做番茄炒蛋">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="cook-head">
+        <div>
+          <h2>开始做</h2>
+          <p>番茄炒蛋 · 15 分钟 · 2 人份</p>
+        </div>
+        <button class="icon-btn js-cook-close" aria-label="关闭"><span class="hm hm-16">&#xF0056;</span></button>
+      </div>
+      <div class="cook-ings js-cook-ings">食材：番茄 2 个 · 鸡蛋 3 个 · 小葱 1 把</div>
+      <div class="cook-step js-cook-step-label">第 1 步 / 5</div>
+      <h3 class="cook-step-title js-cook-step-title">备料</h3>
+      <p class="cook-step-desc js-cook-step-desc">番茄切块，鸡蛋打散；小葱切末。</p>
+      <div class="cook-meals js-cook-meals" hidden><span>记入</span><button class="cook-meal" data-meal="早饭">早饭</button><button class="cook-meal" data-meal="午饭">午饭</button><button class="cook-meal" data-meal="晚饭">晚饭</button></div>
+      <div class="cook-actions">
+        <button class="cook-primary js-cook-next">下一步</button>
+        <button class="btn-ghost js-cook-prev" disabled>上一步</button>
+        <button class="btn-ghost js-cook-close">退出</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="settings-wrap">
+    <div class="settings-sheet" role="dialog" aria-modal="false" aria-label="设置与帮助">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="settings-head">
+        <h2>设置与帮助</h2>
+        <button class="icon-btn js-settings-close" aria-label="关闭"><span class="hm hm-16">&#xF0056;</span></button>
+      </div>
+      <div class="goal-row">
+        <span class="goal-name">饮水目标</span>
+        <button class="stepper js-goal" data-goal="water" data-delta="-0.25" aria-label="减少饮水目标">−</button>
+        <span class="goal-value js-goal-value" data-goal="water">2 L</span>
+        <button class="stepper js-goal" data-goal="water" data-delta="0.25" aria-label="增加饮水目标">＋</button>
+      </div>
+      <div class="goal-row">
+        <span class="goal-name">睡眠目标</span>
+        <button class="stepper js-goal" data-goal="sleep" data-delta="-0.5" aria-label="减少睡眠目标">−</button>
+        <span class="goal-value js-goal-value" data-goal="sleep">8 小时</span>
+        <button class="stepper js-goal" data-goal="sleep" data-delta="0.5" aria-label="增加睡眠目标">＋</button>
+      </div>
+      <div class="goal-row">
+        <span class="goal-name">运动目标</span>
+        <button class="stepper js-goal" data-goal="workout" data-delta="-5" aria-label="减少运动目标">−</button>
+        <span class="goal-value js-goal-value" data-goal="workout">30 分钟</span>
+        <button class="stepper js-goal" data-goal="workout" data-delta="5" aria-label="增加运动目标">＋</button>
+      </div>
+      <div class="help-block">
+        <h3>规则</h3>
+        <ul>
+          <li>自炊按早/午/晚去重，一天最多三格。</li>
+          <li>连续天数按当天至少一餐自炊累计。</li>
+          <li>睡眠保存会覆盖昨晚记录，差异超过 30 分钟需二次确认。</li>
+        </ul>
+      </div>
+      <div class="settings-actions">
+        <button class="btn-ghost js-settings-close">返回</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" role="status" aria-live="polite"><span class="toast-text"></span><button class="toast-undo" hidden>撤销</button><button class="toast-redo" hidden>重做</button></div>
+</template>
+
+<script>
+(function () {
+  var tpl = document.getElementById('page-tpl');
+  var phones = Array.prototype.slice.call(document.querySelectorAll('.phone'));
+  phones.forEach(function (phone) { phone.appendChild(tpl.content.cloneNode(true)); });
+
+  function currentPhone(node) { return node.closest('.phone'); }
+  function stateOf(phone) {
+    if (!phone._state) phone._state = {
+      waterL: 1.2, sleepH: 7 + 20 / 60, workoutMin: 32, meals: ['早饭'],
+      goals: { water: 2, sleep: 8, workout: 30 },
+      shop: { checked: ['鸡蛋', '番茄', '食用油', '盐', '生抽', '大蒜'] },
+      log: [
+        { id: 1, time: '09:41', type: 'water', label: '饮水', sub: '250 ml', ml: 250 },
+        { id: 2, time: '昨晚', type: 'sleep', label: '睡眠', sub: '7h20m' }
+      ],
+      seq: 2
+    };
+    return phone._state;
+  }
+  function snapshot(phone) {
+    var s = stateOf(phone);
+    return {
+      waterL: s.waterL, sleepH: s.sleepH, workoutMin: s.workoutMin,
+      meals: s.meals.slice(), shop: s.shop.checked.slice(),
+      goals: { water: s.goals.water, sleep: s.goals.sleep, workout: s.goals.workout },
+      log: s.log.map(function (e) { return Object.assign({}, e); })
+    };
+  }
+  function fmtL(v) { return (Math.round(v * 100) / 100).toFixed(2).replace(/0+$/, '').replace(/\.$/, ''); }
+  function fmtSleep(v) { if (!(v > 0)) return '—'; var h = Math.floor(v), m = Math.round((v - h) * 60); return h + 'h' + (m < 10 ? '0' + m : m) + 'm'; }
+  function fmtSleepCN(v) { if (!(v > 0)) return '未记'; var h = Math.floor(v), m = Math.round((v - h) * 60); return h + ' 小时 ' + (m < 10 ? '0' + m : m) + ' 分'; }
+  function syncCook(phone) {
+    var s = stateOf(phone);
+    phone.querySelectorAll('.panel[data-panel="cook"] .chip').forEach(function (c) {
+      var meal = c.getAttribute('data-meal');
+      var done = s.meals.indexOf(meal) >= 0;
+      c.classList.toggle('is-done', done);
+      c.setAttribute('aria-disabled', done ? 'true' : 'false');
+      c.textContent = done ? meal + ' ✓' : meal;
+    });
+    phone.querySelectorAll('.js-cook-label').forEach(function (el) { el.textContent = ' 餐'; });
+    phone.querySelectorAll('.meal-pill').forEach(function (p) {
+      var done = s.meals.indexOf(p.getAttribute('data-meal')) >= 0;
+      p.classList.toggle('is-done', done);
+      p.setAttribute('aria-pressed', done ? 'true' : 'false');
+    });
+  }
+  function syncShop(phone) {
+    var s = stateOf(phone);
+    var rows = phone.querySelectorAll('.shop-item, .shop-row');
+    var names = {};
+    rows.forEach(function (it) {
+      var name = it.getAttribute('data-item');
+      names[name] = true;
+      var on = s.shop.checked.indexOf(name) >= 0;
+      var recent = phone._recentCheck === name;
+      it.setAttribute('aria-checked', on ? 'true' : 'false');
+      if (it.classList.contains('shop-item')) {
+        it.classList.toggle('is-bought', on && !recent);
+        it.classList.toggle('just-checked', on && recent);
+      }
+      var qtyEl = it.querySelector('.shop-item-qty');
+      var qty = qtyEl ? qtyEl.textContent : '';
+      it.setAttribute('aria-label', name + '，' + qty + '，' + (on ? '已买' : '待买'));
+    });
+    var checked = s.shop.checked.length;
+    var total = Object.keys(names).length;
+    var missing = total - checked;
+    phone.querySelectorAll('.js-shop-count').forEach(function (b) { b.textContent = checked + '/' + total; });
+    phone.querySelectorAll('.js-shop-missing').forEach(function (b) {
+      b.textContent = missing > 0 ? '还差 ' + missing + ' 样' : '已备齐';
+      b.style.color = missing > 0 ? '' : 'var(--run)';
+    });
+    phone.querySelectorAll('.js-shopping-pending').forEach(function (b) { b.textContent = '待买 ' + missing; });
+    phone.querySelectorAll('.js-shopping-bought').forEach(function (b) { b.textContent = String(checked); });
+    phone.querySelectorAll('.js-start-label').forEach(function (l) { l.textContent = missing > 0 ? '去采购' : '开始做'; });
+    phone.querySelectorAll('.js-start').forEach(function (b) { b.setAttribute('aria-label', missing > 0 ? '去采购清单，还差 ' + missing + ' 样' : '开始做番茄炒蛋'); });
+  }
+  function syncGoals(phone) {
+    var s = stateOf(phone);
+    var goals = s.goals;
+    var pairs = { water: s.waterL, sleep: s.sleepH, workout: s.workoutMin };
+    ['water', 'sleep', 'workout'].forEach(function (type) {
+      var pct = Math.min(100, (pairs[type] / goals[type]) * 100);
+      phone.querySelectorAll('.js-' + type + '-goalbar').forEach(function (b) { b.style.width = pct + '%'; });
+      var done = pairs[type] >= goals[type];
+      phone.querySelectorAll('.stat[data-type="' + type + '"]').forEach(function (st) { st.classList.toggle('is-achieved', done); });
+      phone.querySelectorAll('.js-' + type + '-goal').forEach(function (g) { g.textContent = done ? '已达标' : '目标 ' + (type === 'water' ? goals.water + ' L' : goals[type] + (type === 'sleep' ? ' 小时' : ' 分钟')); });
+    });
+    phone.querySelectorAll('.stat[data-type="water"]').forEach(function (b) { b.setAttribute('aria-label', '记饮水，已记 ' + fmtL(s.waterL) + ' 升，目标 ' + goals.water + ' 升'); });
+    phone.querySelectorAll('.stat[data-type="sleep"]').forEach(function (b) { b.setAttribute('aria-label', '记睡眠，昨晚 ' + fmtSleep(s.sleepH) + '，目标 ' + goals.sleep + ' 小时'); });
+    phone.querySelectorAll('.stat[data-type="workout"]').forEach(function (b) { b.setAttribute('aria-label', '记运动，今天 ' + Math.round(s.workoutMin) + ' 分钟，目标 ' + goals.workout + ' 分钟'); });
+    phone.querySelectorAll('.js-water-target').forEach(function (t) { t.textContent = goals.water + ' L'; });
+    phone.querySelectorAll('.js-sleep-target').forEach(function (t) { t.textContent = goals.sleep + ' 小时'; });
+    phone.querySelectorAll('.js-workout-target').forEach(function (t) { t.textContent = goals.workout + ' 分钟'; });
+    phone.querySelectorAll('.js-goal-value').forEach(function (v) {
+      var g = v.getAttribute('data-goal');
+      v.textContent = g === 'water' ? goals.water + ' L' : g === 'sleep' ? goals.sleep + ' 小时' : goals.workout + ' 分钟';
+    });
+  }
+  function syncSleepChip(phone) {
+    var s = stateOf(phone);
+    phone.querySelectorAll('.js-sleep-same').forEach(function (chip) {
+      chip.setAttribute('aria-label', '同昨晚 ' + fmtSleep(s.sleepH));
+      chip.setAttribute('data-value', String(s.sleepH));
+    });
+  }
+  function renderLog(phone) {
+    var s = stateOf(phone);
+    var card = phone.querySelector('.log-card');
+    if (!card) return;
+    card.innerHTML = s.log.map(function (e) {
+      return '<div class="log-item">' +
+        '<span class="log-time">' + e.time + '</span>' +
+        '<span class="log-main">' + e.label + ' <small>' + e.sub + '</small></span>' +
+        '<span class="log-actions">' +
+          '<button class="log-btn js-log-edit" data-id="' + e.id + '" data-type="' + e.type + '" aria-label="编辑' + e.label + '记录"><span class="hm hm-16">&#xF05AF;</span></button>' +
+          '<button class="log-btn js-log-delete" data-id="' + e.id + '" data-type="' + e.type + '" aria-label="删除' + e.label + '记录"><span class="hm hm-16">&#xF0001;</span></button>' +
+        '</span></div>';
+    }).join('');
+  }
+  function paint(phone) {
+    var s = stateOf(phone);
+    phone.querySelectorAll('.js-water-val').forEach(function (b) { b.textContent = fmtL(s.waterL); });
+    phone.querySelectorAll('.js-sleep-val').forEach(function (b) { b.textContent = fmtSleep(s.sleepH); });
+    phone.querySelectorAll('.js-workout-val').forEach(function (b) { b.textContent = String(Math.round(s.workoutMin)); });
+    phone.querySelectorAll('.js-cook-val').forEach(function (b) { b.textContent = String(s.meals.length); });
+    syncCook(phone);
+    syncSleepChip(phone);
+    syncShop(phone);
+    syncGoals(phone);
+    renderLog(phone);
+    updateLogCount(phone);
+  }
+  function filterRecipes(phone) {
+    var q = (phone._recipeQuery || '').trim();
+    var filter = phone._recipeFilter || 'all';
+    var shown = 0;
+    phone.querySelectorAll('.recipe-card').forEach(function (card) {
+      var title = card.querySelector('.recipe-title').textContent;
+      var tags = card.getAttribute('data-tags') || '';
+      var ings = card.getAttribute('data-ingredients') || '';
+      var okText = !q || title.indexOf(q) >= 0 || ings.indexOf(q) >= 0;
+      var okTag = filter === 'all' || tags.indexOf(filter) >= 0;
+      var on = okText && okTag;
+      card.hidden = !on;
+      if (on) shown++;
+    });
+    phone.querySelectorAll('.js-recipe-count').forEach(function (el) { el.textContent = shown + ' 道'; });
+    phone.querySelectorAll('.js-recipe-empty').forEach(function (el) { el.hidden = shown > 0; });
+  }
+  function updateLogCount(phone) {
+    var n = stateOf(phone).log.length;
+    phone.querySelectorAll('.js-log-count').forEach(function (b) { b.textContent = n; });
+  }
+  function addLog(phone, entry) {
+    var s = stateOf(phone);
+    s.seq += 1;
+    entry.id = s.seq;
+    entry.time = '现在';
+    s.log.unshift(entry);
+  }
+  function upsertSleepLog(phone, v) {
+    var s = stateOf(phone);
+    var found = null;
+    s.log.forEach(function (e) { if (e.type === 'sleep') found = e; });
+    if (found) found.sub = fmtSleep(v);
+    else addLog(phone, { type: 'sleep', label: '睡眠', sub: fmtSleep(v) });
+  }
+  function clearError(phone) {
+    phone.querySelectorAll('.panel:not([hidden]) .js-error').forEach(function (el) { el.classList.remove('show'); el.textContent = ''; });
+  }
+  function showError(phone, msg) {
+    var el = phone.querySelector('.panel:not([hidden]) .js-error');
+    if (el) { el.textContent = msg; el.classList.add('show'); }
+  }
+  function validate(type, v) {
+    if (type === 'water' && (v < 1 || v > 2000)) return '饮水需在 1–2000 ml';
+    if (type === 'sleep' && (v < 0.5 || v > 14)) return '睡眠需在 0.5–14 小时';
+    if (type === 'workout' && (v < 1 || v > 300)) return '运动需在 1–300 分钟';
+    return '';
+  }
+  function activePanel(phone) { return phone.querySelector('.panel:not([hidden])'); }
+  function selectedChip(phone) {
+    var panel = activePanel(phone);
+    return panel ? panel.querySelector('.chip[aria-pressed="true"]') : null;
+  }
+  function updateSave(phone) {
+    var btn = phone.querySelector('.js-save');
+    var chip = selectedChip(phone);
+    var panel = activePanel(phone);
+    var input = panel ? panel.querySelector('.custom-input') : null;
+    var type = panel ? panel.getAttribute('data-panel') : 'water';
+    var ok = false;
+    if (chip) ok = chip.hasAttribute('data-custom') ? !!(input && parseFloat(input.value) > 0) : true;
+    btn.disabled = !ok;
+    if (!ok) { btn.textContent = '选择一项'; return; }
+    var v = chip.hasAttribute('data-custom') ? parseFloat(input.value) : parseFloat(chip.getAttribute('data-value'));
+    var s = stateOf(phone);
+    if (type === 'water') btn.textContent = (phone._editId ? '更新为 +' : '记下 +') + v + ' ml';
+    else if (type === 'sleep') {
+      if (Math.abs(v - s.sleepH) < 0.01) btn.textContent = '确认睡眠 ' + fmtSleep(v);
+      else if (phone._sleepConfirmFor && Math.abs(phone._sleepConfirmFor - v) < 0.01) btn.textContent = '再点一次确认覆盖';
+      else btn.textContent = '覆盖 ' + fmtSleep(s.sleepH) + ' → ' + fmtSleep(v);
+    }
+    else if (type === 'workout') btn.textContent = (phone._editId ? '更新为 +' : '记下 +') + v + ' 分钟';
+    else btn.textContent = '记下' + (chip.getAttribute('data-meal') || '');
+  }
+  function preselectDefault(phone, tab) {
+    var panel = phone.querySelector('.panel[data-panel="' + tab + '"]');
+    if (!panel) return;
+    if (panel.querySelector('.chip[aria-pressed="true"]')) return;
+    var chip = null;
+    if (tab === 'water') chip = panel.querySelector('.chip[data-value="250"]') || panel.querySelector('.chip:not([data-custom])');
+    else if (tab === 'sleep') chip = panel.querySelector('.js-sleep-same');
+    else if (tab === 'workout') chip = panel.querySelector('.chip[data-value="30"]') || panel.querySelector('.chip:not([data-custom])');
+    else if (tab === 'cook') chip = panel.querySelector('.chip[data-meal]:not(.is-done)');
+    if (chip) chip.setAttribute('aria-pressed', 'true');
+    updateSave(phone);
+  }
+  function selectTab(phone, tab) {
+    phone._sleepConfirmFor = null;
+    phone.querySelectorAll('.seg-btn').forEach(function (b) {
+      var on = b.getAttribute('data-tab') === tab;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
+    phone.querySelectorAll('.panel').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== tab; });
+    preselectDefault(phone, tab);
+    updateSave(phone);
+  }
+  function openSheet(phone, tab, opts) {
+    phone._editId = opts && opts.editId ? opts.editId : null;
+    phone._opener = document.activeElement && document.activeElement.closest('.phone') === phone ? document.activeElement : null;
+    phone.classList.add('sheet-open');
+    phone._lastType = tab || 'water';
+    var frame = phone.querySelector('.page-frame');
+    if (frame) frame.inert = true;
+    var wrap = phone.querySelector('.sheet-wrap');
+    if (wrap) wrap.inert = false;
+    var sheet = phone.querySelector('.sheet');
+    if (sheet) sheet.setAttribute('aria-modal', 'true');
+    var title = phone.querySelector('.sheet-head h2');
+    if (title) title.setAttribute('tabindex', '-1');
+    selectTab(phone, tab || 'water');
+    if (phone._editId) {
+      var entry = null;
+      stateOf(phone).log.forEach(function (e) { if (e.id === phone._editId) entry = e; });
+      if (entry) {
+        var panel = activePanel(phone);
+        var chipMatch = null;
+        panel.querySelectorAll('.chip').forEach(function (c) {
+          if (String(c.getAttribute('data-value')) === String(entry.ml || entry.min || entry.type === 'sleep' ? (entry.type === 'sleep' ? stateOf(phone).sleepH : '') : '')) chipMatch = c;
+        });
+        if (!chipMatch) {
+          panel.querySelectorAll('.chip').forEach(function (c) { if (c.hasAttribute('data-custom')) chipMatch = c; });
+          if (chipMatch) {
+            var row = panel.querySelector('.custom-row');
+            if (row) row.classList.add('on');
+            var inp = panel.querySelector('.custom-input');
+            if (inp) inp.value = entry.ml || entry.min || '';
+          }
+        }
+        if (chipMatch) { panel.querySelectorAll('.chip').forEach(function (c) { c.setAttribute('aria-pressed', c === chipMatch ? 'true' : 'false'); }); }
+        updateSave(phone);
+      }
+    }
+    if (!opts || !opts.silent) setTimeout(function () { if (title) title.focus({ preventScroll: true }); }, 120);
+  }
+  var COOK_STEPS = [
+    { t: '备料', d: '番茄切块，鸡蛋打散；小葱切末。' },
+    { t: '炒蛋', d: '热锅下油，倒入蛋液，凝固后盛出。' },
+    { t: '炒番茄', d: '番茄下锅炒出汁，加少许盐。' },
+    { t: '合炒', d: '鸡蛋回锅，与番茄翻匀。' },
+    { t: '装盘', d: '撒上小葱，出锅。' }
+  ];
+  function setCookStep(phone, n) {
+    var step = (phone._cookSteps || COOK_STEPS)[n - 1];
+    phone._cookStep = n;
+    var steps = { '番茄炒蛋': COOK_STEPS, '青椒土豆丝': [ { t: '备料', d: '土豆切丝泡水，青椒切丝。' }, { t: '热油', d: '热锅下油，爆香蒜末。' }, { t: '炒土豆丝', d: '大火快炒土豆丝至断生。' }, { t: '下青椒', d: '加入青椒丝，盐、醋调味。' }, { t: '出锅', d: '翻炒均匀，出锅装盘。' } ], '蒜蓉西兰花': [ { t: '备料', d: '西兰花切小朵，蒜切末。' }, { t: '焯水', d: '水开下西兰花，焯 1 分钟后捞出。' }, { t: '爆香', d: '热油下蒜末炒香。' }, { t: '翻炒', d: '下西兰花，盐、蚝油翻匀。' }, { t: '出锅', d: '装盘。' } ] }[phone._cookRecipe || '番茄炒蛋'] || COOK_STEPS;
+    phone._cookSteps = steps;
+    var step2 = steps[n - 1];
+    phone.querySelector('.js-cook-step-label').textContent = '第 ' + n + ' 步 / ' + steps.length;
+    phone.querySelector('.js-cook-step-title').textContent = step.t;
+    phone.querySelector('.js-cook-step-desc').textContent = step.d;
+    phone.querySelector('.js-cook-next').textContent = n < (phone._cookSteps || COOK_STEPS).length ? '下一步' : '完成';
+    var mealsRow = phone.querySelector('.js-cook-meals');
+    if (mealsRow) mealsRow.hidden = n < (phone._cookSteps || COOK_STEPS).length;
+    var prevBtn = phone.querySelector('.js-cook-prev');
+    if (prevBtn) prevBtn.disabled = n <= 1;
+  }
+  function openCook(phone, recipeName) {
+    phone._opener = document.activeElement && document.activeElement.closest('.phone') === phone ? document.activeElement : null;
+    phone.classList.add('cook-open');
+    phone._lastType = phone._lastType || 'water';
+    var frame = phone.querySelector('.page-frame');
+    if (frame) frame.inert = true;
+    var cookWrap = phone.querySelector('.cook-wrap');
+    if (cookWrap) cookWrap.inert = false;
+    var cook = phone.querySelector('.cook-sheet');
+    if (cook) {
+      var recipe = recipeName || '番茄炒蛋';
+      var meta = { '番茄炒蛋': '15 分钟 · 2 人份', '青椒土豆丝': '12 分钟 · 2 人份', '蒜蓉西兰花': '10 分钟 · 2 人份' }[recipe] || '15 分钟 · 2 人份';
+      cook.querySelector('.cook-head p').textContent = recipe + ' · ' + meta;
+      var ingsMap = { '番茄炒蛋': '番茄 2 个 · 鸡蛋 3 个 · 小葱 1 把', '青椒土豆丝': '土豆 2 个 · 青椒 2 个 · 醋 1 勺', '蒜蓉西兰花': '西兰花 1 颗 · 大蒜 3 瓣 · 蚝油 1 勺' };
+      var ingsEl = cook.querySelector('.js-cook-ings');
+      if (ingsEl) ingsEl.textContent = '食材：' + (ingsMap[recipe] || ingsMap['番茄炒蛋']);
+      phone._cookRecipe = recipe;
+      cook.setAttribute('aria-modal', 'true');
+      var title = cook.querySelector('h2');
+      if (title) title.setAttribute('tabindex', '-1');
+      setCookStep(phone, 1);
+      setTimeout(function () { if (title) title.focus({ preventScroll: true }); }, 120);
+    }
+  }
+  function closeCook(phone) {
+    phone.classList.remove('cook-open');
+    var frame = phone.querySelector('.page-frame');
+    if (frame) frame.inert = false;
+    var cook = phone.querySelector('.cook-sheet');
+    if (cook) cook.setAttribute('aria-modal', 'false');
+    var cookWrap = phone.querySelector('.cook-wrap');
+    if (cookWrap) cookWrap.inert = true;
+    var opener = phone._opener;
+    if (opener && typeof opener.focus === 'function') setTimeout(function () { opener.focus({ preventScroll: true }); }, 30);
+  }
+  function openSettings(phone) {
+    phone._opener = document.activeElement && document.activeElement.closest('.phone') === phone ? document.activeElement : null;
+    phone.classList.add('settings-open');
+    var frame = phone.querySelector('.page-frame');
+    if (frame) frame.inert = true;
+    var wrap = phone.querySelector('.settings-wrap');
+    if (wrap) wrap.inert = false;
+    var sheet = phone.querySelector('.settings-sheet');
+    if (sheet) {
+      sheet.setAttribute('aria-modal', 'true');
+      var title = sheet.querySelector('h2');
+      if (title) { title.setAttribute('tabindex', '-1'); setTimeout(function () { title.focus({ preventScroll: true }); }, 120); }
+    }
+  }
+  function closeSettings(phone) {
+    phone.classList.remove('settings-open');
+    var frame = phone.querySelector('.page-frame');
+    if (frame) frame.inert = false;
+    var wrap = phone.querySelector('.settings-wrap');
+    if (wrap) wrap.inert = true;
+    var sheet = phone.querySelector('.settings-sheet');
+    if (sheet) sheet.setAttribute('aria-modal', 'false');
+    var opener = phone._opener;
+    if (opener && typeof opener.focus === 'function') setTimeout(function () { opener.focus({ preventScroll: true }); }, 30);
+  }
+  function closeSheet(phone) {
+    phone._editId = null;
+    clearInline(phone);
+    phone.classList.remove('sheet-open');
+    var frame = phone.querySelector('.page-frame');
+    if (frame) frame.inert = false;
+    var wrap = phone.querySelector('.sheet-wrap');
+    if (wrap) wrap.inert = true;
+    var sheet = phone.querySelector('.sheet');
+    if (sheet) sheet.setAttribute('aria-modal', 'false');
+    var opener = phone._opener;
+    if (opener && typeof opener.focus === 'function') {
+      setTimeout(function () { opener.focus({ preventScroll: true }); }, 30);
+    }
+  }
+  function clearSelection(phone) {
+    var panel = activePanel(phone);
+    if (!panel) return;
+    panel.querySelectorAll('.chip').forEach(function (c) { c.setAttribute('aria-pressed', 'false'); });
+    var row = panel.querySelector('.custom-row');
+    if (row) row.classList.remove('on');
+    var input = panel.querySelector('.custom-input');
+    if (input) input.value = '';
+    preselectDefault(phone, panel.getAttribute('data-panel'));
+    updateSave(phone);
+  }
+  function toast(phone, text, undoable, redoable) {
+    var t = phone.querySelector('.toast');
+    t.querySelector('.toast-text').textContent = text;
+    t.querySelector('.toast-undo').hidden = !undoable;
+    t.querySelector('.toast-redo').hidden = !redoable;
+    t.classList.add('show');
+    clearTimeout(phone._toastTimer);
+    phone._toastTimer = setTimeout(function () { t.classList.remove('show'); }, (undoable || redoable) ? 8000 : 1800);
+  }
+  function remember(phone) {
+    if (!phone._undoStack) phone._undoStack = [];
+    phone._undoStack.push(snapshot(phone));
+    phone._redoStack = [];
+  }
+  function restoreState(phone, u) {
+    var s = stateOf(phone);
+    s.waterL = u.waterL; s.sleepH = u.sleepH; s.workoutMin = u.workoutMin;
+    s.meals = u.meals.slice(); s.shop.checked = u.shop.slice();
+    s.goals = { water: u.goals.water, sleep: u.goals.sleep, workout: u.goals.workout };
+    s.log = u.log.map(function (e) { return Object.assign({}, e); });
+    phone._recentCheck = null;
+    clearTimeout(phone._shopTimer);
+  }
+  function redoLast(phone) {
+    if (!phone._redoStack || !phone._redoStack.length) return;
+    if (!phone._undoStack) phone._undoStack = [];
+    phone._undoStack.push(snapshot(phone));
+    restoreState(phone, phone._redoStack.pop());
+    clearInline(phone);
+    paint(phone);
+    toast(phone, '已重做', phone._undoStack.length > 0, phone._redoStack.length > 0);
+  }
+  function clearInline(phone) {
+    var box = phone.querySelector('.inline-confirm');
+    if (box) box.classList.remove('show');
+    clearTimeout(phone._inlineTimer);
+  }
+  function inlineConfirm(phone, text) {
+    var box = phone.querySelector('.inline-confirm');
+    if (!box) return;
+    box.querySelector('.js-inline-text').textContent = text;
+    box.classList.add('show');
+    clearTimeout(phone._inlineTimer);
+    phone._inlineTimer = setTimeout(function () { box.classList.remove('show'); }, 2500);
+  }
+  function undoLast(phone) {
+    if (!phone._undoStack || !phone._undoStack.length) return;
+    if (!phone._redoStack) phone._redoStack = [];
+    phone._redoStack.push(snapshot(phone));
+    restoreState(phone, phone._undoStack.pop());
+    clearInline(phone);
+    paint(phone);
+    toast(phone, '已撤销', phone._undoStack.length > 0, phone._redoStack.length > 0);
+  }
+  function saveEntry(phone) {
+    var chip = selectedChip(phone);
+    var panel = activePanel(phone);
+    var type = panel.getAttribute('data-panel');
+    var input = panel.querySelector('.custom-input');
+    var s = stateOf(phone);
+    if (type === 'cook') {
+      var meal = chip.getAttribute('data-meal');
+      if (s.meals.indexOf(meal) >= 0) { toast(phone, meal + '已经记过了', false); return; }
+      remember(phone);
+      s.meals.push(meal);
+      addLog(phone, { type: 'cook', label: meal, sub: '自炊', meal: meal });
+      resetDemo(phone);
+      inlineConfirm(phone, '已记下 · ' + meal);
+      paint(phone);
+      clearSelection(phone);
+      return;
+    }
+    var v = chip.hasAttribute('data-custom') ? parseFloat(input.value) : parseFloat(chip.getAttribute('data-value'));
+    var err = validate(type, v);
+    if (err) { showError(phone, err); inlineConfirm(phone, err); return; }
+    clearError(phone);
+    if (type === 'sleep' && Math.abs(v - s.sleepH) > 0.5 && Math.abs((phone._sleepConfirmFor || -1) - v) > 0.01) {
+      phone._sleepConfirmFor = v;
+      updateSave(phone);
+      inlineConfirm(phone, '差异超过 30 分钟 · 再点一次确认覆盖');
+      return;
+    }
+    if (type === 'sleep') phone._sleepConfirmFor = null;
+    remember(phone);
+    resetDemo(phone);
+    var editEntry = null;
+    if (phone._editId) { s.log.forEach(function (e) { if (e.id === phone._editId) editEntry = e; }); }
+    if (type === 'water') {
+      if (editEntry) {
+        s.waterL += (v - (editEntry.ml || 0)) / 1000;
+        editEntry.ml = v; editEntry.sub = '+' + v + ' ml';
+        inlineConfirm(phone, '已更新 · 饮水 ' + v + ' ml');
+      } else {
+        s.waterL += v / 1000;
+        addLog(phone, { type: 'water', label: '饮水', sub: '+' + v + ' ml', ml: v });
+        inlineConfirm(phone, '已记下 · 饮水 +' + v + ' ml');
+      }
+      phone._editId = null;
+    } else if (type === 'sleep') {
+      phone._editId = null;
+      var prev = s.sleepH; s.sleepH = v; upsertSleepLog(phone, v);
+      inlineConfirm(phone, Math.abs(v - prev) < 0.01 ? '已确认 · 睡眠 ' + fmtSleep(v) : '已覆盖 · ' + fmtSleep(prev) + ' → ' + fmtSleep(v));
+    } else if (type === 'workout') {
+      if (editEntry) {
+        s.workoutMin += v - (editEntry.min || 0);
+        editEntry.min = v; editEntry.sub = '+' + v + ' 分钟';
+        inlineConfirm(phone, '已更新 · 跑步 ' + v + ' 分钟');
+      } else {
+        s.workoutMin += v;
+        addLog(phone, { type: 'workout', label: '跑步', sub: '+' + v + ' 分钟', min: v });
+        inlineConfirm(phone, '已记下 · 跑步 +' + v + ' 分钟');
+      }
+      phone._editId = null;
+    }
+    paint(phone);
+    clearSelection(phone);
+  }
+
+  function closeAllLayers(phone) {
+    if (phone.classList.contains('sheet-open')) closeSheet(phone);
+    if (phone.classList.contains('cook-open')) closeCook(phone);
+    if (phone.classList.contains('settings-open')) closeSettings(phone);
+  }
+  function resetDemo(phone) {
+    if (phone._preDemo) { phone._preDemo = null; }
+    phone.removeAttribute('data-state');
+    var content = phone.querySelector('.content');
+    if (content) content.inert = false;
+    document.querySelectorAll('.state-btn').forEach(function (b) { b.classList.toggle('is-on', b.getAttribute('data-state') === 'default'); });
+  }
+  function applyState(state) {
+    document.querySelectorAll('.state-btn').forEach(function (b) { b.classList.toggle('is-on', b.getAttribute('data-state') === state); });
+    phones.forEach(function (phone) {
+      if (state === 'dark') { phone.classList.toggle('theme-dark'); return; }
+      closeAllLayers(phone);
+      var cur = phone.getAttribute('data-state') || 'default';
+      if (state === 'default') {
+        phone.classList.remove('theme-dark');
+        phone.removeAttribute('data-state');
+        if (phone._preDemo) { restoreState(phone, phone._preDemo); phone._preDemo = null; paint(phone); }
+        var c0 = phone.querySelector('.content');
+        if (c0) c0.inert = false;
+        return;
+      }
+      if (cur !== state && phone._preDemo) {
+        restoreState(phone, phone._preDemo); phone._preDemo = null; paint(phone);
+      }
+      if (state === 'empty' && cur !== 'empty') {
+        phone._preDemo = snapshot(phone);
+        var se = stateOf(phone);
+        se.waterL = 0; se.sleepH = 0; se.workoutMin = 0; se.meals = []; se.log = []; se.shop.checked = [];
+        paint(phone);
+      } else if (state === 'complete' && cur !== 'complete') {
+        phone._preDemo = snapshot(phone);
+        var sc = stateOf(phone);
+        sc.meals = ['早饭', '午饭', '晚饭'];
+        sc.waterL = sc.goals.water; sc.sleepH = sc.goals.sleep; sc.workoutMin = sc.goals.workout;
+        var allNames = [];
+        phone.querySelectorAll('.shop-item').forEach(function (it) { allNames.push(it.getAttribute('data-item')); });
+        sc.shop.checked = allNames;
+        sc.seq = 5;
+        sc.log = [
+          { id: 1, time: '今晚', type: 'sleep', label: '睡眠', sub: '8h00m' },
+          { id: 2, time: '08:10', type: 'cook', label: '早饭', sub: '自炊', meal: '早饭' },
+          { id: 3, time: '12:30', type: 'cook', label: '午饭', sub: '自炊', meal: '午饭' },
+          { id: 4, time: '19:00', type: 'cook', label: '晚饭', sub: '自炊', meal: '晚饭' },
+          { id: 5, time: '现在', type: 'water', label: '饮水', sub: '+2000 ml', ml: 2000 }
+        ];
+        paint(phone);
+      }
+      var content = phone.querySelector('.content');
+      if (content) content.inert = (state === 'empty' || state === 'loading' || state === 'error');
+      phone.setAttribute('data-state', state);
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    var stateBtn = e.target.closest('.state-btn');
+    if (stateBtn) { applyState(stateBtn.getAttribute('data-state')); return; }
+    var phone = currentPhone(e.target);
+    if (!phone) return;
+
+    if (e.target.closest('.js-empty-record')) { openSheet(phone, 'water'); return; }
+    if (e.target.closest('.js-offline-continue')) { applyState('offline'); return; }
+    if (e.target.closest('.js-retry')) {
+      phone.removeAttribute('data-state');
+      var content = phone.querySelector('.content');
+      if (content) content.inert = false;
+      document.querySelectorAll('.state-btn').forEach(function (b) { b.classList.toggle('is-on', b.getAttribute('data-state') === 'default'); });
+      toast(phone, '已重试 · 数据已同步', false);
+      return;
+    }
+    if (e.target.closest('.toast-undo')) { undoLast(phone); return; }
+    if (e.target.closest('.js-inline-undo')) { undoLast(phone); return; }
+    if (e.target.closest('.js-quick-water')) {
+      remember(phone);
+      stateOf(phone).waterL += 0.25;
+      addLog(phone, { type: 'water', label: '饮水', sub: '+250 ml', ml: 250 });
+      resetDemo(phone);
+      paint(phone);
+      toast(phone, '已记下 · 饮水 +250 ml', true);
+      return;
+    }
+    if (e.target.closest('.toast-redo')) { redoLast(phone); return; }
+    if (e.target.closest('.js-open')) { openSheet(phone, phone._lastType || 'water'); return; }
+    if (e.target.closest('.js-settings')) { openSettings(phone); return; }
+    if (e.target.closest('.js-settings-close')) { closeSettings(phone); return; }
+    if (e.target.closest('.js-goal')) {
+      var gbtn = e.target.closest('.js-goal');
+      var goal = gbtn.getAttribute('data-goal');
+      var delta = parseFloat(gbtn.getAttribute('data-delta'));
+      var st = stateOf(phone);
+      var bounds = { water: [0.5, 5], sleep: [4, 12], workout: [10, 120] };
+      var next = st.goals[goal] + delta;
+      next = Math.max(bounds[goal][0], Math.min(bounds[goal][1], next));
+      st.goals[goal] = next;
+      paint(phone);
+      toast(phone, ({ water: '饮水目标 ', sleep: '睡眠目标 ', workout: '运动目标 ' }[goal]) + (goal === 'water' ? next + ' L' : goal === 'sleep' ? next + ' 小时' : next + ' 分钟'), false);
+      return;
+    }
+    var stat = e.target.closest('.stat');
+    if (stat) { openSheet(phone, stat.getAttribute('data-type')); return; }
+    if (e.target.closest('.js-close')) { closeSheet(phone); return; }
+    if (e.target.closest('.overlay')) {
+      if (phone.classList.contains('settings-open')) closeSettings(phone);
+      else if (phone.classList.contains('cook-open')) closeCook(phone);
+      else closeSheet(phone);
+      return;
+    }
+    if (e.target.closest('.js-cook-close')) { closeCook(phone); return; }
+    if (e.target.closest('.js-cook-prev')) { if (phone._cookStep > 1) setCookStep(phone, phone._cookStep - 1); return; }
+    var cookMeal = e.target.closest('.cook-meal');
+    if (cookMeal) {
+      var st2 = stateOf(phone);
+      var m2 = cookMeal.getAttribute('data-meal');
+      if (st2.meals.indexOf(m2) >= 0) { toast(phone, m2 + '已经记过了', false); return; }
+      remember(phone); st2.meals.push(m2);
+      addLog(phone, { type: 'cook', label: m2, sub: '自炊', meal: m2 });
+      resetDemo(phone); paint(phone);
+      toast(phone, '完成 · 已记 ' + m2, true);
+      closeCook(phone);
+      return;
+    }
+    if (e.target.closest('.js-cook-next')) {
+      if (phone._cookStep < (phone._cookSteps || COOK_STEPS).length) { setCookStep(phone, phone._cookStep + 1); return; }
+      var st = stateOf(phone);
+      var done = ['早饭', '午饭', '晚饭'].filter(function (m) { return st.meals.indexOf(m) < 0; });
+      if (!done.length) { toast(phone, '三餐都已记下'); closeCook(phone); return; }
+      var mealsRow = phone.querySelector('.js-cook-meals');
+      if (mealsRow) mealsRow.hidden = false;
+      toast(phone, '选一餐记入', false);
+      return;
+    }
+    if (e.target.closest('.js-save')) { saveEntry(phone); return; }
+    if (e.target.closest('.js-start')) {
+      var missing = phone.querySelectorAll('.shop-item[aria-checked="false"]').length;
+      var card = phone.querySelector('.shop-card');
+      if (missing > 0) {
+        var shopTab = phone.querySelector('[data-view="shopping"]');
+        if (shopTab) shopTab.click();
+        toast(phone, '还差 ' + missing + ' 样 · 勾选后再开始');
+      } else {
+        openCook(phone);
+      }
+      return;
+    }
+    var mealPill = e.target.closest('.meal-pill');
+    if (mealPill) {
+      var meal = mealPill.getAttribute('data-meal');
+      var st = stateOf(phone);
+      if (st.meals.indexOf(meal) >= 0) { toast(phone, meal + '已经记过了', false); return; }
+      remember(phone);
+      st.meals.push(meal);
+      addLog(phone, { type: 'cook', label: meal, sub: '自炊', meal: meal });
+      paint(phone);
+      toast(phone, '已记下 · ' + meal, true);
+      return;
+    }
+    var shopToggle = e.target.closest('.js-shop-toggle');
+    if (shopToggle) {
+      var shopCard = phone.querySelector('.shop-card');
+      var expanded = shopCard.classList.toggle('shop-expanded');
+      shopToggle.classList.toggle('is-expanded', expanded);
+      return;
+    }
+    var shopItem = e.target.closest('.shop-item, .shop-row');
+    if (shopItem) {
+      var name = shopItem.getAttribute('data-item');
+      var st = stateOf(phone);
+      var idx = st.shop.checked.indexOf(name);
+      remember(phone);
+      if (idx < 0) {
+        st.shop.checked.push(name);
+        phone._recentCheck = name;
+        clearTimeout(phone._shopTimer);
+        phone._shopTimer = setTimeout(function () { phone._recentCheck = null; paint(phone); }, 3000);
+      } else {
+        st.shop.checked.splice(idx, 1);
+        phone._recentCheck = null;
+      }
+      if (shopItem.classList.contains('shop-row')) {
+        var pendingList = phone.querySelector('.js-pending-list');
+        var boughtList = phone.querySelector('.js-bought-list');
+        if (pendingList && boughtList) (idx < 0 ? boughtList : pendingList).appendChild(shopItem);
+      }
+      paint(phone);
+      var count = phone.querySelector('.js-shop-count').textContent;
+      toast(phone, count === '8/8' ? '清单已备齐 · 可以做菜了' : (idx < 0 ? '已勾选 · ' : '取消 · ') + name, true);
+      return;
+    }
+    if (e.target.closest('.js-buy-all')) {
+      var stBuy = stateOf(phone);
+      remember(phone);
+      phone.querySelectorAll('.shop-row').forEach(function (row) {
+        var nm = row.getAttribute('data-item');
+        if (stBuy.shop.checked.indexOf(nm) < 0) stBuy.shop.checked.push(nm);
+      });
+      var boughtList = phone.querySelector('.js-bought-list');
+      if (boughtList) phone.querySelectorAll('.shop-row').forEach(function (row) { boughtList.appendChild(row); });
+      paint(phone);
+      toast(phone, '已全部买齐 · 可撤销', true);
+      return;
+    }
+    var logToggle = e.target.closest('.js-log-toggle');
+    if (logToggle) {
+      var logCard = phone.querySelector('.log-card');
+      var shown = logCard.classList.toggle('show');
+      logToggle.querySelector('.js-log-toggle-label').textContent = shown ? '收起' : '记录';
+      return;
+    }
+    var logEdit = e.target.closest('.js-log-edit');
+    if (logEdit) { openSheet(phone, logEdit.getAttribute('data-type'), { editId: parseInt(logEdit.getAttribute('data-id'), 10) }); return; }
+    var logDelete = e.target.closest('.js-log-delete');
+    if (logDelete) {
+      var id = parseInt(logDelete.getAttribute('data-id'), 10);
+      var sNow = stateOf(phone);
+      var idx = -1;
+      sNow.log.forEach(function (e, i) { if (e.id === id) idx = i; });
+      if (idx < 0) return;
+      var entry = sNow.log[idx];
+      remember(phone);
+      if (entry.type === 'water') sNow.waterL = Math.max(0, sNow.waterL - (entry.ml || 0) / 1000);
+      else if (entry.type === 'sleep') sNow.sleepH = 0;
+      else if (entry.type === 'workout') sNow.workoutMin = Math.max(0, sNow.workoutMin - (entry.min || 0));
+      else if (entry.type === 'cook') {
+        var mi = sNow.meals.indexOf(entry.meal);
+        if (mi >= 0) sNow.meals.splice(mi, 1);
+      }
+      sNow.log.splice(idx, 1);
+      paint(phone);
+      toast(phone, '已删除 · 可撤销', true);
+      return;
+    }
+    if (e.target.closest('.js-week')) { toast(phone, '本周统计 · 下一轮'); return; }
+
+    var seg = e.target.closest('.seg-btn');
+    if (seg) { selectTab(phone, seg.getAttribute('data-tab')); return; }
+
+    var chip = e.target.closest('.chip');
+    if (chip) {
+      if (chip.getAttribute('aria-disabled') === 'true') { toast(phone, '这一餐已经记过了', false); return; }
+      phone._sleepConfirmFor = null;
+      clearError(phone);
+      var panel = chip.closest('.panel');
+      panel.querySelectorAll('.chip').forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+      var row = panel.querySelector('.custom-row');
+      if (row) row.classList.toggle('on', chip.hasAttribute('data-custom'));
+      if (chip.hasAttribute('data-custom') && row) row.querySelector('input').focus();
+      updateSave(phone);
+      return;
+    }
+
+    var tab = e.target.closest('.harmony-bottomtab__tab');
+    if (tab) {
+      phone.querySelectorAll('.harmony-bottomtab__tab').forEach(function (b) {
+        var on = b === tab;
+        b.classList.toggle('harmony-bottomtab__tab--active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      if (phone.getAttribute('data-state')) {
+        if (phone._preDemo) { restoreState(phone, phone._preDemo); phone._preDemo = null; paint(phone); }
+        phone.removeAttribute('data-state');
+        var cc = phone.querySelector('.content');
+        if (cc) cc.inert = false;
+        document.querySelectorAll('.state-btn').forEach(function (b) { b.classList.toggle('is-on', b.getAttribute('data-state') === 'default'); });
+      }
+      var view = tab.getAttribute('data-view');
+      phone.querySelectorAll('.view').forEach(function (v) { v.hidden = !v.classList.contains('view-' + view); });
+      var content = phone.querySelector('.content');
+      if (content) content.scrollTop = 0;
+      return;
+    }
+
+    if (e.target.closest('.js-clear-filters')) {
+      phone._recipeQuery = ''; phone._recipeFilter = 'all';
+      phone.querySelectorAll('.js-search').forEach(function (i) { i.value = ''; });
+      phone.querySelectorAll('.filter-chip').forEach(function (c) { c.classList.toggle('is-on', c.getAttribute('data-filter') === 'all'); });
+      filterRecipes(phone);
+      return;
+    }
+    var chipFilter = e.target.closest('.filter-chip');
+    if (chipFilter) {
+      phone.querySelectorAll('.filter-chip').forEach(function (c) { c.classList.toggle('is-on', c === chipFilter); });
+      phone._recipeFilter = chipFilter.getAttribute('data-filter');
+      filterRecipes(phone);
+      return;
+    }
+    var recipe = e.target.closest('.recipe-card, .recent-recipe');
+    if (recipe) {
+      var missing = 8 - stateOf(phone).shop.checked.length;
+      if (missing > 0) {
+        var shopTab2 = phone.querySelector('[data-view="shopping"]');
+        if (shopTab2) shopTab2.click();
+        toast(phone, '还差 ' + missing + ' 样 · 勾选后再开始');
+      } else {
+        openCook(phone, recipe.getAttribute('data-recipe'));
+      }
+      return;
+    }
+  });
+
+  document.addEventListener('input', function (e) {
+    var phone = currentPhone(e.target);
+    if (!phone) return;
+    if (e.target.classList.contains('custom-input')) { clearError(phone); updateSave(phone); return; }
+    if (e.target.classList.contains('js-search')) { phone._recipeQuery = e.target.value; filterRecipes(phone); return; }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var phone = currentPhone(e.target);
+    if (!phone) return;
+    var statKey = e.target.closest('.stat');
+    if (statKey && (e.key === 'Enter' || e.key === ' ')) {
+      openSheet(phone, statKey.getAttribute('data-type'));
+      e.preventDefault();
+      return;
+    }
+    var seg = e.target.closest('.seg-btn');
+    if (seg && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      var tabs = Array.prototype.slice.call(phone.querySelectorAll('.seg-btn'));
+      var i = tabs.indexOf(seg);
+      var next = e.key === 'ArrowRight' ? tabs[(i + 1) % tabs.length] : tabs[(i - 1 + tabs.length) % tabs.length];
+      next.focus(); next.click(); e.preventDefault();
+    }
+    if (e.key === 'Tab' && (phone.classList.contains('sheet-open') || phone.classList.contains('cook-open') || phone.classList.contains('settings-open'))) {
+      var sheet = phone.classList.contains('settings-open') ? phone.querySelector('.settings-sheet') : phone.classList.contains('cook-open') ? phone.querySelector('.cook-sheet') : phone.querySelector('.sheet');
+      var focusables = Array.prototype.slice.call(sheet.querySelectorAll('button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')).filter(function (el) { return el.offsetParent !== null; });
+      if (focusables.length) {
+        var first = focusables[0], last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) { last.focus(); e.preventDefault(); }
+        else if (!e.shiftKey && document.activeElement === last) { first.focus(); e.preventDefault(); }
+      }
+    }
+    if (e.key === 'Escape') { if (phone.classList.contains('settings-open')) closeSettings(phone); else if (phone.classList.contains('cook-open')) closeCook(phone); else if (phone.classList.contains('sheet-open')) closeSheet(phone); }
+  });
+
+  phones.forEach(function (phone) {
+    var wrap = phone.querySelector('.sheet-wrap');
+    if (wrap) wrap.inert = true;
+    var cookWrap = phone.querySelector('.cook-wrap');
+    if (cookWrap) cookWrap.inert = true;
+    var settingsWrap = phone.querySelector('.settings-wrap');
+    if (settingsWrap) settingsWrap.inert = true;
+    paint(phone);
+    if (phone.getAttribute('data-initial') === 'open') openSheet(phone, 'water', { silent: true });
+    else closeSheet(phone);
+    if (location.hash === '#cook') openCook(phone);
+  });
+})();
+</script>
+</body>
+</html>

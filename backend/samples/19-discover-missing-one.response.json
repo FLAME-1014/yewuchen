@@ -1,0 +1,109 @@
+{
+  "status": 200,
+  "body": {
+    "ingredients": [
+      "番茄",
+      "豆腐"
+    ],
+    "maxMinutes": null,
+    "difficulties": [],
+    "mealSlots": [],
+    "count": 5,
+    "recipes": [
+      {
+        "id": "tomato-tofu-soup",
+        "name": "番茄豆腐汤",
+        "category": "汤",
+        "difficulty": "medium",
+        "mealSlots": [
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 15,
+        "matched": [
+          "番茄",
+          "豆腐"
+        ],
+        "missing": [],
+        "ready": true
+      },
+      {
+        "id": "tomato-egg",
+        "name": "番茄炒蛋",
+        "category": "炒菜",
+        "difficulty": "easy",
+        "mealSlots": [
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 10,
+        "matched": [
+          "番茄"
+        ],
+        "missing": [
+          "鸡蛋"
+        ],
+        "ready": false
+      },
+      {
+        "id": "tomato-noodle",
+        "name": "番茄鸡蛋面",
+        "category": "主食",
+        "difficulty": "medium",
+        "mealSlots": [
+          "breakfast",
+          "lunch"
+        ],
+        "timeMinutes": 15,
+        "matched": [
+          "番茄"
+        ],
+        "missing": [
+          "面条",
+          "鸡蛋"
+        ],
+        "ready": false
+      },
+      {
+        "id": "tofu-braise",
+        "name": "家常豆腐",
+        "category": "家常菜",
+        "difficulty": "medium",
+        "mealSlots": [
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 18,
+        "matched": [
+          "豆腐"
+        ],
+        "missing": [
+          "青椒",
+          "胡萝卜"
+        ],
+        "ready": false
+      },
+      {
+        "id": "beef-noodle",
+        "name": "番茄牛肉面",
+        "category": "主食",
+        "difficulty": "hard",
+        "mealSlots": [
+          "breakfast",
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 25,
+        "matched": [
+          "番茄"
+        ],
+        "missing": [
+          "面条",
+          "牛肉片",
+          "小葱"
+        ],
+        "ready": false
+      }
+    ]
+  }
+}

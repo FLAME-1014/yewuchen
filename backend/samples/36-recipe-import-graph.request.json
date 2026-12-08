@@ -1,0 +1,7 @@
+{
+  "method": "POST",
+  "path": "/recipes/import",
+  "body": {
+    "url": "https://cook.example.com/mushroom-chicken"
+  }
+}
