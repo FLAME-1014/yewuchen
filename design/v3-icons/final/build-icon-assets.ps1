@@ -1,7 +1,7 @@
 Add-Type -AssemblyName System.Drawing
 $ErrorActionPreference = 'Stop'
 
-$root = 'D:\orca\projects\yewuchen\design\v3-icons\final'
+$root = $PSScriptRoot
 $srcPath = Join-Path $root 'icon-final-1254.png'
 $src = [System.Drawing.Bitmap]::FromFile($srcPath)
 

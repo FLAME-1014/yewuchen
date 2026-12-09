@@ -5,8 +5,8 @@
 - 状态：四页设计冻结；账号/设置 V2 已认可；真实 ArkTS 工程迁移中
 - 应用正式名：贪狼化忌（开发代号 Oneday；bundle 暂为 `com.example.oneday`）
 - 适用对象：任何接手本项目 UI 设计、迁移、评审的会话/Agent
-- 主工作区：`D:\orca\projects\yewuchen`（以 `AGENTS.md` 为准）
-- 本文档位置：`D:\orca\projects\yewuchen\design\UI设计研发与评审规范.md`
+- 主工作区：当前克隆的仓库根目录（以 `AGENTS.md` 为准）
+- 本文档位置：`design/UI设计研发与评审规范.md`
 
 > 新会话进入时先读：`AGENTS.md` → 本文档 → `design/设计项目计划.md` → `长线开发计划.md`。
 > 本文档记录“已经定过的设计、用过的技能链、评审规则、当前分数与低分项、未完成项”，避免重复试错。
@@ -82,7 +82,7 @@
 - 菜品图：`resources/base/media/dish_tomato.jpg`、`dish_potato.jpg`、`dish_broccoli.jpg`
 
 ### 2.5 平台与无障碍
-- 状态栏/底栏参考 HarmonyOS 模板：`C:\Users\Administrator\.qoder-cn\skills\hmos-design-visual-mobile\references\`（`2.theme/harmony-tokens.css`、`4.template/statusbar-tem.html`、`bottomtab-tem.html`）。
+- 状态栏/底栏参考 HarmonyOS 模板：当前环境的 `hmos-design-visual-mobile` 技能中的 `2.theme/harmony-tokens.css`、`4.template/statusbar-tem.html` 和 `bottomtab-tem.html`。
 - 触控目标 ≥44vp；正文对比 ≥4.5:1，非文本 ≥3:1。
 - 三个浮层必须有 inert/焦点陷阱/还焦/Esc；状态层出现时内容区不可聚焦。
 - 暗色是第二套主题，不是反色；不得残留浅色卡片。
@@ -191,19 +191,19 @@ ui-ux-pro-max 生成/持久化设计系统：
 
 impeccable 上下文/检测/截图：
 ```powershell
-C:\Users\Administrator\.qoder-cn\skills\impeccable\scripts\impeccable context
-C:\Users\Administrator\.qoder-cn\skills\impeccable\scripts\impeccable detect --json "<html>"
-C:\Users\Administrator\.qoder-cn\skills\impeccable\scripts\impeccable shot "<html>" --viewport 1440x900,390x844,1440x1100
+impeccable context
+impeccable detect --json "<html>"
+impeccable shot "<html>" --viewport 1440x900,390x844,1440x1100
 ```
 
 评审快照与趋势：
 ```powershell
-C:\Users\Administrator\.qoder-cn\skills\impeccable\scripts\impeccable critique-storage write "<target>" "<body.md>"
-C:\Users\Administrator\.qoder-cn\skills\impeccable\scripts\impeccable critique-storage trend "<target>" 10
+impeccable critique-storage write "<target>" "<body.md>"
+impeccable critique-storage trend "<target>" 10
 ```
 
 ArkUI 参考：
-- API 卡：`C:\Users\Administrator\.qoder-cn\skills\hmos-arkui-develop-skill\references\quick-apis\`
+- API 卡：当前环境 `hmos-arkui-develop-skill` 技能中的 `references/quick-apis/`。
 - 规则：`...\references\quick-rules\`
 - 写 Tabs/List/Grid 必查 `01-layout` + `12-layout` + `06-rendering`。
 
@@ -353,7 +353,7 @@ ArkUI 参考：
 
 ## 9. 其他会话的接手规则
 
-1. 先读 `D:\orca\projects\yewuchen\AGENTS.md` 和本文件；主工作区以 AGENTS 为准。
+1. 先读仓库根目录的 `AGENTS.md` 和本文件；主工作区以 AGENTS 为准。
 2. 不运行构建/签名/安装/真机测试；由用户执行。只按改动阅读源码、核对类型/资源/契约。
 3. 不改设计基线：V3 四页 + 真实数据；不擅自切回 B。
 4. 不重复实现已有能力：真编辑、持久化、备份、周报已在老代码里。
@@ -365,7 +365,7 @@ ArkUI 参考：
 ### 接手 Prompt 模板
 
 ```text
-先读 D:\orca\projects\yewuchen\AGENTS.md 和 design\UI设计研发与评审规范.md。
+先读仓库根目录的 AGENTS.md 和 design/UI设计研发与评审规范.md。
 本轮目标：<一句话>
 只改：<目录/文件>
 约束：保留真实数据层；不构建/不提交；共享文件先说明；交付源码 + 静态检查 + 用户测试步骤。
@@ -377,27 +377,22 @@ ArkUI 参考：
 ## 10. 文件索引
 
 真实工程：
-- `D:\orca\projects\yewuchen\AGENTS.md`
-- `D:\orca\projects\yewuchen\design\UI设计研发与评审规范.md`（本文）
-- `D:\orca\projects\yewuchen\design\v3-mock\today-v3-native.html`
-- `D:\orca\projects\yewuchen\design\v3-mock\evidence\`
-- `D:\orca\projects\yewuchen\design\v3-mock\design-system\`
-- `D:\orca\projects\yewuchen\app\entry\src\main\ets\pages\Main.ets`
-- `D:\orca\projects\yewuchen\app\entry\src\main\ets\pages\Today.ets`（旧编辑页）
-- `D:\orca\projects\yewuchen\app\entry\src\main\ets\pages\Index.ets`（餐食流程）
-- `D:\orca\projects\yewuchen\app\entry\src\main\ets\pages\Weekly.ets`
-- `D:\orca\projects\yewuchen\backend\CONTRACT.md`
+- `AGENTS.md`
+- `design/UI设计研发与评审规范.md`（本文）
+- `design/v3-mock/today-v3-native.html`
+- `design/v3-mock/evidence/`
+- `design/v3-mock/design-system/`
+- `app/entry/src/main/ets/pages/Main.ets`
+- `app/entry/src/main/ets/pages/Today.ets`（旧编辑页）
+- `app/entry/src/main/ets/pages/Index.ets`（餐食流程）
+- `app/entry/src/main/ets/pages/Weekly.ets`
+- `backend/CONTRACT.md`
 
 技能与参考：
-- `C:\Users\Administrator\.qoder-cn\skills\impeccable\`
-- `C:\Users\Administrator\.qoder-cn\skills\hmos-arkui-develop-skill\`
-- `C:\Users\Administrator\.qoder-cn\skills\hmos-design-visual-mobile\references\`
-- `C:\Users\Administrator\.qoder-cn\skills\apple-hig\`
-- `C:\Users\Administrator\.agents\skills\ui-ux-pro-max\`
+- 使用当前会话环境实际提供的 UI、ArkUI 与平台设计技能。具体安装目录随电脑和客户端变化，不以旧机器的绝对路径为准。
 
 设计工作区（历史）：
-- `C:\Users\Administrator\Documents\Qoder\2026-12-08\fbc5cb20\design\mockups\today-v3-native.html`
-- 该路径与 `design/v3-mock/` 同源；以工程内归档为准。
+- 旧机器上的 Qoder 工作区与 `design/v3-mock/` 同源；以仓库内归档为准。
 
 ---
 
