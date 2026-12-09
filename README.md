@@ -125,6 +125,8 @@ npm run invite:list
 | 收藏、餐次、采购与做菜进度、提醒规则 | 各端本机存储，按本端备份格式导出 |
 | 账号、会话、个人菜谱与照片 | 配置的后端服务，默认使用 `backend/data/private/`，可通过 `MEAL_DATA_DIR` 指定目录 |
 
+`backend/data/private/` 和 Android/HarmonyOS 的签名与 SDK 配置都不会随 Git 克隆。换电脑时，若要继续使用原账号和个人菜谱，需在旧电脑关闭服务后单独、安全地备份并迁移后端私有数据目录；客户端本机生活记录应使用应用内完整备份或 `life-v1` 迁移文件带走。新电脑上的 SDK、签名和本地服务地址需要按本机环境重新设置。
+
 本机完整备份用于相应客户端恢复。恢复前展示文件、本机资料和逐类恢复结果，需主动勾选不可撤销确认，并提供先导出当前资料的入口。
 
 三端之间使用 `life-v1` JSON 文件迁移，可选择目标、健康记录、单次计划、重复计划与习惯及其完成情况、每日状态短记。接收前校验并预览重复和冲突，同 ID 不同内容保留本机，目标覆盖需单独确认。格式见[字段定义](shared/transfer/life-v1.schema.json)和[完整样例](shared/transfer/life-v1.example.json)。
@@ -135,7 +137,7 @@ npm run invite:list
 
 - [产品功能地图与生活功能开发计划](产品功能地图与生活功能开发计划.md)记录三端能力、实施批次和待验证事项。
 - [UI 设计研发与评审规范](design/UI设计研发与评审规范.md)记录视觉基线、组件、状态和交互约定。
-- [V3 四页设计](design/v3-mock/today-v3-native.html)与 [V3.4 设置设计](design/v3-settings/settings-v3-4.html)提供已接入页面的设计参考。
+- [V3.2 四页设计](design/v3-mock/tabs-v3-2.html)、[V3.5 设置设计](design/v3-settings/settings-v3-5.html)、[账号设计](design/v3-settings/linear/account-v2.html)和[欢迎页设计](design/v3-settings/welcome-v3-2.html)记录最新的评审稿。
 - [长线开发计划](长线开发计划.md)保留前期里程碑与历史交付记录。
 - [验收资料](qa/README.md)包含购物清单场景、操作步骤及已有证据。
 

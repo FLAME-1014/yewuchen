@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>设置 V3.5</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E8E8E5; color: #1B1B18; font-family: "HarmonyOS Sans SC","HarmonyOS Sans","Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif; -webkit-font-smoothing: antialiased; }
+  .page { max-width: 1240px; margin: 0 auto; padding: 32px 24px 40px; }
+  .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid #D0D0CA; }
+  h1 { margin: 0; font-size: 30px; line-height: 1.16; font-weight: 650; letter-spacing: -.02em; }
+  .lede { margin: 9px 0 0; max-width: 900px; font-size: 13px; line-height: 1.7; color: #55554E; }
+  .meta { margin: 0; font-size: 12px; line-height: 1.7; color: #5F5F58; text-align: right; }
+  .meta b { display: block; color: #2D2D28; font-weight: 600; }
+  .gallery { display: flex; flex-wrap: wrap; justify-content: center; gap: 26px; margin-top: 24px; }
+  .col { width: 360px; }
+  .col-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .col-head h2 { margin: 0; font-size: 13.5px; font-weight: 650; line-height: 1.3; }
+  .col-head small { margin-left: auto; font-size: 12px; color: #55554E; }
+  .col-note { margin: 9px 2px 0; font-size: 12px; line-height: 1.6; color: #55554E; }
+
+  .phone { position: relative; width: 360px; height: 780px; border-radius: 40px; overflow: hidden; background: var(--bg); color: var(--ink); box-shadow: 0 22px 50px rgba(20,26,34,.16), 0 0 0 1px rgba(255,255,255,.55) inset;
+    --bg:#F1F3F5; --surface:#FFFFFF; --ink:#1A1A1A; --muted:#5B6470; --line:#E2E5EA; --tint:#F3F4F6; --brand:#0A59F7; --on-brand:#FFFFFF; --danger:#C40012; --danger-bg:#FBEDEF; --danger-line:#F0CDD1; --info:#EAF1FF; --scrim:rgba(12,16,22,.42); --chev:#6B7785; --switch-off:#C3CAD3; --switch-border:#6B7785; --field-line:#8B919B; --warn:#B45309; --warn-bg:#FFF4D6; --warn-ink:#7A4B00; --sb-wifi:url("assets/statusbar-wifi-light.png"); --sb-card1:url("assets/statusbar-single-card-light.png"); --sb-card2:url("assets/statusbar-dual-card-light.png"); --sb-battery:url("assets/statusbar-battery-light.png"); }
+  .phone.dark { --bg:#0C1016; --surface:#151C24; --ink:#F2F5F8; --muted:#A0A8B3; --line:#2A3340; --tint:#1F2832; --brand:#8EC5FF; --on-brand:#0C1016; --danger:#FF7B7B; --danger-bg:#2A1A1D; --danger-line:#4A2A2F; --info:#152A45; --scrim:rgba(0,0,0,.58); --chev:#A0A8B3; --switch-off:#3A434E; --switch-border:#7E8B9C; --field-line:#606E80; --warn:#F5C56B; --warn-bg:#2A2113; --warn-ink:#F5C56B; --sb-wifi:url("assets/statusbar-wifi-dark.png"); --sb-card1:url("assets/statusbar-single-card-dark.png"); --sb-card2:url("assets/statusbar-dual-card-dark.png"); --sb-battery:url("assets/statusbar-battery-dark.png"); }
+
+  /* HarmonyOS 状态栏：360×36，时间 15/20，图标槽 96×13 */
+  .sb { height: 36px; padding: 8px 24px; display: flex; align-items: center; justify-content: space-between; color: var(--ink); flex: none; }
+  .sb-time { width: 40px; font-size: 15px; line-height: 20px; font-weight: 500; white-space: nowrap; }
+  .sb-icons { width: 96px; height: 13px; position: relative; flex: none; }
+  .sb-icon { position: absolute; display: block; background-repeat: no-repeat; background-position: center; background-size: contain; }
+  .sb-icon.wifi { left: .401px; top: calc(50% + .296px); width: 15.344px; height: 12.001px; background-image: var(--sb-wifi); }
+  .sb-icon.card1 { left: 21.398px; top: calc(50% + .297px); width: 21.5px; height: 12px; background-image: var(--sb-card1); }
+  .sb-icon.card2 { left: 47.398px; top: calc(50% + .297px); width: 17.5px; height: 12px; background-image: var(--sb-card2); }
+  .sb-icon.battery { left: 70.25px; top: 50%; width: 25.75px; height: 13px; background-image: var(--sb-battery); }
+
+  .backbar { height: 44px; display: flex; align-items: center; padding: 0 8px; }
+  .back { width: 44px; height: 44px; border-radius: 22px; border: 0; background: var(--surface); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .back svg { width: 20px; height: 20px; }
+  .back:active { opacity: .7; }
+  .view { position: absolute; top: 80px; left: 0; right: 0; bottom: 28px; overflow-y: auto; scrollbar-width: none; padding: 0 16px 24px; }
+  .view::-webkit-scrollbar { display: none; }
+
+  .title-row { display: flex; align-items: center; gap: 10px; padding: 2px 2px 8px; }
+  .title-row h2 { margin: 0; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -.02em; }
+  .title-row .link { margin-left: auto; border: 0; background: none; padding: 0 12px; height: 44px; min-width: 44px; color: var(--brand); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .subtitle { margin: -2px 2px 12px; font-size: 13px; line-height: 19px; color: var(--muted); }
+  .section-label { margin: 17px 4px 6px; font-size: 13px; line-height: 18px; color: var(--muted); }
+  .group { background: var(--surface); border-radius: 14px; overflow: hidden; }
+  .row { display: flex; width: 100%; min-height: 52px; padding: 0 14px; align-items: center; gap: 10px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+  .row:last-child { border-bottom: 0; }
+  .row:hover { background: var(--tint); }
+  .row-title { flex: 1; min-width: 0; font-size: 15px; line-height: 20px; }
+  .row-value { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .row-value.go { color: var(--brand); font-weight: 500; }
+  .row.danger .row-title { color: var(--danger); }
+  .chev { width: 16px; height: 16px; color: var(--chev); flex: none; }
+  .row.plain { cursor: default; }
+  .row.plain:hover { background: transparent; }
+  .account-note { margin: 8px 4px 0; font-size: 12px; line-height: 18px; color: var(--muted); }
+
+  .goal { min-height: 64px; padding: 0 10px 0 14px; }
+  .goal-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .goal-name { font-size: 14px; line-height: 20px; }
+  .goal-range { font-size: 12px; line-height: 16px; color: var(--muted); }
+  .goal-value { width: 62px; text-align: center; font-size: 15px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .step { width: 44px; height: 44px; flex: none; border: 0; border-radius: 22px; background: var(--tint); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .step svg { width: 16px; height: 16px; }
+  .step:disabled { opacity: .35; cursor: default; }
+  .step:active { opacity: .7; }
+  .save-note { margin: 8px 4px 0; font-size: 12px; line-height: 18px; color: var(--muted); }
+
+  .reminder-row { display: flex; width: 100%; min-height: 64px; padding: 0 8px 0 14px; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); background: transparent; }
+  .reminder-row:last-child { border-bottom: 0; }
+  .reminder-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; padding: 10px 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+  .reminder-main:hover .reminder-title { color: var(--brand); }
+  .reminder-title { font-size: 15px; line-height: 20px; }
+  .reminder-meta { font-size: 12px; line-height: 17px; color: var(--muted); }
+  .switch-hit { width: 44px; height: 44px; padding: 0; border: 0; background: none; display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: pointer; }
+  .switch-track { width: 44px; height: 26px; border-radius: 13px; border: 1px solid var(--switch-border); background: var(--switch-off); position: relative; display: block; }
+  .switch-track::after { content: ""; position: absolute; left: 2px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.22); transition: transform .15s ease; }
+  .phone.dark .switch-track::after { background: #E8EDF3; }
+  .switch-track.on { background: var(--brand); border-color: var(--brand); }
+  .switch-track.on::after { transform: translateX(18px); }
+  .permission { display: flex; gap: 10px; margin-top: 14px; padding: 12px; border-radius: 12px; background: var(--warn-bg); color: var(--warn-ink); }
+  .permission .dot { width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; background: var(--warn); flex: none; }
+  .permission-copy { flex: 1; min-width: 0; }
+  .permission-copy b { display: block; font-size: 13px; line-height: 19px; font-weight: 600; }
+  .permission-copy span { display: block; margin-top: 2px; font-size: 12px; line-height: 18px; }
+  .permission .link { margin-top: 8px; height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--brand); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .note { margin: 10px 4px 0; font-size: 12px; line-height: 18px; color: var(--muted); }
+
+  .sync-row { cursor: pointer; }
+  .sync-panel { border-top: 1px solid var(--line); padding: 12px 14px 14px; }
+  .sync-panel label { display: block; margin: 0 0 6px 2px; font-size: 12px; line-height: 16px; color: var(--muted); }
+  .sync-panel input { width: 100%; height: 46px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; outline: none; }
+  .sync-panel input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(10,89,247,.16); }
+  .sync-panel p { margin: 8px 2px 10px; font-size: 12px; line-height: 18px; color: var(--muted); }
+  .sync-save { width: 100%; height: 44px; border: 0; border-radius: 10px; background: var(--brand); color: var(--on-brand); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+
+  .scrim { position: absolute; inset: 0; background: var(--scrim); }
+  .dialog { position: absolute; left: 50%; top: 50%; width: 284px; transform: translate(-50%,-50%); border-radius: 20px; background: var(--surface); overflow: hidden; box-shadow: 0 20px 48px rgba(10,14,20,.24); }
+  .dialog-body { padding: 22px 20px 18px; }
+  .dialog h3 { margin: 0 0 8px; font-size: 17px; line-height: 24px; font-weight: 600; }
+  .dialog p { margin: 0; font-size: 13px; line-height: 21px; color: var(--muted); }
+  .dialog-actions { display: flex; border-top: 1px solid var(--line); }
+  .dialog-actions button { flex: 1; height: 48px; border: 0; background: transparent; font: inherit; font-size: 14px; cursor: pointer; }
+  .dialog-actions button + button { border-left: 1px solid var(--line); }
+  .dialog-actions .cancel { color: var(--muted); }
+  .dialog-actions .confirm { color: var(--brand); font-weight: 600; }
+
+  .read-error { padding: 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+  .read-error b { display: block; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--danger); }
+  .read-error span { display: block; margin-top: 4px; font-size: 12px; line-height: 18px; color: var(--muted); }
+  .error-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .error-actions .primary { margin-top: 0; height: 44px; flex: 1; font-size: 14px; }
+  .error-actions .secondary-outline { margin-top: 0; height: 44px; flex: 1; font-size: 13px; }
+  .sheet-phone .behind { position: absolute; top: 36px; left: 0; right: 0; bottom: 0; background: var(--bg); }
+  .behind .backbar { height: 44px; }
+  .behind .mini-title { margin: 2px 18px 10px; font-size: 30px; font-weight: 700; }
+  .behind .mini-row { margin: 0 16px 8px; height: 52px; border-radius: 14px; background: var(--surface); opacity: .72; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 24px 24px 0 0; padding: 6px 20px 28px; box-shadow: 0 -16px 40px rgba(10,14,20,.18); }
+  .grab { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 2px auto 16px; }
+  .sheet h2 { margin: 0 0 5px; font-size: 20px; line-height: 26px; font-weight: 700; }
+  .sheet .sheet-sub { margin: 0 0 12px; font-size: 12px; line-height: 18px; color: var(--muted); }
+  .file { display: flex; align-items: baseline; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--tint); }
+  .file span { flex: 1; min-width: 0; font-size: 12px; line-height: 17px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file b { font-size: 12px; line-height: 17px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+  .verdict { margin: 10px 2px 0; }
+  .verdict b { display: block; font-size: 13px; line-height: 19px; font-weight: 600; color: var(--ink); }
+  .verdict span { display: block; margin-top: 2px; font-size: 12px; line-height: 17px; color: var(--muted); }
+  .diff-head { display: flex; align-items: baseline; justify-content: space-between; margin: 12px 2px 6px; font-size: 12px; line-height: 17px; color: var(--muted); }
+  .diff-head b { font-size: 12px; font-weight: 600; color: var(--ink); }
+  .diff-grid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(9, 21px); column-gap: 14px; }
+  .dc { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .dc b { flex: 1; min-width: 0; font-size: 12px; line-height: 21px; font-weight: 400; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dc em { font-style: normal; font-size: 12px; line-height: 21px; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dc em.pause { color: var(--warn); }
+  .danger-note { display: flex; gap: 8px; margin-top: 10px; padding: 9px 10px; border-radius: 10px; background: var(--warn-bg); color: var(--warn-ink); font-size: 12px; line-height: 18px; }
+  .same-line { margin: 5px 2px 0; font-size: 12px; line-height: 17px; color: var(--muted); }
+  .danger-note .dot { width: 6px; height: 6px; margin-top: 5px; border-radius: 50%; background: var(--warn); flex: none; }
+  .checkline { display: flex; align-items: center; gap: 9px; min-height: 44px; margin-top: 6px; font-size: 12px; color: var(--ink); cursor: pointer; }
+  .checkline input { width: 18px; height: 18px; accent-color: var(--danger); flex: none; }
+  .secondary-outline { width: 100%; height: 44px; margin-top: 6px; border: 1px solid var(--ink); border-radius: 10px; background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .primary { width: 100%; height: 46px; margin-top: 8px; border: 0; border-radius: 10px; background: var(--ink); color: var(--bg); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .primary.danger { background: var(--danger); color: #FFFFFF; }
+  .phone.dark .primary.danger { color: #0C1016; }
+  .primary[disabled] { opacity: .4; cursor: default; }
+  .primary.danger[disabled] { opacity: 1; background: var(--danger-bg); border: 1px solid var(--danger-line); color: var(--danger); }
+  .text-btn { width: 100%; height: 44px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+
+  .ai-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; z-index: 30; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .ai-bar i { width: 112px; height: 5px; border-radius: 2.5px; background: rgba(0,0,0,.2); }
+  .phone.dark .ai-bar i { background: rgba(255,255,255,.5); }
+
+  .diff { margin-top: 28px; border-top: 1px solid #D0D0CA; padding-top: 15px; display: flex; flex-wrap: wrap; gap: 7px 22px; font-size: 12px; line-height: 1.65; color: #4F4F49; }
+  .diff b { color: #24241F; font-weight: 600; }
+  footer { margin-top: 12px; font-size: 12px; line-height: 1.65; color: #5F5F58; }
+  button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="head">
+    <div>
+      <h1>设置 V3.5：先能核对，再谈顺手</h1>
+      <p class="lede">按三端已接入的实现同步，并按评审补齐：恢复前先给结论和变化数、类别改用日常词、目标统一中文单位、选到坏文件有单独状态；提醒仍是单一编辑入口，游客菜谱可去登录，根页与下滚都是真实状态。</p>
+    </div>
+    <p class="meta"><b>8 个界面 · 360×780</b>候选稿 · 示例数据<br>2026-12-09</p>
+  </header>
+
+  <main class="gallery">
+    <section class="col">
+      <div class="col-head"><h2>设置 · 已登录</h2><small>根页顶部</small></div>
+      <div class="phone">
+        <div class="backbar"><button class="back" aria-label="返回"><svg viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <div class="view">
+          <div class="title-row"><h2>设置</h2></div>
+          <div class="section-label">账号</div>
+          <div class="group">
+            <button class="row"><span class="row-title">账号与登录</span><span class="row-value">yewuchen</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">我的菜谱</span><span class="row-value">5 道</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row danger"><span class="row-title">退出登录</span><span class="row-value">本机记录仍保留</span></button>
+          </div>
+          <p class="account-note">登录用于保存个人菜谱和照片。健康与生活记录只存本机。</p>
+
+          <div class="section-label">每日目标</div>
+          <div class="group">
+            <div class="row goal"><span class="goal-text"><span class="goal-name">饮水</span><span class="goal-range">0.5–5 L<br>每次 250 mL</span></span><button class="step" aria-label="减少饮水目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">2 L</span><button class="step" aria-label="增加饮水目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+            <div class="row goal"><span class="goal-text"><span class="goal-name">睡眠</span><span class="goal-range">4–12 小时<br>每次 30 分钟</span></span><button class="step" aria-label="减少睡眠目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">8 小时</span><button class="step" aria-label="增加睡眠目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+            <div class="row goal"><span class="goal-text"><span class="goal-name">运动</span><span class="goal-range">10–120 分钟<br>每次 5 分钟</span></span><button class="step" aria-label="减少运动目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">30 分钟</span><button class="step" aria-label="增加运动目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+          </div>
+          <p class="save-note">修改即保存。</p>
+
+          <div class="section-label">记录与计划</div>
+          <div class="group">
+            <button class="row"><span class="row-title">生活计划</span><span class="row-value">3 项</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">购物清单</span><span class="row-value">6/8</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">提醒</span><span class="row-value">3 条</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">健康数据</span><span class="row-value">12 条记录</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+          <div style="height:16px"></div>
+        </div>
+      </div>
+      <p class="col-note">目标组不再放「恢复默认」；账号组保留退出登录，并写清本机记录不受影响。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><h2>设置 · 未登录</h2><small>账号可选</small></div>
+      <div class="phone">
+        <div class="backbar"><button class="back" aria-label="返回"><svg viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <div class="view">
+          <div class="title-row"><h2>设置</h2></div>
+          <div class="section-label">账号</div>
+          <div class="group">
+            <button class="row"><span class="row-title">账号与登录</span><span class="row-value">未登录</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">我的菜谱</span><span class="row-value go">去登录</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+          <p class="account-note">登录用于保存个人菜谱和照片。健康与生活记录只存本机。</p>
+
+          <div class="section-label">每日目标</div>
+          <div class="group">
+            <div class="row goal"><span class="goal-text"><span class="goal-name">饮水</span><span class="goal-range">0.5–5 L<br>每次 250 mL</span></span><button class="step" aria-label="减少饮水目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">2 L</span><button class="step" aria-label="增加饮水目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+            <div class="row goal"><span class="goal-text"><span class="goal-name">睡眠</span><span class="goal-range">4–12 小时<br>每次 30 分钟</span></span><button class="step" aria-label="减少睡眠目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">8 小时</span><button class="step" aria-label="增加睡眠目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+            <div class="row goal"><span class="goal-text"><span class="goal-name">运动</span><span class="goal-range">10–120 分钟<br>每次 5 分钟</span></span><button class="step" aria-label="减少运动目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">30 分钟</span><button class="step" aria-label="增加运动目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+          </div>
+          <p class="save-note">修改即保存。</p>
+
+          <div class="section-label">记录与计划</div>
+          <div class="group">
+            <button class="row"><span class="row-title">生活计划</span><span class="row-value">3 项</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">购物清单</span><span class="row-value">6/8</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">提醒</span><span class="row-value">3 条</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">健康数据</span><span class="row-value">12 条记录</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+          <div style="height:16px"></div>
+        </div>
+      </div>
+      <p class="col-note">未登录时「我的菜谱」是可点的「去登录」，不是死行；其余设置照常可用。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><h2>提醒</h2><small>单一编辑入口</small></div>
+      <div class="phone">
+        <div class="backbar"><button class="back" aria-label="返回"><svg viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <div class="view">
+          <div class="title-row"><h2>提醒</h2><button class="link">新增</button></div>
+          <div class="group">
+            <div class="reminder-row">
+              <button class="reminder-main"><span class="reminder-title">喝水</span><span class="reminder-meta">09:00 · 每天 · 今日页提醒</span></button>
+              <button class="switch-hit" role="switch" aria-checked="true" aria-label="喝水提醒"><span class="switch-track on"></span></button>
+            </div>
+            <div class="reminder-row">
+              <button class="reminder-main"><span class="reminder-title">活动</span><span class="reminder-meta">15:00 · 工作日 · 今日页提醒</span></button>
+              <button class="switch-hit" role="switch" aria-checked="true" aria-label="活动提醒"><span class="switch-track on"></span></button>
+            </div>
+            <div class="reminder-row">
+              <button class="reminder-main"><span class="reminder-title">睡前</span><span class="reminder-meta">22:30 · 每天 · 已暂停</span></button>
+              <button class="switch-hit" role="switch" aria-checked="false" aria-label="睡前提醒"><span class="switch-track"></span></button>
+            </div>
+          </div>
+          <p class="note">点名称改时间和重复；开关只暂停提醒。</p>
+          <div class="permission">
+            <span class="dot"></span>
+            <div class="permission-copy">
+              <b>系统通知未开启</b>
+              <span>到点只在今日页出现；允许通知后才能弹出系统提醒。</span>
+              <button class="link">去系统设置</button>
+            </div>
+          </div>
+          <p class="note">通知权限关闭时，开关仍保留原状态；重新允许后继续生效。</p>
+        </div>
+      </div>
+      <p class="col-note">每行只有内容区一个编辑入口，右侧只有开关；权限关闭用一条可行动的状态说明，不让人猜。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><h2>数据与同步</h2><small>低频操作归位</small></div>
+      <div class="phone">
+        <div class="backbar"><button class="back" aria-label="返回"><svg viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <div class="view">
+          <div class="title-row"><h2>数据与同步</h2></div>
+          <p class="subtitle">健康与生活记录仅保存在本机。</p>
+          <div class="group">
+            <button class="row sync-row"><span class="row-title">同步服务地址</span><span class="row-value">未设置</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M3.5 6 8 10.5 12.5 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <div class="sync-panel">
+              <input id="svc" type="url" placeholder="http://192.168.1.10:3001" aria-label="同步服务地址" value="">
+              <p>仅同步自建菜谱与照片；饮水、睡眠、运动记录不离开本机。修改地址会清除当前登录状态。</p>
+              <button class="sync-save">保存地址</button>
+            </div>
+            <button class="row"><span class="row-title">恢复默认目标…</span><span class="row-value">仅调整每日目标</span></button>
+          </div>
+          <p class="note">恢复默认目标只改三项数值，已有记录保留。</p>
+        </div>
+        <div class="scrim"></div>
+        <div class="dialog" role="alertdialog" aria-labelledby="reset-title">
+          <div class="dialog-body">
+            <h3 id="reset-title">恢复默认目标？</h3>
+            <p>饮水 2 L、睡眠 8 小时、运动 30 分钟。已有记录保留。</p>
+          </div>
+          <div class="dialog-actions"><button class="cancel">取消</button><button class="confirm">恢复默认目标</button></div>
+        </div>
+      </div>
+      <p class="col-note">重置从根页移到「数据与同步」，点击后先看到三项结果，再决定；确认按钮用品牌色，不用危险色。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><h2>恢复 · 确认浮层</h2><small>未勾选，主按钮禁用</small></div>
+      <div class="phone sheet-phone">
+        <div class="behind">
+          <div class="backbar"><button class="back" aria-label="返回"><svg viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+          <div class="mini-title">备份与迁移</div>
+          <div class="mini-row"></div><div class="mini-row"></div><div class="mini-row"></div>
+        </div>
+        <div class="scrim"></div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <h2>覆盖并恢复本机资料？</h2>
+          <p class="sheet-sub">备份创建于 12 月 8 日 21:14 · 版本 3 · 22 类对照如下。</p>
+          <div class="file"><span>贪狼化忌备份.json</span><b>12 月 8 日 21:14</b></div>
+          <div class="verdict"><b>恢复后 18 类会减少，3 项目标不变，提醒暂停。</b><span>备份之后新增的记录会被覆盖。</span></div>
+          <div class="diff-head"><b>本机 → 恢复后</b><span>18 类有变化</span></div>
+          <div class="diff-grid">
+            <span class="dc"><b>饮水</b><em>9→6</em></span>
+            <span class="dc"><b>睡眠</b><em>6→4</em></span>
+            <span class="dc"><b>运动</b><em>5→3</em></span>
+            <span class="dc"><b>餐食进度</b><em>8→5</em></span>
+            <span class="dc"><b>选菜</b><em>19→12</em></span>
+            <span class="dc"><b>步骤卡</b><em>17→10</em></span>
+            <span class="dc"><b>采购清单</b><em>21→14</em></span>
+            <span class="dc"><b>已买</b><em>12→8</em></span>
+            <span class="dc"><b>烹饪中</b><em>1→0</em></span>
+            <span class="dc"><b>已完成</b><em>5→3</em></span>
+            <span class="dc"><b>步骤进度</b><em>23→12</em></span>
+            <span class="dc"><b>收藏</b><em>5→3</em></span>
+            <span class="dc"><b>单次计划</b><em>3→2</em></span>
+            <span class="dc"><b>本机菜谱</b><em>5→4</em></span>
+            <span class="dc"><b>做菜打卡</b><em>4→3</em></span>
+            <span class="dc"><b>重复事项</b><em>3→2</em></span>
+            <span class="dc"><b>习惯打卡</b><em>8→5</em></span>
+            <span class="dc"><b>每日短记</b><em>3→2</em></span>
+          </div>
+          <p class="same-line">不变：饮水 2 L、睡眠 8 小时、运动 30 分钟</p>
+          <div class="danger-note"><span class="dot"></span><span>提醒规则恢复后全部暂停，需逐条重新启用。账号与服务地址保留。</span></div>
+          <button class="secondary-outline">先导出当前本机备份</button>
+          <label class="checkline"><input type="checkbox" id="restore-check"><span>我已了解恢复后不可撤销</span></label>
+          <button class="primary danger" id="restore-go" disabled>覆盖并恢复</button>
+          <button class="text-btn">取消</button>
+        </div>
+      </div>
+      <p class="col-note">先给逐类结果，再给导出退路；勾选前主按钮不可用。默认值、类别与暂停提醒都和恢复预览一致。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><h2>备份与迁移</h2><small>读取失败</small></div>
+      <div class="phone">
+        <div class="backbar"><button class="back" aria-label="返回"><svg viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <div class="view">
+          <div class="title-row"><h2>备份与迁移</h2></div>
+          <p class="subtitle">备份本机资料，或按类别迁移至另一台设备。</p>
+          <div class="read-error" role="alert">
+            <b>无法读取备份，原数据已保留</b>
+            <span>换一个 JSON 备份文件再试；当前本机记录没有被改动。</span>
+            <div class="error-actions"><button class="primary">重新选择文件</button><button class="secondary-outline">先导出当前备份</button></div>
+          </div>
+          <div class="group" style="margin-top:14px;">
+            <button class="row"><span class="row-title">导出备份文件</span><span class="row-value">JSON</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">从备份恢复</span><span class="row-value">先核对再覆盖</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">迁移到另一台设备</span><span class="row-value">按类别预览</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+          <p class="note">备份包含本机记录、菜谱与目标，也可能含私人资料，请妥善保存。</p>
+        </div>
+      </div>
+      <p class="col-note">选到坏文件时不进确认浮层：先说明本机没事，再给「重新选择」和「先导出」两条路。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><h2>设置 · 下滚</h2><small>真实滚动到底</small></div>
+      <div class="phone">
+        <div class="backbar"><button class="back" aria-label="返回"><svg viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <div class="view" data-scroll="bottom">
+          <div class="title-row"><h2>设置</h2></div>
+          <div class="section-label">账号</div>
+          <div class="group">
+            <button class="row"><span class="row-title">账号与登录</span><span class="row-value">yewuchen</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">我的菜谱</span><span class="row-value">5 道</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row danger"><span class="row-title">退出登录</span><span class="row-value">本机记录仍保留</span></button>
+          </div>
+          <p class="account-note">登录用于保存个人菜谱和照片。健康与生活记录只存本机。</p>
+          <div class="section-label">每日目标</div>
+          <div class="group">
+            <div class="row goal"><span class="goal-text"><span class="goal-name">饮水</span><span class="goal-range">0.5–5 L<br>每次 250 mL</span></span><button class="step" aria-label="减少饮水目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">2 L</span><button class="step" aria-label="增加饮水目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+            <div class="row goal"><span class="goal-text"><span class="goal-name">睡眠</span><span class="goal-range">4–12 小时<br>每次 30 分钟</span></span><button class="step" aria-label="减少睡眠目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">8 小时</span><button class="step" aria-label="增加睡眠目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+            <div class="row goal"><span class="goal-text"><span class="goal-name">运动</span><span class="goal-range">10–120 分钟<br>每次 5 分钟</span></span><button class="step" aria-label="减少运动目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">30 分钟</span><button class="step" aria-label="增加运动目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+          </div>
+          <p class="save-note">修改即保存。</p>
+          <div class="section-label">记录与计划</div>
+          <div class="group">
+            <button class="row"><span class="row-title">生活计划</span><span class="row-value">3 项</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">购物清单</span><span class="row-value">6/8</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">提醒</span><span class="row-value">3 条</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">健康数据</span><span class="row-value">12 条记录</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+          <div class="section-label">数据</div>
+          <div class="group">
+            <button class="row"><span class="row-title">备份与迁移</span><span class="row-value">12 月 8 日</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">数据与同步</span><span class="row-value">记录仅本机</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+          <p class="account-note">备份包含本机记录、菜谱与目标；恢复前先逐类核对。</p>
+          <div class="section-label">关于</div>
+          <div class="group">
+            <button class="row"><span class="row-title">隐私与数据</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">使用规则</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <div class="row plain"><span class="row-title">版本</span><span class="row-value">1.0</span></div>
+          </div>
+          <div style="height:16px"></div>
+        </div>
+      </div>
+      <p class="col-note">同一根页真实滚到底：数据、关于和末项安全区都在；不是另做一页假装下滚。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><h2>设置 · 深色</h2><small>非反色</small></div>
+      <div class="phone dark">
+        <div class="backbar"><button class="back" aria-label="返回"><svg viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <div class="view">
+          <div class="title-row"><h2>设置</h2></div>
+          <div class="section-label">账号</div>
+          <div class="group">
+            <button class="row"><span class="row-title">账号与登录</span><span class="row-value">yewuchen</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">我的菜谱</span><span class="row-value">5 道</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row danger"><span class="row-title">退出登录</span><span class="row-value">本机记录仍保留</span></button>
+          </div>
+          <p class="account-note">登录用于保存个人菜谱和照片。健康与生活记录只存本机。</p>
+          <div class="section-label">每日目标</div>
+          <div class="group">
+            <div class="row goal"><span class="goal-text"><span class="goal-name">饮水</span><span class="goal-range">0.5–5 L<br>每次 250 mL</span></span><button class="step" aria-label="减少饮水目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">2 L</span><button class="step" aria-label="增加饮水目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+            <div class="row goal"><span class="goal-text"><span class="goal-name">睡眠</span><span class="goal-range">4–12 小时<br>每次 30 分钟</span></span><button class="step" aria-label="减少睡眠目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">8 小时</span><button class="step" aria-label="增加睡眠目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+            <div class="row goal"><span class="goal-text"><span class="goal-name">运动</span><span class="goal-range">10–120 分钟<br>每次 5 分钟</span></span><button class="step" aria-label="减少运动目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">30 分钟</span><button class="step" aria-label="增加运动目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+          </div>
+          <p class="save-note">修改即保存。</p>
+          <div class="section-label">记录与计划</div>
+          <div class="group">
+            <button class="row"><span class="row-title">生活计划</span><span class="row-value">3 项</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">购物清单</span><span class="row-value">6/8</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">提醒</span><span class="row-value">3 条</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">健康数据</span><span class="row-value">12 条记录</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+          <div style="height:16px"></div>
+        </div>
+      </div>
+      <p class="col-note">深色抬表面、换浅蓝链接；退出登录用浅红，文字与浅色一一对应。</p>
+    </section>
+  </main>
+
+  <section class="diff">
+    <span><b>安全：</b>恢复默认不勾选，勾选后才能覆盖；先导出当前本机备份</span>
+    <span><b>可核对：</b>先给 18 类减少 / 3 项目标不变 / 提醒暂停，再逐项给「本机 → 恢复后」；目标用 2 L / 8 小时 / 30 分钟</span>
+    <span><b>归位：</b>默认目标重置进「数据与同步」，确认后才改</span>
+    <span><b>单一入口：</b>提醒内容区编辑，开关只暂停；权限关闭给出去处</span>
+    <span><b>真实状态：</b>下滚为同一根页滚到底；游客菜谱可去登录</span>
+    <span><b>错误：</b>坏备份不进确认浮层，说清本机没事并给两条路</span>
+  </section>
+  <footer>V3.5 覆盖根页、提醒、数据与同步、恢复确认与读取失败、下滚与深色；健康、隐私与迁移预览仍待下一轮。</footer>
+</div>
+
+<template id="tpl-sb">
+  <div class="sb">
+    <span class="sb-time">9:41</span>
+    <span class="sb-icons" aria-hidden="true">
+      <i class="sb-icon wifi"></i>
+      <i class="sb-icon card1"></i>
+      <i class="sb-icon card2"></i>
+      <i class="sb-icon battery"></i>
+    </span>
+  </div>
+</template>
+
+<script>
+(function () {
+  var sb = document.getElementById('tpl-sb').innerHTML;
+  document.querySelectorAll('.phone').forEach(function (phone) {
+    phone.insertAdjacentHTML('afterbegin', sb);
+    phone.insertAdjacentHTML('beforeend', '<div class="ai-bar" aria-hidden="true"><i></i></div>');
+  });
+  requestAnimationFrame(function () {
+    document.querySelectorAll('.view[data-scroll="bottom"]').forEach(function (view) {
+      view.scrollTop = view.scrollHeight;
+    });
+  });
+  document.querySelectorAll('.switch-hit').forEach(function (sw) {
+    sw.addEventListener('click', function () {
+      var track = sw.querySelector('.switch-track');
+      var on = track.classList.toggle('on');
+      sw.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+  });
+  var restoreCheck = document.getElementById('restore-check');
+  var restoreGo = document.getElementById('restore-go');
+  if (restoreCheck && restoreGo) {
+    restoreCheck.addEventListener('change', function () {
+      restoreGo.disabled = !restoreCheck.checked;
+    });
+  }
+})();
+</script>
+</body>
+</html>

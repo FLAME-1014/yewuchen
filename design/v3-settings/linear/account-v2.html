@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录与注册 V2</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E8E8E5; color: #1B1B18; font-family: "HarmonyOS Sans SC","HarmonyOS Sans","Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif; -webkit-font-smoothing: antialiased; }
+  .page { max-width: 1240px; margin: 0 auto; padding: 36px 24px 52px; }
+  .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px; padding-bottom: 20px; border-bottom: 1px solid #D8D8D2; }
+  h1 { margin: 0; font-size: 30px; line-height: 1.16; font-weight: 650; letter-spacing: -.02em; }
+  .lede { margin: 10px 0 0; max-width: 800px; font-size: 13px; line-height: 1.75; color: #5E5E57; }
+  .meta { margin: 0; font-size: 12px; line-height: 1.7; color: #7A7A72; text-align: right; }
+  .meta b { display: block; color: #33332E; font-weight: 600; }
+
+  .gallery { display: flex; flex-wrap: wrap; justify-content: center; gap: 30px; margin-top: 28px; }
+  .col { width: 360px; }
+  .col-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 9px; }
+  .col-head h2 { margin: 0; font-size: 13.5px; line-height: 1.3; font-weight: 650; }
+  .col-head small { margin-left: auto; font-size: 11px; color: #7C7C74; }
+  .col-note { margin: 10px 2px 0; font-size: 12px; line-height: 1.65; color: #68685F; }
+
+  .phone { position: relative; width: 360px; height: 780px; border-radius: 40px; overflow: hidden; background: var(--bg); color: var(--ink); box-shadow: 0 24px 54px rgba(20,26,34,.16), 0 0 0 1px rgba(255,255,255,.55) inset;
+    --bg:#F7F7F8; --field:#FFFFFF; --ink:#17171A; --muted:#6F6F76; --line:#E4E4E0; --line-strong:#8A8A84; --field-line:#8A8A84; --primary:#17171A; --on-primary:#FFFFFF; --accent:#0A59F7; --danger:#C40012; --halo:rgba(10,89,247,.16); --spinner-track:rgba(255,255,255,.3);
+    --sb-wifi:url("assets/statusbar-wifi-light.png"); --sb-card1:url("assets/statusbar-single-card-light.png"); --sb-card2:url("assets/statusbar-dual-card-light.png"); --sb-battery:url("assets/statusbar-battery-light.png"); }
+  .phone.dark { --bg:#0C1016; --field:#141B23; --ink:#F2F5F8; --muted:#9AA3AE; --line:#2A3340; --line-strong:#606E80; --field-line:#606E80; --primary:#F2F5F8; --on-primary:#0C1016; --accent:#8EC5FF; --danger:#FF7B7B; --halo:rgba(142,197,255,.18); --spinner-track:rgba(0,0,0,.24);
+    --sb-wifi:url("assets/statusbar-wifi-dark.png"); --sb-card1:url("assets/statusbar-single-card-dark.png"); --sb-card2:url("assets/statusbar-dual-card-dark.png"); --sb-battery:url("assets/statusbar-battery-dark.png"); }
+
+  .sb { height: 36px; padding: 8px 24px; display: flex; align-items: center; justify-content: space-between; color: var(--ink); }
+  .sb-time { width: 40px; font-size: 15px; line-height: 20px; font-weight: 500; white-space: nowrap; }
+  .sb-icons { width: 96px; height: 13px; position: relative; flex: none; }
+  .sb-icon { position: absolute; display: block; background-repeat: no-repeat; background-position: center; background-size: contain; }
+  .sb-icon.wifi { left: .401px; top: calc(50% + .296px); width: 15.344px; height: 12.001px; background-image: var(--sb-wifi); }
+  .sb-icon.card1 { left: 21.398px; top: calc(50% + .297px); width: 21.5px; height: 12px; background-image: var(--sb-card1); }
+  .sb-icon.card2 { left: 47.398px; top: calc(50% + .297px); width: 17.5px; height: 12px; background-image: var(--sb-card2); }
+  .sb-icon.battery { left: 70.25px; top: 50%; width: 25.75px; height: 13px; background-image: var(--sb-battery); }
+
+  .auth { position: absolute; top: 36px; left: 0; right: 0; bottom: 28px; padding: 0 28px 14px; display: flex; flex-direction: column; }
+  .auth-main { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding: 10px 0 6px; }
+  .app-mark { display: block; width: 40px; height: 40px; border-radius: 9px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .phone.dark .app-mark { box-shadow: 0 0 0 1px rgba(255,255,255,.14); }
+  .auth h2 { margin: 14px 0 0; font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -.01em; }
+  .form { margin-top: 24px; }
+  .field { display: block; }
+  .field + .field { margin-top: 13px; }
+  .lbl { display: block; margin: 0 0 6px 2px; font-size: 12px; line-height: 16px; color: var(--muted); }
+  .pw { position: relative; }
+  .inp { width: 100%; height: 46px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; font-size: 15px; outline: none; -webkit-appearance: none; }
+  .pw .inp { padding-right: 48px; }
+  .inp::placeholder { color: var(--muted); opacity: 1; }
+  .inp:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--halo); }
+  .field.invalid .inp { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(196,0,18,.09); }
+  .phone.dark .field.invalid .inp { box-shadow: 0 0 0 3px rgba(255,123,123,.12); }
+  .eye { position: absolute; right: 1px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .eye svg { width: 20px; height: 20px; }
+  .eye:active { opacity: .7; }
+  .hint { margin: 6px 2px 0; font-size: 12px; line-height: 17px; color: var(--muted); }
+  .err { min-height: 36px; margin: 7px 2px 2px; padding-top: 2px; display: flex; align-items: flex-start; font-size: 12px; line-height: 17px; color: var(--danger); visibility: hidden; }
+  .err.show { visibility: visible; }
+  .btn { width: 100%; height: 46px; border-radius: 10px; font: inherit; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+  .btn-primary { border: 1px solid var(--primary); background: var(--primary); color: var(--on-primary); font-weight: 600; }
+  .btn-primary:active { opacity: .86; }
+  .btn-primary[disabled] { cursor: default; opacity: 1; }
+  .btn-primary.hold[disabled] { border-color: var(--line); background: var(--field); color: var(--muted); }
+  .btn-secondary { margin-top: 10px; border: 1px solid var(--line-strong); background: transparent; color: var(--ink); font-weight: 500; }
+  .btn-secondary:active { background: var(--field); }
+  .btn-skip { width: 100%; height: 44px; margin-top: 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+  .btn[disabled].btn-secondary, .btn-skip[disabled] { opacity: .44; cursor: default; }
+  .spinner { width: 15px; height: 15px; border: 2px solid var(--spinner-track); border-top-color: currentColor; border-radius: 50%; animation: spin .8s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+  .legal { margin: 0; padding: 2px 0 4px; text-align: center; font-size: 12px; line-height: 17px; color: var(--muted); }
+
+  .signed { margin-top: 28px; }
+  .signed .k { font-size: 12px; line-height: 16px; color: var(--muted); }
+  .signed .name { margin-top: 5px; font-size: 24px; line-height: 30px; font-weight: 600; letter-spacing: -.01em; }
+  .signed .expiry { margin-top: 5px; font-size: 12px; line-height: 17px; color: var(--muted); }
+  .signed .btn-primary { margin-top: 28px; }
+  .signout { width: 100%; height: 44px; margin-top: 6px; border: 0; background: none; color: var(--danger); font: inherit; font-size: 13px; cursor: pointer; }
+
+  .ai-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; z-index: 30; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .ai-bar i { width: 112px; height: 5px; border-radius: 2.5px; background: rgba(0,0,0,.2); }
+  .phone.dark .ai-bar i { background: rgba(255,255,255,.5); }
+
+  .diff { margin-top: 32px; border-top: 1px solid #D8D8D2; padding-top: 17px; display: flex; flex-wrap: wrap; gap: 9px 24px; font-size: 12px; line-height: 1.7; color: #66665E; }
+  .diff b { color: #2C2C27; font-weight: 600; }
+  footer { margin-top: 16px; font-size: 12px; line-height: 1.7; color: #7A7A72; }
+  button:focus-visible, .inp:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="head">
+    <div>
+      <h1>登录与注册 V2</h1>
+      <p class="lede">沿用 Linear 的克制：浅灰底、白输入框、细描边、单一主操作、品牌蓝只给焦点。注册补上邀请码来源与「先不登录」的出口；密码可显隐，不再重复确认；401 同标两个字段，429 给出可重试时间；已登录返回来源页。</p>
+    </div>
+    <p class="meta"><b>9 个界面 · 360×780</b>候选稿 · 示例数据<br>2026-12-09</p>
+  </header>
+
+  <main class="gallery">
+    <section class="col">
+      <div class="col-head"><h2>登录 · 默认</h2><small>浅色</small></div>
+      <div class="phone">
+        <div class="auth">
+          <div class="auth-main">
+            <img class="app-mark" src="assets/icon.png" alt="贪狼化忌">
+            <h2>登录</h2>
+            <form class="form" onsubmit="return false">
+              <div class="field"><label class="lbl" for="login-user">用户名</label><input class="inp" id="login-user" type="text" autocomplete="username"></div>
+              <div class="field"><label class="lbl" for="login-pass">密码</label><div class="pw"><input class="inp" id="login-pass" type="password" autocomplete="current-password"><button class="eye" type="button" aria-label="显示密码"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg></button></div></div>
+              <p class="err" aria-live="polite"></p>
+              <button class="btn btn-primary" type="submit">登录</button>
+              <button class="btn btn-secondary" type="button">创建账号</button>
+              <button class="btn-skip" type="button">稍后再说</button>
+            </form>
+          </div>
+          <p class="legal">记录保存在本机 · 登录只同步菜谱与照片</p>
+        </div>
+      </div>
+      <p class="col-note">两个字段、一个主操作；本机模式只留一个文字入口。密码可点眼睛查看，输入框描边加深到可辨识。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><h2>注册 · 默认</h2><small>含邀请码</small></div>
+      <div class="phone">
+        <div class="auth">
+          <div class="auth-main">
+            <img class="app-mark" src="assets/icon.png" alt="贪狼化忌">
+            <h2>创建账号</h2>
+            <form class="form" onsubmit="return false">
+              <div class="field"><label class="lbl" for="reg-user">用户名</label><input class="inp" id="reg-user" type="text" autocomplete="username"></div>
+              <div class="field"><label class="lbl" for="reg-pass">密码</label><div class="pw"><input class="inp" id="reg-pass" type="password" autocomplete="new-password"><button class="eye" type="button" aria-label="显示密码"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg></button></div></div>
+              <div class="field"><label class="lbl" for="reg-invite">邀请码</label><input class="inp" id="reg-invite" type="text" autocomplete="off" placeholder="邀请制服务请填写邀请码"></div>
+              <p class="hint">邀请码由邀请你的人提供；没有也可以先用本机模式。</p>
+              <p class="err" aria-live="polite"></p>
+              <button class="btn btn-primary" type="submit">创建账号</button>
+              <button class="btn btn-secondary" type="button">已有账号，登录</button>
+              <button class="btn-skip" type="button">稍后再说</button>
+            </form>
+          </div>
+          <p class="legal">记录保存在本机 · 登录只同步菜谱与照片</p>
+        </div>
+      </div>
+      <p class="col-note">三个字段就够：确认密码交给可显隐的密码框；邀请码下方写明来源，并保留「先不登录」的出口。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><h2>注册 · 邀请码无效</h2><small>400</small></div>
+      <div class="phone">
+        <div class="auth">
+          <div class="auth-main">
+            <img class="app-mark" src="assets/icon.png" alt="贪狼化忌">
+            <h2>创建账号</h2>
+            <form class="form" onsubmit="return false">
+              <div class="field"><label class="lbl" for="inv-user">用户名</label><input class="inp" id="inv-user" type="text" autocomplete="username" value="yewuchen"></div>
+              <div class="field"><label class="lbl" for="inv-pass">密码</label><div class="pw"><input class="inp" id="inv-pass" type="password" autocomplete="new-password" value="example-pass"><button class="eye" type="button" aria-label="显示密码"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg></button></div></div>
+              <div class="field invalid"><label class="lbl" for="inv-invite">邀请码</label><input class="inp" id="inv-invite" type="text" autocomplete="off" value="ONEDAY-2026" aria-invalid="true" aria-describedby="invite-err"></div>
+              <p class="hint">邀请码由邀请你的人提供；没有也可以先用本机模式。</p>
+              <p class="err show" id="invite-err" role="alert">邀请码无效或已使用</p>
+              <button class="btn btn-primary" type="submit">创建账号</button>
+              <button class="btn btn-secondary" type="button">已有账号，登录</button>
+              <button class="btn-skip" type="button">稍后再说</button>
+            </form>
+          </div>
+          <p class="legal">记录保存在本机 · 登录只同步菜谱与照片</p>
+        </div>
+      </div>
+      <p class="col-note">只标邀请码，其他字段原样保留；错误文案用契约原句，下方一直写着从哪里拿码、没有码怎么继续。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><h2>登录 · 凭据错误</h2><small>401</small></div>
+      <div class="phone">
+        <div class="auth">
+          <div class="auth-main">
+            <img class="app-mark" src="assets/icon.png" alt="贪狼化忌">
+            <h2>登录</h2>
+            <form class="form" onsubmit="return false">
+              <div class="field invalid"><label class="lbl" for="bad-user">用户名</label><input class="inp" id="bad-user" type="text" autocomplete="username" value="yewuchen" aria-invalid="true" aria-describedby="login-err"></div>
+              <div class="field invalid"><label class="lbl" for="bad-pass">密码</label><div class="pw"><input class="inp" id="bad-pass" type="password" autocomplete="current-password" aria-invalid="true" aria-describedby="login-err"><button class="eye" type="button" aria-label="显示密码"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg></button></div></div>
+              <p class="err show" id="login-err" role="alert">用户名或密码不正确</p>
+              <button class="btn btn-primary" type="submit">登录</button>
+              <button class="btn btn-secondary" type="button">创建账号</button>
+              <button class="btn-skip" type="button">稍后再说</button>
+            </form>
+          </div>
+          <p class="legal">记录保存在本机 · 登录只同步菜谱与照片</p>
+        </div>
+      </div>
+      <p class="col-note">接口不说是哪一项错，就两项一起标；密码清空，用户名保留。错误位固定两行，主按钮不上下跳。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><h2>登录 · 尝试过于频繁</h2><small>429</small></div>
+      <div class="phone">
+        <div class="auth">
+          <div class="auth-main">
+            <img class="app-mark" src="assets/icon.png" alt="贪狼化忌">
+            <h2>登录</h2>
+            <form class="form" onsubmit="return false">
+              <div class="field"><label class="lbl" for="rate-user">用户名</label><input class="inp" id="rate-user" type="text" autocomplete="username" value="yewuchen"></div>
+              <div class="field"><label class="lbl" for="rate-pass">密码</label><div class="pw"><input class="inp" id="rate-pass" type="password" autocomplete="current-password" value="example-pass" aria-describedby="rate-err"><button class="eye" type="button" aria-label="显示密码"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg></button></div></div>
+              <p class="err show" id="rate-err" role="alert">尝试过于频繁，请稍后再试</p>
+              <button class="btn btn-primary hold" type="submit" disabled>59 秒后可重试</button>
+              <button class="btn btn-secondary" type="button">创建账号</button>
+              <button class="btn-skip" type="button">稍后再说</button>
+            </form>
+          </div>
+          <p class="legal">记录保存在本机 · 登录只同步菜谱与照片</p>
+        </div>
+      </div>
+      <p class="col-note">限流不是字段错误：不标红输入、保留已填内容；主按钮直接显示还要等多久。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><h2>登录 · 网络失败</h2><small>离线</small></div>
+      <div class="phone">
+        <div class="auth">
+          <div class="auth-main">
+            <img class="app-mark" src="assets/icon.png" alt="贪狼化忌">
+            <h2>登录</h2>
+            <form class="form" onsubmit="return false">
+              <div class="field"><label class="lbl" for="net-user">用户名</label><input class="inp" id="net-user" type="text" autocomplete="username" value="yewuchen"></div>
+              <div class="field"><label class="lbl" for="net-pass">密码</label><div class="pw"><input class="inp" id="net-pass" type="password" autocomplete="current-password" value="example-pass" aria-describedby="net-err"><button class="eye" type="button" aria-label="显示密码"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg></button></div></div>
+              <p class="err show" id="net-err" role="alert">无法连接同步服务，请检查网络；本机记录不受影响</p>
+              <button class="btn btn-primary" type="submit">登录</button>
+              <button class="btn btn-secondary" type="button">创建账号</button>
+              <button class="btn-skip" type="button">稍后再说</button>
+            </form>
+          </div>
+          <p class="legal">记录保存在本机 · 登录只同步菜谱与照片</p>
+        </div>
+      </div>
+      <p class="col-note">两行错误说清「连不上」和「本机没事」；主按钮可再试，输入不丢。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><h2>登录 · 提交中</h2><small>loading</small></div>
+      <div class="phone">
+        <div class="auth">
+          <div class="auth-main">
+            <img class="app-mark" src="assets/icon.png" alt="贪狼化忌">
+            <h2>登录</h2>
+            <form class="form" onsubmit="return false">
+              <div class="field"><label class="lbl" for="load-user">用户名</label><input class="inp" id="load-user" type="text" autocomplete="username" value="yewuchen"></div>
+              <div class="field"><label class="lbl" for="load-pass">密码</label><div class="pw"><input class="inp" id="load-pass" type="password" autocomplete="current-password" value="example-pass"><button class="eye" type="button" aria-label="显示密码"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg></button></div></div>
+              <p class="err" aria-live="polite"></p>
+              <button class="btn btn-primary" type="submit" disabled><span class="spinner" aria-hidden="true"></span>登录中</button>
+              <button class="btn btn-secondary" type="button" disabled>创建账号</button>
+              <button class="btn-skip" type="button" disabled>稍后再说</button>
+            </form>
+          </div>
+          <p class="legal">记录保存在本机 · 登录只同步菜谱与照片</p>
+        </div>
+      </div>
+      <p class="col-note">密码以实心圆点保留，不显示成空输入；按钮内联 spinner，切换和跳过暂时不可点。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><h2>已登录</h2><small>会话 30 天</small></div>
+      <div class="phone">
+        <div class="auth">
+          <div class="auth-main">
+            <img class="app-mark" src="assets/icon.png" alt="贪狼化忌">
+            <h2>已登录</h2>
+            <div class="signed">
+              <div class="k">账号</div>
+              <div class="name">yewuchen</div>
+              <div class="expiry">会话有效至 2027-01-08</div>
+              <button class="btn btn-primary" type="button">完成</button>
+              <button class="signout" type="button">退出登录</button>
+            </div>
+          </div>
+          <p class="legal">记录保存在本机 · 登录只同步菜谱与照片</p>
+        </div>
+      </div>
+      <p class="col-note">「完成」返回进来的页面，不写死回今日；到期日可见，退出只影响登录，不删本机记录。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><h2>登录 · 深色</h2><small>非反色</small></div>
+      <div class="phone dark">
+        <div class="auth">
+          <div class="auth-main">
+            <img class="app-mark" src="assets/icon.png" alt="贪狼化忌">
+            <h2>登录</h2>
+            <form class="form" onsubmit="return false">
+              <div class="field"><label class="lbl" for="dark-user">用户名</label><input class="inp" id="dark-user" type="text" autocomplete="username"></div>
+              <div class="field"><label class="lbl" for="dark-pass">密码</label><div class="pw"><input class="inp" id="dark-pass" type="password" autocomplete="current-password"><button class="eye" type="button" aria-label="显示密码"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg></button></div></div>
+              <p class="err" aria-live="polite"></p>
+              <button class="btn btn-primary" type="submit">登录</button>
+              <button class="btn btn-secondary" type="button">创建账号</button>
+              <button class="btn-skip" type="button">稍后再说</button>
+            </form>
+          </div>
+          <p class="legal">记录保存在本机 · 登录只同步菜谱与照片</p>
+        </div>
+      </div>
+      <p class="col-note">深色主按钮反白、输入框抬表面；描边、眼睛和错误色仍达到可辨识对比。</p>
+    </section>
+  </main>
+
+  <section class="diff">
+    <span><b>补状态：</b>注册邀请码、400、401、429、断网、提交中、已登录、深色</span>
+    <span><b>错误定位：</b>400 标邀请码、401 同标两项并清空密码；429/断网只占错误槽</span>
+    <span><b>不跳位：</b>错误槽固定两行高；加载时按钮内联 spinner；429 显示重试时间</span>
+    <span><b>平台：</b>36px HarmonyOS 状态栏 + 28px 系统条，不用 iOS 壳</span>
+    <span><b>可读：</b>输入描边 ≥3:1、正文与占位 ≥4.5:1；密码框带 44px 显隐按钮</span>
+  </section>
+  <footer>错误文案沿用 <code>backend/CONTRACT.md</code>；409 用户名已被占用与 400 邀请码错误复用同一内联槽，只改标红字段。注册不再要求二次输入密码，显隐按钮替代确认框。</footer>
+</div>
+
+<template id="tpl-sb">
+  <div class="sb">
+    <span class="sb-time">9:41</span>
+    <span class="sb-icons" aria-hidden="true">
+      <i class="sb-icon wifi"></i>
+      <i class="sb-icon card1"></i>
+      <i class="sb-icon card2"></i>
+      <i class="sb-icon battery"></i>
+    </span>
+  </div>
+</template>
+
+<script>
+(function () {
+  var sb = document.getElementById('tpl-sb').innerHTML;
+  document.querySelectorAll('.phone').forEach(function (phone) {
+    phone.insertAdjacentHTML('afterbegin', sb);
+    phone.insertAdjacentHTML('beforeend', '<div class="ai-bar" aria-hidden="true"><i></i></div>');
+  });
+})();
+</script>
+</body>
+</html>

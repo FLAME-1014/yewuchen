@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>欢迎页 V3.2</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E8E8E5; color: #1B1B18; font-family: "HarmonyOS Sans SC","HarmonyOS Sans","Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif; -webkit-font-smoothing: antialiased; }
+  .page { max-width: 1240px; margin: 0 auto; padding: 36px 24px 52px; }
+  .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px; padding-bottom: 20px; border-bottom: 1px solid #D8D8D2; }
+  h1 { margin: 0; font-size: 30px; line-height: 1.16; font-weight: 650; letter-spacing: -.02em; }
+  .lede { margin: 10px 0 0; max-width: 820px; font-size: 13px; line-height: 1.75; color: #5E5E57; }
+  .meta { margin: 0; font-size: 12px; line-height: 1.7; color: #7A7A72; text-align: right; }
+  .meta b { display: block; color: #33332E; font-weight: 600; }
+
+  .gallery { display: flex; flex-wrap: wrap; justify-content: center; gap: 30px; margin-top: 28px; }
+  .col { width: 360px; }
+  .col-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 9px; }
+  .col-head h2 { margin: 0; font-size: 13.5px; line-height: 1.3; font-weight: 650; }
+  .col-head small { margin-left: auto; font-size: 11px; color: #7C7C74; }
+  .col-note { margin: 10px 2px 0; font-size: 12px; line-height: 1.65; color: #68685F; }
+
+  .phone { position: relative; width: 360px; height: 780px; border-radius: 40px; overflow: hidden; background: var(--bg); color: var(--ink); box-shadow: 0 24px 54px rgba(20,26,34,.16), 0 0 0 1px rgba(255,255,255,.55) inset;
+    --bg:#F7F7F8; --ink:#17171A; --muted:#6F6F76; --primary:#17171A; --on-primary:#FFFFFF; --focus:#0A59F7;
+    --sb-wifi:url("assets/statusbar-wifi-light.png"); --sb-card1:url("assets/statusbar-single-card-light.png"); --sb-card2:url("assets/statusbar-dual-card-light.png"); --sb-battery:url("assets/statusbar-battery-light.png"); }
+  .phone.dark { --bg:#0C1016; --ink:#F2F5F8; --muted:#9AA3AE; --primary:#F2F5F8; --on-primary:#0C1016; --focus:#8EC5FF;
+    --sb-wifi:url("assets/statusbar-wifi-dark.png"); --sb-card1:url("assets/statusbar-single-card-dark.png"); --sb-card2:url("assets/statusbar-dual-card-dark.png"); --sb-battery:url("assets/statusbar-battery-dark.png"); }
+
+  .sb { height: 36px; padding: 8px 24px; display: flex; align-items: center; justify-content: space-between; color: var(--ink); }
+  .sb-time { width: 40px; font-size: 15px; line-height: 20px; font-weight: 500; white-space: nowrap; }
+  .sb-icons { width: 96px; height: 13px; position: relative; flex: none; }
+  .sb-icon { position: absolute; display: block; background-repeat: no-repeat; background-position: center; background-size: contain; }
+  .sb-icon.wifi { left: .401px; top: calc(50% + .296px); width: 15.344px; height: 12.001px; background-image: var(--sb-wifi); }
+  .sb-icon.card1 { left: 21.398px; top: calc(50% + .297px); width: 21.5px; height: 12px; background-image: var(--sb-card1); }
+  .sb-icon.card2 { left: 47.398px; top: calc(50% + .297px); width: 17.5px; height: 12px; background-image: var(--sb-card2); }
+  .sb-icon.battery { left: 70.25px; top: 50%; width: 25.75px; height: 13px; background-image: var(--sb-battery); }
+
+  .content { position: absolute; top: 36px; left: 0; right: 0; bottom: 28px; padding: 10px 24px 14px; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; }
+  .content::-webkit-scrollbar { display: none; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .app-mark { width: 44px; height: 44px; border-radius: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .app-name { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: .01em; color: var(--ink); }
+  .phone.dark .app-mark { box-shadow: 0 0 0 1px rgba(255,255,255,.14); }
+  h2.title { margin: 16px 0 0; font-size: 30px; line-height: 38px; font-weight: 700; letter-spacing: -.02em; }
+  .sub { margin: 9px 0 0; font-size: 14px; line-height: 22px; color: var(--muted); }
+  .photo { flex: 1; min-height: 0; padding-top: 18px; }
+  .photo figure { margin: 0; width: 100%; height: 100%; min-height: 0; border-radius: 20px; overflow: hidden; background: #1C1C1E; }
+  .photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 56%; }
+  .actions { margin-top: 18px; }
+  .primary { width: 100%; height: 46px; border: 0; border-radius: 10px; background: var(--primary); color: var(--on-primary); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .primary:active { opacity: .86; }
+  .secondary { width: 100%; height: 46px; margin-top: 10px; border: 1px solid var(--primary); border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .secondary:active { opacity: .7; }
+  .legal { margin: 12px 0 0; font-size: 12px; line-height: 17px; color: var(--muted); text-align: center; }
+
+  .ai-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; z-index: 20; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .ai-bar i { width: 112px; height: 5px; border-radius: 2.5px; background: rgba(0,0,0,.2); }
+  .phone.dark .ai-bar i { background: rgba(255,255,255,.5); }
+
+  .diff { margin-top: 32px; border-top: 1px solid #D8D8D2; padding-top: 17px; display: flex; flex-wrap: wrap; gap: 9px 24px; font-size: 12px; line-height: 1.7; color: #66665E; }
+  .diff b { color: #2C2C27; font-weight: 600; }
+  footer { margin-top: 16px; font-size: 12px; line-height: 1.7; color: #7A7A72; }
+  button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="head">
+    <div>
+      <h1>欢迎页 V3.2</h1>
+      <p class="lede">首次启动只做一件事：让人知道这里记吃饭、记身体，也记买菜，然后直接开始或登录。主操作是「开始使用」，登录退为第二个入口；图标旁显示应用名，实拍撑满剩余高度。</p>
+    </div>
+    <p class="meta"><b>2 个界面 · 360×780</b>候选稿 · 示例数据<br>2026-12-09</p>
+  </header>
+
+  <main class="gallery">
+    <section class="col">
+      <div class="col-head"><h2>欢迎 · 浅色</h2><small>默认直接开始</small></div>
+      <div class="phone">
+        <div class="content">
+          <div class="brand">
+            <img class="app-mark" src="../v3-icons/final/startIcon-1024.png" alt="">
+            <span class="app-name">贪狼化忌</span>
+          </div>
+          <h2 class="title">一个人，<br>也要好好吃饭。</h2>
+          <p class="sub">每天吃了什么、睡了多久，<br>买菜要带什么，都替你记着。</p>
+          <div class="photo"><figure><img src="assets/dish-tomato-egg.jpg" alt="一盘番茄炒蛋"></figure></div>
+          <div class="actions">
+            <button class="primary" type="button" data-go="today">开始使用</button>
+            <button class="secondary" type="button" data-go="auth">已有账号，登录</button>
+          </div>
+          <p class="legal">记录保存在本机 · 登录只同步菜谱与照片</p>
+        </div>
+      </div>
+      <p class="col-note">本机优先：实心的「开始使用」在前，登录是描边次按钮；图标旁给出应用名，照片吃掉剩余空间，操作贴底。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><h2>欢迎 · 深色</h2><small>跟随系统</small></div>
+      <div class="phone dark">
+        <div class="content">
+          <div class="brand">
+            <img class="app-mark" src="../v3-icons/final/startIcon-1024.png" alt="">
+            <span class="app-name">贪狼化忌</span>
+          </div>
+          <h2 class="title">一个人，<br>也要好好吃饭。</h2>
+          <p class="sub">每天吃了什么、睡了多久，<br>买菜要带什么，都替你记着。</p>
+          <div class="photo"><figure><img src="assets/dish-tomato-egg.jpg" alt="一盘番茄炒蛋"></figure></div>
+          <div class="actions">
+            <button class="primary" type="button" data-go="today">开始使用</button>
+            <button class="secondary" type="button" data-go="auth">已有账号，登录</button>
+          </div>
+          <p class="legal">记录保存在本机 · 登录只同步菜谱与照片</p>
+        </div>
+      </div>
+      <p class="col-note">暗色不反色：主按钮变骨白、次按钮描边，图标补 1px 边；照片与文案不变，进入登录页不跳色。</p>
+    </section>
+  </main>
+
+  <section class="diff">
+    <span><b>主次：</b>实心「开始使用」在前，描边「已有账号，登录」在后</span>
+    <span><b>品牌：</b>图标旁显示应用名「贪狼化忌」</span>
+    <span><b>内容：</b>副标题补上买菜；实拍撑满剩余高度，操作贴底</span>
+    <span><b>接线：</b>开始使用 → 四页 <code>tabs-v3-2.html</code>；已有账号 → <code>account-v2.html</code></span>
+    <span><b>平台：</b>36px HarmonyOS 状态栏 + 28px 系统条</span>
+  </section>
+  <footer>「开始使用」进入 <code>../v3-mock/tabs-v3-2.html</code>；「已有账号，登录」进入 <code>linear/account-v2.html</code>。登录仍可选，记录先存本机。</footer>
+</div>
+
+<template id="tpl-sb">
+  <div class="sb">
+    <span class="sb-time">9:41</span>
+    <span class="sb-icons" aria-hidden="true">
+      <i class="sb-icon wifi"></i>
+      <i class="sb-icon card1"></i>
+      <i class="sb-icon card2"></i>
+      <i class="sb-icon battery"></i>
+    </span>
+  </div>
+</template>
+
+<script>
+(function () {
+  var sb = document.getElementById('tpl-sb').innerHTML;
+  document.querySelectorAll('.phone').forEach(function (phone) {
+    phone.insertAdjacentHTML('afterbegin', sb);
+    phone.insertAdjacentHTML('beforeend', '<div class="ai-bar" aria-hidden="true"><i></i></div>');
+  });
+  document.addEventListener('click', function (e) {
+    var go = e.target.closest('[data-go]');
+    if (!go) { return; }
+    if (go.getAttribute('data-go') === 'auth') { window.location.href = 'linear/account-v2.html'; }
+    else { window.location.href = '../v3-mock/tabs-v3-2.html'; }
+  });
+})();
+</script>
+</body>
+</html>
