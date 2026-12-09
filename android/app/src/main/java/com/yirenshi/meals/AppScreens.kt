@@ -56,8 +56,8 @@ internal fun MealsApp(viewModel: MealsViewModel) {
     val privateSelections = basket.privatePicks
     val boughtItems = basket.rows.filter { it.complete }.map { it.key }.toSet()
     var selectedPrivateRecipeId by rememberSaveable { mutableStateOf<String?>(null) }
-    var pendingLogout by rememberSaveable { mutableStateOf(false) }
     var showingSettingsFromAuth by rememberSaveable { mutableStateOf(false) }
+    var authReturnToSettings by rememberSaveable { mutableStateOf(false) }
     val today by produceState(initialValue = HealthDates.today()) {
         while (true) {
             value = HealthDates.today()
@@ -98,10 +98,22 @@ internal fun MealsApp(viewModel: MealsViewModel) {
 
     BackHandler(enabled = viewModel.page.value != AppPage.TODAY && viewModel.page.value != AppPage.WELCOME) {
         when (viewModel.page.value) {
-            AppPage.AUTH -> viewModel.enterApp()
+            AppPage.AUTH -> {
+                if (authReturnToSettings) {
+                    authReturnToSettings = false
+                    showingSettingsFromAuth = false
+                    viewModel.page.value = AppPage.SETTINGS
+                } else viewModel.enterApp()
+            }
             AppPage.STARTING -> viewModel.cancelSavedSessionCheck()
-            AppPage.AUTH_DONE -> viewModel.enterAfterAuthentication()
-            AppPage.SETTINGS, AppPage.SETTINGS_REMINDERS, AppPage.SETTINGS_HEALTH, AppPage.SETTINGS_BACKUP,
+            AppPage.AUTH_DONE -> {
+                if (authReturnToSettings) {
+                    authReturnToSettings = false
+                    showingSettingsFromAuth = false
+                    viewModel.page.value = AppPage.SETTINGS
+                } else viewModel.enterAfterAuthentication()
+            }
+            AppPage.SETTINGS, AppPage.SETTINGS_ACCOUNT, AppPage.SETTINGS_REMINDERS, AppPage.SETTINGS_HEALTH, AppPage.SETTINGS_BACKUP,
             AppPage.SETTINGS_DATA, AppPage.SETTINGS_PRIVACY, AppPage.SETTINGS_RULES ->
                 viewModel.page.value = if (viewModel.page.value == AppPage.SETTINGS) {
                     if (showingSettingsFromAuth) AppPage.AUTH else AppPage.TODAY
@@ -114,15 +126,27 @@ internal fun MealsApp(viewModel: MealsViewModel) {
 
     when (viewModel.page.value) {
         AppPage.STARTING -> LoadingOrMessage(true, "正在检查登录状态…")
-        AppPage.WELCOME -> WelcomeScreen(viewModel::enterApp, viewModel::openAuth)
+        AppPage.WELCOME -> WelcomeScreen(viewModel::enterApp) {
+            authReturnToSettings = false
+            viewModel.openAuth()
+        }
         AppPage.AUTH -> AuthScreen(
             loading = viewModel.authInProgress.value,
             notice = viewModel.notice.value,
             serviceAddress = viewModel.serviceAddress.value,
             onAuthenticate = viewModel::authenticate,
-            onSkip = { viewModel.enterApp(); showingSettingsFromAuth = false },
+            onSkip = {
+                if (authReturnToSettings) {
+                    authReturnToSettings = false
+                    showingSettingsFromAuth = false
+                    viewModel.page.value = AppPage.SETTINGS
+                } else {
+                    viewModel.enterApp()
+                    showingSettingsFromAuth = false
+                }
+            },
             onDismissNotice = { viewModel.notice.value = null },
-            onSettings = { showingSettingsFromAuth = true; viewModel.page.value = AppPage.SETTINGS },
+            onSettings = { showingSettingsFromAuth = true; authReturnToSettings = false; viewModel.page.value = AppPage.SETTINGS },
         )
         AppPage.AUTH_DONE -> AuthDoneScreen(
             viewModel.authUser.value,
@@ -130,8 +154,17 @@ internal fun MealsApp(viewModel: MealsViewModel) {
             viewModel.sessionAuthenticated.value,
             viewModel.sessionCheckInProgress.value,
             viewModel::retrySavedSession,
-            viewModel::enterAfterAuthentication,
-            viewModel::logout,
+            onContinue = {
+                if (authReturnToSettings) {
+                    authReturnToSettings = false
+                    showingSettingsFromAuth = false
+                    viewModel.page.value = AppPage.SETTINGS
+                } else viewModel.enterAfterAuthentication()
+            },
+            onLogout = {
+                authReturnToSettings = false
+                viewModel.logout()
+            },
         )
         AppPage.HEALTH_HISTORY -> Column(Modifier.fillMaxSize()) {
             FeedbackBanner(viewModel.notice.value) { viewModel.notice.value = null }
@@ -143,7 +176,7 @@ internal fun MealsApp(viewModel: MealsViewModel) {
             val editor = viewModel.recipeEditor.value
             if (editor != null) RecipeEditorScreen(editor, viewModel::updateRecipeEditor, viewModel::saveRecipeEditor, viewModel::closeRecipeEditor)
         }
-        AppPage.SETTINGS, AppPage.SETTINGS_REMINDERS, AppPage.SETTINGS_HEALTH, AppPage.SETTINGS_BACKUP,
+        AppPage.SETTINGS, AppPage.SETTINGS_ACCOUNT, AppPage.SETTINGS_REMINDERS, AppPage.SETTINGS_HEALTH, AppPage.SETTINGS_BACKUP,
         AppPage.SETTINGS_DATA, AppPage.SETTINGS_PRIVACY, AppPage.SETTINGS_RULES -> SettingsScreen(
             viewModel = viewModel,
             onBack = {
@@ -151,8 +184,8 @@ internal fun MealsApp(viewModel: MealsViewModel) {
                     if (showingSettingsFromAuth) AppPage.AUTH else AppPage.TODAY
                 } else AppPage.SETTINGS
             },
-            onSignIn = { showingSettingsFromAuth = true; viewModel.openAuth() },
-            onLogout = { pendingLogout = true },
+            onSignIn = { showingSettingsFromAuth = false; authReturnToSettings = true; viewModel.openAuth() },
+            onLogout = viewModel::logout,
             onOpenPage = { viewModel.page.value = it },
             onOpenRecipes = { viewModel.page.value = AppPage.RECIPES; viewModel.loadPrivateRecipes() },
             onOpenShopping = { viewModel.page.value = AppPage.SHOPPING },
@@ -181,13 +214,16 @@ internal fun MealsApp(viewModel: MealsViewModel) {
             },
             notice = viewModel.notice.value,
             setPage = { viewModel.page.value = it },
-            onSettings = { showingSettingsFromAuth = false; viewModel.page.value = AppPage.SETTINGS },
+            onSettings = { showingSettingsFromAuth = false; authReturnToSettings = false; viewModel.page.value = AppPage.SETTINGS },
             onRefreshPrivate = viewModel::loadPrivateRecipes,
             onAddPublic = { id, delta -> viewModel.pick(id, delta, false) },
             onAddPrivate = { id, delta -> viewModel.pick(id, delta, true) },
             onToggleBought = viewModel::toggleGrocery,
             onGenerateList = { catalog?.let { viewModel.createShoppingList(publicSelections, privateSelections, it) } },
-            onSignIn = viewModel::openAuth,
+            onSignIn = {
+                authReturnToSettings = false
+                viewModel.openAuth()
+            },
             onImport = viewModel::importRecipe,
             onCreateRecipe = viewModel::newPrivateRecipe,
             onEditRecipe = viewModel::editPrivateRecipe,
@@ -199,14 +235,6 @@ internal fun MealsApp(viewModel: MealsViewModel) {
         )
     }
 
-    if (pendingLogout) ConfirmDialog(
-        title = "退出登录",
-        message = "退出只清除账号会话。每日目标仍保存在本机，私有菜谱保留在服务端。",
-        confirmText = "确认退出",
-        onConfirm = { pendingLogout = false; viewModel.logout() },
-        onDismiss = { pendingLogout = false },
-        destructive = true,
-    )
 }
 
 @Composable

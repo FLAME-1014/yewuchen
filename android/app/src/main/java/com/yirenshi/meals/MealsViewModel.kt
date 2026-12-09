@@ -13,7 +13,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-internal enum class AppPage { STARTING, WELCOME, AUTH, AUTH_DONE, TODAY, RECIPES, SHOPPING, STATS, HEALTH_HISTORY, SETTINGS, SETTINGS_REMINDERS, SETTINGS_HEALTH, SETTINGS_BACKUP, SETTINGS_DATA, SETTINGS_PRIVACY, SETTINGS_RULES, PRIVATE_RECIPES, RECIPE_EDITOR }
+internal enum class AppPage { STARTING, WELCOME, AUTH, AUTH_DONE, TODAY, RECIPES, SHOPPING, STATS, HEALTH_HISTORY, SETTINGS, SETTINGS_ACCOUNT, SETTINGS_REMINDERS, SETTINGS_HEALTH, SETTINGS_BACKUP, SETTINGS_DATA, SETTINGS_PRIVACY, SETTINGS_RULES, PRIVATE_RECIPES, RECIPE_EDITOR }
 
 internal data class AppNotice(val text: String, val isError: Boolean = false)
 
@@ -64,6 +64,7 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     val sessionCheckInProgress = androidx.compose.runtime.mutableStateOf(false)
     val sessionAuthenticated = androidx.compose.runtime.mutableStateOf(false)
     val authInProgress = androidx.compose.runtime.mutableStateOf(false)
+    val logoutInProgress = androidx.compose.runtime.mutableStateOf(false)
     val privateRecipesLoading = androidx.compose.runtime.mutableStateOf(false)
     val privateRecipesError = androidx.compose.runtime.mutableStateOf<String?>(null)
     val privateRecipes = androidx.compose.runtime.mutableStateOf<List<PrivateRecipe>>(emptyList())
@@ -269,8 +270,19 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     }
 
     fun logout() {
+        if (logoutInProgress.value) return
+        logoutInProgress.value = true
         val operation = ++authAttemptRevision
-        val returnPage = if (page.value == AppPage.SETTINGS) AppPage.SETTINGS else AppPage.TODAY
+        val returnPage = if (page.value in listOf(
+                AppPage.SETTINGS,
+                AppPage.SETTINGS_ACCOUNT,
+                AppPage.SETTINGS_REMINDERS,
+                AppPage.SETTINGS_HEALTH,
+                AppPage.SETTINGS_BACKUP,
+                AppPage.SETTINGS_DATA,
+                AppPage.SETTINGS_PRIVACY,
+                AppPage.SETTINGS_RULES,
+            )) AppPage.SETTINGS else AppPage.TODAY
         workScope.launch {
             try {
                 accountRepository.logout()
@@ -280,6 +292,7 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
             } catch (error: Exception) {
                 notice.value = AppNotice(error.message ?: "退出登录失败", true)
             } finally {
+                logoutInProgress.value = false
                 if (operation == authAttemptRevision) {
                     authUser.value = null
                     authExpiresAt.value = null

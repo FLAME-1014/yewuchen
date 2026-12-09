@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -80,6 +81,7 @@ internal fun SettingsScreen(
     var pendingHealthImport by remember { mutableStateOf<List<HealthEntry>?>(null) }
     when (viewModel.page.value) {
         AppPage.SETTINGS_REMINDERS -> SettingsSubpage("提醒", { onOpenPage(AppPage.SETTINGS) }) { ReminderSettings() }
+        AppPage.SETTINGS_ACCOUNT -> AccountSettingsScreen(viewModel, { onOpenPage(AppPage.SETTINGS) }, onSignIn, onLogout)
         AppPage.SETTINGS_HEALTH -> SettingsSubpage("健康数据", { onOpenPage(AppPage.SETTINGS) }) {
             DeviceHealthSettings { entries ->
                 pendingHealthImport = entries
@@ -115,7 +117,6 @@ private fun SettingsRoot(
     onOpenRecipes: () -> Unit,
     onOpenShopping: () -> Unit,
 ) {
-    var logoutConfirm by rememberSaveable { mutableStateOf(false) }
     val user = viewModel.authUser.value
 
     SettingsSubpageScaffold(title = "设置", onBack = onBack) {
@@ -123,11 +124,21 @@ private fun SettingsRoot(
         item { SettingsListSection("账号") {
             Column {
                 SettingsRow("账号与登录", user?.username ?: "未登录") {
-                    if (user == null) onSignIn() else logoutConfirm = true
+                    if (user == null) onSignIn() else onOpenPage(AppPage.SETTINGS_ACCOUNT)
                 }
                 SettingsDivider()
                 SettingsRow("我的菜谱", if (user == null) "去登录" else "${viewModel.privateRecipes.value.size} 道") {
                     if (user == null) onSignIn() else onOpenRecipes()
+                }
+                if (user != null) {
+                    SettingsDivider()
+                    SettingsRow(
+                        if (viewModel.logoutInProgress.value) "正在退出…" else "退出登录",
+                        "本机记录仍保留",
+                        enabled = !viewModel.logoutInProgress.value,
+                        danger = true,
+                        onClick = onLogout,
+                    )
                 }
             }
         } }
@@ -180,14 +191,49 @@ private fun SettingsRoot(
         item { Spacer(Modifier.size(8.dp)) }
     }
 
-    if (logoutConfirm) ConfirmDialog(
-        title = "退出登录",
-        message = "退出只清除账号会话。每日目标仍保存在本机，私有菜谱保留在服务端。",
-        confirmText = "确认退出",
-        onConfirm = { logoutConfirm = false; onLogout() },
-        onDismiss = { logoutConfirm = false },
-        destructive = true,
-    )
+}
+
+@Composable
+private fun AccountSettingsScreen(
+    viewModel: MealsViewModel,
+    onBack: () -> Unit,
+    onSignIn: () -> Unit,
+    onLogout: () -> Unit,
+) {
+    val user = viewModel.authUser.value
+    val expiry = viewModel.authExpiresAt.value?.let { raw ->
+        runCatching {
+            DateTimeFormatter.ofPattern("yyyy-MM-dd")
+                .withZone(ZoneId.systemDefault())
+                .format(Instant.parse(raw))
+        }.getOrNull()
+    }
+
+    SettingsSubpageScaffold("账号与登录", onBack) {
+        item {
+            SettingsSection("账号状态") {
+                if (user == null) {
+                    Text("未登录", style = MaterialTheme.typography.titleMedium)
+                    Text("登录后可以保存自己的菜谱与照片。本机生活记录仍由这台设备保存。",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    PrimaryAction("登录或注册", onSignIn)
+                } else {
+                    Text(user.username, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        when {
+                            viewModel.sessionAuthenticated.value && expiry != null -> "会话有效至 $expiry"
+                            viewModel.sessionCheckInProgress.value -> "正在检查登录状态"
+                            else -> "暂时无法验证服务会话，本机记录仍可使用"
+                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text("健康记录、每日目标和生活计划只保存在本机。登录只同步个人菜谱与照片。",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    PrimaryAction("退出登录", onLogout, enabled = !viewModel.logoutInProgress.value)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -468,7 +514,7 @@ private fun SettingsListSection(title: String, content: @Composable () -> Unit) 
         )
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
         ) {
             content()
@@ -481,6 +527,7 @@ private fun SettingsDivider() {
     androidx.compose.material3.HorizontalDivider(
         modifier = Modifier.padding(start = 14.dp),
         color = MaterialTheme.colorScheme.outline,
+        thickness = 1.dp,
     )
 }
 
@@ -493,10 +540,16 @@ private fun SettingsFactRow(label: String, value: String) {
 }
 
 @Composable
-private fun SettingsRow(title: String, value: String = "", enabled: Boolean = true, onClick: () -> Unit) {
+private fun SettingsRow(
+    title: String,
+    value: String = "",
+    enabled: Boolean = true,
+    danger: Boolean = false,
+    onClick: () -> Unit,
+) {
     val chevronColor = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(RoundedCornerShape(4.dp))
+        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(4.dp))
             .clickable(enabled = enabled, onClick = onClick, role = Role.Button)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -505,7 +558,11 @@ private fun SettingsRow(title: String, value: String = "", enabled: Boolean = tr
             title,
             modifier = Modifier.weight(1f),
             fontSize = 16.sp,
-            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = when {
+                !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
+                danger -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.onSurface
+            },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

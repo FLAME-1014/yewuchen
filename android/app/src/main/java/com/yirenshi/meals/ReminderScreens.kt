@@ -10,6 +10,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -36,6 +38,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -91,7 +95,6 @@ fun ReminderSettings() {
         }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("生活提醒", style = MaterialTheme.typography.titleMedium)
         Text(if (notifications) "系统通知已开启。省电模式可能推迟送达。" else "通知已关闭，到期提醒会出现在今日页。",
             style = MaterialTheme.typography.bodySmall)
         if (!notifications) {
@@ -106,23 +109,39 @@ fun ReminderSettings() {
             }) { Text("系统通知设置") }
         }
         rules.forEach { rule ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(enabled = !busy) {
-                    original = rule
-                    editor = rule
-                    message = ""
-                }, verticalArrangement = Arrangement.Center) {
-                    Text("${rule.label} · ${rule.time}")
-                    Text(if (rule.weekdays.size == 7) "每天" else "周" + rule.weekdays.sorted().joinToString("、") { reminderDays[it - 1] },
-                        style = MaterialTheme.typography.bodySmall)
+            Card(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        Modifier.weight(1f).heightIn(min = 48.dp).clickable(enabled = !busy) {
+                            original = rule
+                            editor = rule
+                            message = ""
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                            Text("${rule.label} · ${rule.time}")
+                            Text(if (rule.weekdays.size == 7) "每天" else "周" + rule.weekdays.sorted().joinToString("、") { reminderDays[it - 1] },
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        ReminderChevron()
+                    }
+                    Switch(
+                        checked = rule.enabled,
+                        enabled = !busy,
+                        onCheckedChange = { change(rule, rule.copy(enabled = it)) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                            .semantics { contentDescription = "启用${rule.label} ${rule.time}" },
+                    )
                 }
-                Switch(checked = rule.enabled, enabled = !busy, onCheckedChange = { change(rule, rule.copy(enabled = it)) },
-                    modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "启用${rule.label} ${rule.time}" })
             }
         }
-        OutlinedButton(enabled = !busy, onClick = {
+        TextButton(enabled = !busy, onClick = {
             original = null; editor = ReminderRule(UUID.randomUUID().toString(), "water", 9, 0, (1..7).toList(), true); message = ""
-        }) { Text("添加提醒") }
+        }) { Text("新增") }
         if (message.isNotEmpty()) Text(message, style = MaterialTheme.typography.bodySmall)
     }
     editor?.let { draft ->
@@ -156,6 +175,19 @@ fun ReminderSettings() {
         }, confirmButton = {
             Button(enabled = !busy && draft.weekdays.isNotEmpty(), onClick = { change(original, draft) }) { Text("保存") }
         }, dismissButton = { TextButton(enabled = !busy, onClick = { editor = null }) { Text("取消") } })
+    }
+}
+
+@Composable
+private fun ReminderChevron() {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Canvas(Modifier.size(16.dp)) {
+        val stroke = 1.4.dp.toPx()
+        val start = Offset(size.width * 0.38f, size.height * 0.2f)
+        val middle = Offset(size.width * 0.66f, size.height * 0.5f)
+        val end = Offset(size.width * 0.38f, size.height * 0.8f)
+        drawLine(color, start, middle, strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(color, middle, end, strokeWidth = stroke, cap = StrokeCap.Round)
     }
 }
 
