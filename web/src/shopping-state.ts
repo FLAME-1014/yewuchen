@@ -44,10 +44,10 @@ export function parseShoppingStateSnapshot(value: unknown): ShoppingState | null
 
   return {
     version: 1,
-    publicSelections: value.publicSelections,
-    privateSelections: value.privateSelections,
-    items: value.items,
-    boughtKeys: value.boughtKeys,
+    publicSelections: value.publicSelections.map((s) => ({ recipeId: s.recipeId, servings: s.servings })),
+    privateSelections: value.privateSelections.map((s) => ({ recipeId: s.recipeId, servings: s.servings })),
+    items: value.items.map((i) => ({ name: i.name, quantity: i.quantity, unit: i.unit })),
+    boughtKeys: [...value.boughtKeys],
     dirty: value.dirty,
   }
 }

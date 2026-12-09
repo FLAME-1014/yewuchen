@@ -5,7 +5,26 @@ import { window } from '@kit.ArkUI';
 const DOMAIN = 0x0000;
 
 export default class EntryAbility extends UIAbility {
+  private stage: window.WindowStage | undefined = undefined;
+  private pendingKind: string = '';
+
+  private noticeKind(want: Want): string {
+    const kind = want.parameters?.['lifeKind'];
+    return kind === 'water' || kind === 'activity' || kind === 'sleep' ? String(kind) : '';
+  }
+
+  private openReminder(): void {
+    if (!this.stage || !this.pendingKind) { return; }
+    const kind = this.pendingKind; this.pendingKind = '';
+    this.stage.getMainWindowSync().getUIContext().getRouter().pushUrl({ url: 'pages/Today', params: { reminderKind: kind } });
+  }
+
+  onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    this.pendingKind = this.noticeKind(want); this.openReminder();
+  }
+
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    this.pendingKind = this.noticeKind(want);
     // Cold-start options for the local debug HAP, never an external server address.
     let port = 0;
     if (this.context.applicationInfo.debug && want.parameters?.['mealOffline'] !== 1) {
@@ -30,6 +49,7 @@ export default class EntryAbility extends UIAbility {
         return;
       }
       hilog.info(DOMAIN, 'testTag', 'Succeeded in loading the content.');
+      this.stage = windowStage; this.openReminder();
     });
 
     try {
@@ -40,6 +60,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   onWindowStageDestroy(): void {
+    this.stage = undefined;
     // Main window is destroyed, release UI related resources
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onWindowStageDestroy');
   }

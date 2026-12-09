@@ -1,10 +1,13 @@
 import { Warm } from '../data/WarmTheme';
+import { PageBack } from '../components/PageBack';
 import { bundledRecipes, MealDetail } from '../data/Catalog';
 import { common } from '@kit.AbilityKit';
 import { chooseJournal, exportJournal, loadJournal, saveJournal } from '../data/JournalFile';
 import { Journal, HabitEntry, MealPlan, CookingCard, WeekPlan, backupSummary, newJournal, dayKey, shiftDay, validDay, validEntry, sleepMinutes, uniqueId } from '../model/Journal';
 
-interface DayHistoryRoute { historyDay?: string; }
+import { reconcileReminders } from '../data/LifeReminderService';
+
+interface DayHistoryRoute { historyDay?: string; reminderKind?: string; }
 
 @Entry
 @Component
@@ -33,6 +36,8 @@ struct Today {
       this.fromRecap = true;
       this.day = date;
       this.history();
+    } else if (params?.reminderKind === 'water' || params?.reminderKind === 'sleep' || params?.reminderKind === 'activity') {
+      this.form(params.reminderKind === 'activity' ? 'sport' : params.reminderKind);
     }
   }
   private context(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
@@ -64,10 +69,18 @@ struct Today {
     return this.write(next);
   }
   private saveForm(): void {
+    const old = this.data.entries.find((entry: HabitEntry): boolean => entry.id === this.editing);
     const e: HabitEntry = { id: this.editing || uniqueId(), kind: this.entryKind, day: this.formDay,
       amount: this.entryKind === 'sleep' ? sleepMinutes(this.formDay,this.startClock,this.endClock) : Number(this.amount),
       label: this.entryKind === 'sport' ? this.label.trim() : '', start: this.entryKind === 'sleep' ? this.startClock : '',
       end: this.entryKind === 'sleep' ? this.endClock : '' };
+    if (old) {
+      e.source = old.source; e.sourceId = old.sourceId;
+      if (old.day === e.day && old.start === e.start && old.end === e.end) {
+        e.zoneId = old.zoneId;
+        if (e.kind === 'sleep') { e.amount = old.amount; }
+      }
+    }
     if (this.saveEntry(e)) { this.page = this.previousPage; this.message = '已保存'; }
   }
   private quickWater(n: number): void {
@@ -101,6 +114,8 @@ struct Today {
 
   @Builder
   diaryRows() {
+    Button('查看当天事项、打卡与短记').backgroundColor(Warm.surface).fontColor(Warm.action)
+      .onClick((): void => { this.getUIContext().getRouter().pushUrl({ url: 'pages/Life', params: { day: this.day } }); })
     ForEach(this.records(), (e: HabitEntry) => {
       Button(this.summary(e),{type:ButtonType.Normal}).backgroundColor(Warm.surface).fontColor(Warm.ink).height(48).borderRadius(14).width('100%').id(`record-${e.id}`).onClick(() => { this.form(e.kind,e); })
     }, (e: HabitEntry): string => JSON.stringify(e))
@@ -213,6 +228,8 @@ struct Today {
     Divider().color(Warm.line)
     Button('本周 · 查看计划　›', {type:ButtonType.Normal}).height(44).fontColor(Warm.action)
       .backgroundColor(Warm.surface).id('weekly-plans').onClick(() => { this.getUIContext().getRouter().pushUrl({url:'pages/Weekly'}); })
+    Button('重复事项 · 心情短记 · 月历　›', {type:ButtonType.Normal}).height(44).fontColor(Warm.action)
+      .backgroundColor(Warm.surface).onClick(() => { this.getUIContext().getRouter().pushUrl({url:'pages/Life'}); })
     ForEach(this.data.plans.filter((p: WeekPlan): boolean => p.day === this.day && !p.done), (p: WeekPlan) => {
       Text(`待办 · ${p.title}`).width('100%').fontSize(16).fontColor(Warm.ink)
     }, (p: WeekPlan): string => JSON.stringify(p))
@@ -254,7 +271,8 @@ struct Today {
       Text('将整体替换本机资料').fontSize(20)
       Text(backupSummary(this.pending))
       Button('确认整体恢复',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).onClick(() => {
-        if (this.pending && this.write(this.pending)) { this.pending = undefined; this.message = '已恢复备份'; }
+        if (this.pending && this.write(this.pending)) { this.pending = undefined; this.message = '已恢复备份';
+          reconcileReminders(this.context()).catch((): void => { this.message = '已恢复，系统提醒请在设置中重新核对'; }); }
       })
       Button('取消恢复',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).onClick(() => { this.pending = undefined; })
     }
@@ -262,7 +280,17 @@ struct Today {
   build() {
     Column({space:12}) {
       if (this.page === 'today') { Text(this.dateCaption()).fontSize(14).fontColor(Warm.muted) }
-      if (this.page !== 'today') { Button('‹　返回').backgroundColor(Color.Transparent).fontColor(Warm.action).id('go-back').onClick(() => { this.back(); }) }
+      if (this.page !== 'today') {
+        Row() {
+          PageBack({
+            tint: Warm.action,
+            fill: Warm.surface,
+            onTap: (): void => { this.back(); }
+          })
+          Blank()
+        }
+        .width('100%')
+      }
       Text(this.page === 'today' ? '今天' : this.page === 'water' ? '喝水快记' : this.page === 'history' ? '历史记录' : this.page === 'backup' ? '备份与恢复' :
         this.page === 'delete' ? '删除这条记录？' : this.entryKind === 'water' ? '饮水记录' : this.entryKind === 'sport' ? '运动记录' : '睡眠记录')
         .fontWeight(FontWeight.Bold).fontSize(this.page === 'today' ? 44 : 31).fontColor(Warm.ink)

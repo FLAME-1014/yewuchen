@@ -12,9 +12,10 @@ internal data class Recipe(
     val name: String,
     val baseServings: Int,
     val ingredients: List<Ingredient>,
+    val minutes: Int, val category: String, val steps: List<String>, val source: String,
 )
 
-internal data class RecipeCatalog(val recipes: List<Recipe>, val maxServings: Int) {
+internal data class RecipeCatalog(val recipes: List<Recipe>, val maxServings: Int, val ingredients: List<String>) {
     fun shoppingList(portions: Map<String, Int>): List<Ingredient> {
         val byId = recipes.associateBy { it.id }
         val totals = linkedMapOf<Pair<String, String>, BigDecimal>()
@@ -42,6 +43,8 @@ internal fun loadRecipeCatalog(assets: AssetManager): RecipeCatalog {
         Recipe(
             id = row.getString("id"),
             name = row.getString("name"),
+            minutes = row.getInt("timeMinutes"), category = row.getString("category"), source = row.getString("source"),
+            steps = row.getJSONArray("steps").let { list -> List(list.length(), list::getString) },
             baseServings = row.getInt("servings").also { require(it > 0) },
             ingredients = List(ingredients.length()) { j ->
                 val item = ingredients.getJSONObject(j)
@@ -55,5 +58,6 @@ internal fun loadRecipeCatalog(assets: AssetManager): RecipeCatalog {
         )
     }
     require(recipes.map { it.id }.distinct().size == recipes.size)
-    return RecipeCatalog(recipes, pack.getInt("maxServings").also { require(it > 0) })
+    return RecipeCatalog(recipes, pack.getInt("maxServings").also { require(it > 0) },
+        pack.getJSONArray("ingredients").let { list -> List(list.length(), list::getString) })
 }

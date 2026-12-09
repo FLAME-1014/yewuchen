@@ -1,5 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import { Warm } from '../data/WarmTheme';
+import { PageBack } from '../components/PageBack';
 import { loadJournal, saveJournal } from '../data/JournalFile';
 import { Journal, WeekPlan, dayKey, newJournal, shiftDay, uniqueId } from '../model/Journal';
 import { WeekReview, summarizeWeek, weekDates } from '../model/WeekReview';
@@ -114,6 +115,7 @@ struct Weekly {
   @Builder
   plansPage() {
     this.dayStrip()
+    Button('月历与重复事项').onClick((): void => { this.getUIContext().getRouter().pushUrl({ url: 'pages/Life', params: { day: this.selectedDay, month: true } }); })
     Text(`${this.selectedDay} · 待办与已完成`).fontSize(15).fontColor(Warm.muted)
     if (!this.journal.plans.some((p: WeekPlan): boolean => p.day === this.selectedDay)) {
       Text('这天还没有计划').fontColor(Warm.muted)
@@ -159,8 +161,15 @@ struct Weekly {
 
   build() {
     Column({space: 12}) {
-      Button(this.screen === 'plans' ? '‹ 今天' : '‹ 本周计划').height(44).fontColor(Warm.action)
-        .backgroundColor(Color.Transparent).onClick(() => { this.back(); })
+      Row() {
+        PageBack({
+          tint: Warm.action,
+          fill: Warm.surface,
+          onTap: (): void => { this.back(); }
+        })
+        Blank()
+      }
+      .width('100%')
       Text(this.screen === 'plans' ? '本周计划' : this.screen === 'recap' ? '本周回顾' : this.editingId ? '编辑计划' : '新增计划')
         .fontSize(32).fontWeight(FontWeight.Bold).fontColor(Warm.ink)
       this.weekBar()

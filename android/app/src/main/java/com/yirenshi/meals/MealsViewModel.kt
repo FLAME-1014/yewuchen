@@ -9,10 +9,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.math.BigDecimal
-import java.math.RoundingMode
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-internal enum class AppPage { STARTING, WELCOME, AUTH, AUTH_DONE, TODAY, RECIPES, SHOPPING, STATS, SETTINGS, RECIPE_EDITOR }
+internal enum class AppPage { STARTING, WELCOME, AUTH, AUTH_DONE, TODAY, RECIPES, SHOPPING, STATS, HEALTH_HISTORY, SETTINGS, RECIPE_EDITOR }
 
 internal data class AppNotice(val text: String, val isError: Boolean = false)
 
@@ -31,6 +32,9 @@ internal data class RecipeEditorState(
 
 internal class MealsViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = AppPreferences(application)
+    private val healthStorage = HealthStorage(application)
+    private val healthLock = Mutex()
+    private var undoEntries: List<HealthEntry>? = null
     private val endpointStore = ServiceEndpointStore(application)
     private val tokenStore = SecureTokenStore(application)
     private val transport = BearerHttpTransport(endpointStore, tokenStore)
@@ -46,6 +50,15 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     private val photoRevisions = mutableMapOf<String, Long>()
 
     val page = androidx.compose.runtime.mutableStateOf(AppPage.STARTING)
+    val pendingReminderKind = androidx.compose.runtime.mutableStateOf<HealthKind?>(null)
+    fun openReminder(kind: String) {
+        pendingReminderKind.value = when (kind) {
+            "water" -> HealthKind.WATER
+            "sleep" -> HealthKind.SLEEP
+            "activity" -> HealthKind.WORKOUT
+            else -> return
+        }
+    }
     val authUser = androidx.compose.runtime.mutableStateOf<AuthUser?>(null)
     val authExpiresAt = androidx.compose.runtime.mutableStateOf<String?>(null)
     val sessionCheckInProgress = androidx.compose.runtime.mutableStateOf(false)
@@ -54,15 +67,66 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     val privateRecipesLoading = androidx.compose.runtime.mutableStateOf(false)
     val privateRecipesError = androidx.compose.runtime.mutableStateOf<String?>(null)
     val privateRecipes = androidx.compose.runtime.mutableStateOf<List<PrivateRecipe>>(emptyList())
-    val goals = androidx.compose.runtime.mutableStateOf(preferences.goals())
+    val goals = androidx.compose.runtime.mutableStateOf(DailyGoals())
+    val life = androidx.compose.runtime.mutableStateOf(LifeData())
+    fun snapshot() = HealthData(goals.value, healthEntries.value, life.value)
+    fun updateLife(change: (LifeData) -> LifeData) {
+        workScope.launch { healthAction(Unit) { persistHealth(snapshot().copy(life = change(life.value))) } }
+    }
+    fun basketForUser(): Basket {
+        val b = life.value.basket
+        return if (b.privatePicks.isEmpty() || (authUser.value != null && b.owner == basketOwner())) b
+            else Basket(publicPicks = b.publicPicks, dirty = true)
+    }
+    private fun basketOwner(): String = java.security.MessageDigest.getInstance("SHA-256").digest(
+        (serviceAddress.value + "\u0000" + authUser.value?.username.orEmpty()).toByteArray(Charsets.UTF_8)
+    ).joinToString("") { "%02x".format(it) }
+    fun pick(id: String, delta: Int, privateRecipe: Boolean) {
+        shoppingRevision++
+        shoppingLoading.value = false
+        val owner = basketOwner()
+        updateLife { state ->
+            check(!privateRecipe || (authUser.value != null && owner == basketOwner())) { "请先登录对应账号" }
+            val basket = basketForUser()
+            val next = (if (privateRecipe) basket.privatePicks else basket.publicPicks).toMutableMap()
+            val n = ((next[id] ?: 0) + delta).coerceIn(0, 12)
+            if (n == 0) next.remove(id) else next[id] = n
+            state.copy(basket = if (privateRecipe) basket.copy(privatePicks = next, owner = owner, dirty = true)
+                else basket.copy(publicPicks = next, dirty = true))
+        }
+    }
+    fun toggleGrocery(key: String) = updateLife { state ->
+        val b = basketForUser()
+        require(!b.dirty) { "份数已变，请先更新清单" }
+        state.copy(basket = b.copy(rows = b.rows.map { if (it.key == key) it.copy(purchased = if (it.complete) "0" else it.quantity) else it }))
+    }
+    val healthEntries = androidx.compose.runtime.mutableStateOf(emptyList<HealthEntry>())
+    val healthError = androidx.compose.runtime.mutableStateOf<String?>(null)
+    val canUndoHealth = androidx.compose.runtime.mutableStateOf(false)
     val serviceAddress = androidx.compose.runtime.mutableStateOf(endpointStore.read())
     val notice = androidx.compose.runtime.mutableStateOf<AppNotice?>(null)
     val shoppingItems = androidx.compose.runtime.mutableStateOf<List<ShoppingListItem>>(emptyList())
     val shoppingError = androidx.compose.runtime.mutableStateOf<String?>(null)
     val shoppingLoading = androidx.compose.runtime.mutableStateOf(false)
-    val confirmedBackup = androidx.compose.runtime.mutableStateOf<GoalsBackup?>(null)
+    val confirmedBackup = androidx.compose.runtime.mutableStateOf<HealthBackup?>(null)
     val recipeEditor = androidx.compose.runtime.mutableStateOf<RecipeEditorState?>(null)
     val discoveredImage = androidx.compose.runtime.mutableStateOf<SanitizedPhoto?>(null)
+
+    val loadingHealth = androidx.compose.runtime.mutableStateOf(true)
+    private val initialHealthLoad = workScope.launch {
+        try {
+            val data = withContext(Dispatchers.IO) { healthStorage.read() }
+            goals.value = data.goals
+            life.value = data.life
+            healthEntries.value = data.entries
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            healthError.value = "本机健康记录读取失败，请从设置恢复备份。"
+        } finally {
+            loadingHealth.value = false
+        }
+    }
 
     init {
         val base = endpointStore.read()
@@ -254,35 +318,113 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     }
 
     fun changeGoal(kind: String, delta: Int) {
-        val current = goals.value
-        val changed = when (kind) {
-            "water" -> current.copy(waterMl = (current.waterMl + delta).coerceIn(500, 5_000))
-            "sleep" -> current.copy(sleepMinutes = (current.sleepMinutes + delta).coerceIn(240, 720))
-            else -> current.copy(workoutMinutes = (current.workoutMinutes + delta).coerceIn(10, 120))
+        updateGoals { current ->
+            when (kind) {
+                "water" -> current.copy(waterMl = (current.waterMl + delta).coerceIn(500, 5_000))
+                "sleep" -> current.copy(sleepMinutes = (current.sleepMinutes + delta).coerceIn(240, 720))
+                else -> current.copy(workoutMinutes = (current.workoutMinutes + delta).coerceIn(10, 120))
+            }
         }
-        persistGoals(changed)
     }
 
-    fun resetGoals() = persistGoals(DailyGoals())
+    fun resetGoals() = updateGoals { DailyGoals() }
 
-    fun persistGoals(newGoals: DailyGoals) {
-        try {
-            preferences.saveGoals(newGoals)
-            goals.value = newGoals
-            notice.value = AppNotice("每日目标已保存到本机")
+    private fun updateGoals(change: (DailyGoals) -> DailyGoals) {
+        workScope.launch {
+            healthAction(Unit) {
+                val updated = change(goals.value)
+                updated.validate()
+                persistHealth(snapshot().copy(goals = updated))
+                notice.value = AppNotice("每日目标已保存到本机")
+            }
+        }
+    }
+
+    private suspend fun <T> healthAction(onError: T, allowRecovery: Boolean = false, action: suspend () -> T): T {
+        initialHealthLoad.join()
+        return try {
+            healthLock.withLock {
+                check(allowRecovery || healthError.value == null) { healthError.value.orEmpty() }
+                // Complete both the file swap and publication if the initiating screen closes.
+                withContext(NonCancellable) { action() }
+            }
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Exception) {
-            notice.value = AppNotice(error.message ?: "目标保存失败", true)
+            notice.value = AppNotice(error.message ?: "健康记录保存失败，请检查本机存储", true)
+            onError
         }
     }
 
-    fun backupJson(): String = preferences.exportGoals()
+    private suspend fun persistHealth(data: HealthData) {
+        withContext(Dispatchers.IO) { healthStorage.write(data) }
+        goals.value = data.goals
+        life.value = data.life
+        healthEntries.value = data.entries
+        healthError.value = null
+    }
 
-    fun inspectBackup(raw: String): Boolean = try {
-        confirmedBackup.value = preferences.inspectBackup(raw)
+    private suspend fun changeEntries(entries: List<HealthEntry>, message: String) {
+        val previous = healthEntries.value
+        persistHealth(snapshot().copy(entries = entries))
+        undoEntries = previous
+        canUndoHealth.value = true
+        notice.value = AppNotice(message)
+    }
+
+    suspend fun saveHealth(entry: HealthEntry, confirmed: Boolean = false): HealthSaveResult =
+        healthAction(HealthSaveResult.FAILED) {
+            val next = updatedHealthEntries(healthEntries.value, entry, confirmed)
+            if (next == null) HealthSaveResult.CONFIRM else {
+                changeEntries(next, "已保存健康记录")
+                HealthSaveResult.SAVED
+            }
+        }
+
+    suspend fun deleteHealth(id: String): Boolean = healthAction(false) {
+        val current = healthEntries.value
+        val remaining = current.filterNot { it.id == id }
+        require(remaining.size < current.size) { "该记录已删除" }
+        changeEntries(remaining, "记录已删除")
         true
+    }
+
+    suspend fun undoHealth() {
+        healthAction(Unit) {
+            undoEntries?.let { previous ->
+                persistHealth(snapshot().copy(entries = previous))
+                undoEntries = null
+                canUndoHealth.value = false
+                notice.value = AppNotice("已撤销上一次记录修改")
+            }
+        }
+    }
+
+    suspend fun acceptTransfer(base: HealthData, merged: HealthData): Boolean = healthAction(false) {
+        require(snapshot() == base) { "预览后本机资料已变化，请重新核对后确认" }
+        persistHealth(merged)
+        undoEntries = null
+        canUndoHealth.value = false
+        true
+    }
+
+    suspend fun backupJson(): String {
+        initialHealthLoad.join()
+        return healthLock.withLock {
+            check(healthError.value == null) { healthError.value.orEmpty() }
+            val data = snapshot()
+            withContext(Dispatchers.IO) { encodeBackup(data, ReminderEngine.exportRules(getApplication())) }
+        }
+    }
+
+    suspend fun inspectBackup(raw: String): Boolean = try {
+        confirmedBackup.value = withContext(Dispatchers.IO) { decodeBackup(raw) }
+        true
+    } catch (error: CancellationException) {
+        throw error
     } catch (error: Exception) {
         confirmedBackup.value = null
-        notice.value = AppNotice(error.message ?: "无法读取备份，现有目标未更改", true)
+        notice.value = AppNotice(error.message ?: "无法读取备份，现有资料已保留", true)
         false
     }
 
@@ -292,13 +434,29 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
 
     fun confirmRestore() {
         val backup = confirmedBackup.value ?: return
-        try {
-            preferences.saveGoals(backup.goals)
-            goals.value = backup.goals
-            confirmedBackup.value = null
-            notice.value = AppNotice("已恢复每日目标")
-        } catch (error: Exception) {
-            notice.value = AppNotice(error.message ?: "恢复失败，原目标保持不变", true)
+        confirmedBackup.value = null
+        workScope.launch {
+            healthAction(Unit, allowRecovery = backup.entries != null) {
+                shoppingRevision++
+                shoppingLoading.value = false
+                val data = HealthData(backup.goals, backup.entries ?: healthEntries.value, backup.life ?: life.value)
+                if (backup.reminderRules == null) persistHealth(data) else {
+                    withContext(Dispatchers.IO) {
+                        ReminderEngine.restoreWithJournal(getApplication(), backup.reminderRules) { healthStorage.write(data) }
+                    }
+                    goals.value = data.goals
+                    healthEntries.value = data.entries
+                    life.value = data.life
+                    healthError.value = null
+                }
+                undoEntries = null
+                canUndoHealth.value = false
+                notice.value = AppNotice(when {
+                    backup.reminderRules != null -> "已恢复本机资料。请在设置中重新启用需要的提醒"
+                    backup.entries == null -> "已恢复每日目标，保留本机健康记录"
+                    else -> "已恢复备份中的本机资料"
+                })
+            }
         }
     }
 
@@ -568,22 +726,26 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
         privateSelections: Map<String, Int>,
         catalog: RecipeCatalog,
     ) {
-        val offline = runCatching { calculateLocalShoppingList(publicSelections, privateSelections, catalog) }
-        if (offline.isFailure) {
-            shoppingError.value = offline.exceptionOrNull()?.message ?: "无法计算采购清单"
-            shoppingItems.value = emptyList()
-            return
-        }
-        shoppingItems.value = offline.getOrThrow()
-        shoppingError.value = null
-        page.value = AppPage.SHOPPING
-        if (publicSelections.isEmpty() && privateSelections.isEmpty()) return
-        if (privateSelections.isNotEmpty() && authUser.value == null) {
-            shoppingError.value = "私有菜谱仅在登录后可用，当前显示已选公共菜谱"
-            return
-        }
         val operation = ++shoppingRevision
         val expectedRevision = transport.sessionRevision()
+        fun publish(rows: List<ShoppingListItem>) = updateLife { state ->
+            val b = basketForUser()
+            if (operation == shoppingRevision && expectedRevision == transport.sessionRevision() && b.publicPicks == publicSelections && b.privatePicks == privateSelections)
+                state.copy(basket = b.regenerate(rows)) else state
+        }
+        page.value = AppPage.SHOPPING
+        shoppingError.value = null
+        shoppingLoading.value = false
+        if (privateSelections.isEmpty()) {
+            runCatching { catalog.shoppingList(publicSelections).map { ShoppingListItem(it.name, it.quantity, it.unit) } }
+                .onSuccess { rows -> shoppingItems.value = rows; publish(rows) }
+                .onFailure { shoppingError.value = it.message ?: "无法计算公共菜谱清单" }
+            return
+        }
+        if (authUser.value == null) {
+            shoppingError.value = "请先登录，再生成含个人菜谱的清单"
+            return
+        }
         shoppingLoading.value = true
         workScope.launch {
             try {
@@ -596,51 +758,19 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
                 val response = shoppingRepository.create(request)
                 if (operation == shoppingRevision && expectedRevision == transport.sessionRevision()) {
                     shoppingItems.value = response.items
+                    publish(response.items)
                     shoppingError.value = null
                 }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 if (operation == shoppingRevision && expectedRevision == transport.sessionRevision()) {
-                    shoppingError.value = "离线清单已生成；服务连接失败，显示本机计算结果。${error.message.orEmpty()}"
+                    shoppingError.value = "本次清单未生成。${error.message.orEmpty()}"
                 }
             } finally {
                 if (operation == shoppingRevision) shoppingLoading.value = false
             }
         }
-    }
-
-    private fun calculateLocalShoppingList(
-        publicSelections: Map<String, Int>,
-        privateSelections: Map<String, Int>,
-        catalog: RecipeCatalog,
-    ): List<ShoppingListItem> {
-        val totals = linkedMapOf<Pair<String, String>, BigDecimal>()
-        val publicById = catalog.recipes.associateBy { it.id }
-        publicSelections.forEach { (id, servings) ->
-            val recipe = publicById[id] ?: error("公共菜谱已不存在")
-            recipe.ingredients.forEach { ingredient ->
-                val key = ingredient.name to ingredient.unit
-                val scaled = ingredient.quantity.multiply(servings.toBigDecimal())
-                    .divide(recipe.baseServings.toBigDecimal(), 2, RoundingMode.HALF_UP)
-                totals[key] = totals.getOrDefault(key, BigDecimal.ZERO) + scaled
-            }
-        }
-        privateSelections.forEach { (id, servings) ->
-            val recipe = privateRecipes.value.firstOrNull { it.id == id } ?: error("私有菜谱未加载")
-            require(recipe.servings != null && recipe.ingredients.isNotEmpty() && recipe.ingredients.none { it.pending }) {
-                "${recipe.name} 含待确认配料或没有基准份数，不能加入采购清单"
-            }
-            recipe.ingredients.forEach { ingredient ->
-                val quantity = ingredient.quantity ?: error("${ingredient.name} 缺少用量，不能加入采购清单")
-                val unit = ingredient.unit?.takeIf { it.isNotBlank() } ?: error("${ingredient.name} 缺少单位，不能加入采购清单")
-                val key = ingredient.name to unit
-                val scaled = quantity.multiply(servings.toBigDecimal())
-                    .divide(recipe.servings.toBigDecimal(), 2, RoundingMode.HALF_UP)
-                totals[key] = totals.getOrDefault(key, BigDecimal.ZERO) + scaled
-            }
-        }
-        return totals.map { (key, quantity) -> ShoppingListItem(key.first, quantity, key.second) }
     }
 
     private fun replacePrivateRecipe(recipe: PrivateRecipe) {

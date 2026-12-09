@@ -47,7 +47,7 @@ internal fun WelcomeScreen(
         PrimaryAction("开始使用", onContinue)
         SecondaryAction("登录或注册", onSignIn, modifier = Modifier.align(Alignment.CenterHorizontally))
         Text(
-            "不登录也能使用。饮水、睡眠、运动目标只保存在本机。",
+            "不登录也能记录饮水、睡眠和运动，记录与目标保存在本机。",
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

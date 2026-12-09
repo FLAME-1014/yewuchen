@@ -187,9 +187,9 @@ internal fun RecipePhotoAction(
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        TextAction(if (hasPhoto) "替换照片" else "添加照片") {
+        TextAction(if (hasPhoto) "替换照片" else "添加照片", {
             picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-        }
+        })
         if (hasPhoto) TextAction("删除照片", { viewModel.removePhoto(recipeId) })
     }
 }
@@ -251,7 +251,7 @@ internal fun WelcomeArtwork() {
 internal fun ShareRecipeAction(recipe: PrivateRecipe, photo: SanitizedPhoto?) {
     val context = LocalContext.current
     val transfer = remember(context) { PhotoTransfer(context) }
-    TextAction("分享菜谱") { transfer.shareRecipe(recipe.shareContent(), photo) }
+    TextAction("分享菜谱", { transfer.shareRecipe(recipe.shareContent(), photo) })
 }
 
 @Composable

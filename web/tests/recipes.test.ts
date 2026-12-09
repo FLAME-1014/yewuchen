@@ -3,7 +3,7 @@ import test from 'node:test'
 
 import type { PublicRecipe } from '../src/recipes.ts'
 
-const { createLocalShoppingList, filterPublicRecipes, validatePrivateShoppingSelections } =
+const { createLocalShoppingList, discoverPublicRecipes, filterPublicRecipes, validatePrivateShoppingSelections } =
   await import('../src/recipes.ts')
 
 const recipes: PublicRecipe[] = [
@@ -28,6 +28,16 @@ test('filters offline recipes by query, difficulty, meal slot and maximum time',
   assert.deepEqual(filterPublicRecipes(recipes, {
     query: '鸡蛋', difficulty: '', mealSlot: '', maxMinutes: null,
   }).map((recipe) => recipe.id), ['first'])
+})
+
+test('discovers only recipes with a pantry hit and sorts ready before missing with deduplicated names', () => {
+  const found = discoverPublicRecipes(recipes, { query: '', difficulty: '', mealSlot: '', maxMinutes: null, ingredients: ['番茄', '鸡蛋', '番茄'] })
+  assert.deepEqual(found.map((match) => ({ id: match.recipe.id, matched: match.matched, missing: match.missing, ready: match.ready })), [
+    { id: 'first', matched: ['番茄', '鸡蛋'], missing: [], ready: true },
+    { id: 'second', matched: ['番茄'], missing: ['盐'], ready: false },
+  ])
+  assert.deepEqual(discoverPublicRecipes(recipes, { query: '', difficulty: '', mealSlot: '', maxMinutes: null, ingredients: ['巧克力'] }), [])
+  assert.deepEqual(discoverPublicRecipes(recipes, { query: '', difficulty: '', mealSlot: '', maxMinutes: 10, ingredients: ['番茄'] }).map((match) => match.recipe.id), ['first'])
 })
 
 test('calculates a public-only list locally with duplicate servings, stable order and two decimals', () => {

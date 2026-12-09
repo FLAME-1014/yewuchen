@@ -32,6 +32,7 @@
     </header>
 
     <main id="main-content" tabindex="-1">
+      <aside class="life-reminder-inbox" id="life-reminder-inbox" role="status" aria-live="polite" hidden></aside>
       <section class="screen welcome-screen" id="screen-welcome" aria-labelledby="welcome-title" hidden>
         <div class="welcome-copy" data-enter>
           <p class="eyebrow">一人食 · 生活记录</p>
@@ -150,6 +151,7 @@
             <div>
               <h2 id="health-title" tabindex="-1">今天的记录</h2>
               <p class="health-date" id="health-date"></p>
+              <label class="health-date">查看日期 <input id="health-view-day" type="date" /></label>
             </div>
             <span class="health-local-note">只保存在此浏览器</span>
           </div>
@@ -187,6 +189,8 @@
             <div class="form-actions"><button class="primary-button" id="health-entry-save" type="submit">保存记录</button><button class="text-button" id="health-entry-cancel" type="button">取消</button></div>
           </form>
         </section>
+        <section class="health-panel" id="life-today" aria-label="当天安排与状态"></section>
+        <button class="secondary-button" id="resume-cooking" type="button" hidden>继续这餐</button>
         <section class="health-panel meal-panel" aria-labelledby="today-meals-title">
           <div class="panel-heading">
             <div>
@@ -199,12 +203,20 @@
         </section>
       </section>
 
+      <section class="screen content-screen" id="screen-weekly" aria-labelledby="weekly-title" hidden>
+        <div class="page-heading page-heading-wide"><h1 id="weekly-title">本周安排</h1><p>单次计划、重复事项与习惯按本地日期保存；完成计划不会增加健康记录时长。</p></div>
+        <button class="text-button" type="button" data-route="today">返回今日</button>
+        <div id="life-agenda"></div>
+      </section>
+
       <section class="screen content-screen" id="screen-stats" aria-labelledby="stats-title" hidden>
         <div class="page-heading page-heading-wide">
           <h1 id="stats-title">本周记录</h1>
           <p>只统计此浏览器里保存的健康记录与真实自炊餐次。</p>
         </div>
         <div class="week-controls"><button class="secondary-button" type="button" id="stats-previous-week">上一周</button><output id="stats-week-label"></output><button class="secondary-button" type="button" id="stats-next-week" disabled>下一周</button></div>
+        <div class="field"><label for="stats-period">回顾范围</label><select id="stats-period"><option value="week">自然周（周一至周日）</option><option value="month">自然月</option></select></div>
+        <div id="life-review"></div>
         <section class="weekly-cook-summary" aria-labelledby="weekly-cook-title">
           <div><p class="card-kicker">自炊</p><h2 id="weekly-cook-title">本周做过几餐</h2></div>
           <output id="weekly-cook-count">0 餐</output>
@@ -234,12 +246,13 @@
             <div class="field"><label for="public-recipe-meal-slot">适合餐次</label><select id="public-recipe-meal-slot"><option value="">全部餐次</option><option value="breakfast">早餐</option><option value="lunch">午餐</option><option value="dinner">晚餐</option></select></div>
             <div class="field"><label for="public-recipe-max-minutes">最长用时</label><select id="public-recipe-max-minutes"><option value="">不限</option><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="20">20 分钟</option><option value="30">30 分钟</option></select></div>
           </div>
+          <fieldset class="choice-field pantry-filter" id="pantry-filter"><legend>手边已有食材（仅本次筛选）</legend><div id="pantry-ingredients"></div><button class="text-button" id="pantry-clear" type="button">清空已有食材</button></fieldset>
           <div class="section-heading"><h2>公共菜谱</h2><span id="public-recipe-count">0 道</span></div>
           <div class="recipe-grid" id="public-recipes"></div>
           <div class="empty-state" id="public-recipes-empty" hidden><h3>没有匹配的菜谱</h3><p>换个搜索词或放宽筛选条件。</p></div>
           <section class="recipe-detail" id="public-recipe-detail" aria-labelledby="public-detail-title" hidden><h2 class="visually-hidden" id="public-detail-title">公共菜谱详情</h2></section>
           <section class="cook-panel" id="cook-panel" aria-labelledby="cook-title" hidden>
-            <div class="panel-heading"><div><p class="eyebrow">逐步烹饪</p><h2 id="cook-title">跟着步骤做</h2><p id="cook-progress"></p></div><button class="quiet-button" id="cook-exit" type="button">退出</button></div>
+            <div class="panel-heading"><div><h2 id="cook-title">跟着步骤做</h2><p id="cook-progress" aria-live="polite"></p></div><button class="quiet-button" id="cook-exit" type="button">暂停并退出</button></div>
             <div class="cook-step" id="cook-step"></div>
             <div class="form-actions"><button class="secondary-button" id="cook-previous" type="button">上一步</button><button class="primary-button" id="cook-next" type="button">下一步</button></div>
             <div class="cook-complete" id="cook-complete" hidden>
@@ -349,6 +362,8 @@
               <h3 class="shopping-group-title" id="shopping-bought-title" hidden></h3>
               <ul id="shopping-bought-items"></ul>
               <p class="empty-copy" id="shopping-empty">选好菜后，食材会显示在这里。</p>
+              <button class="primary-button" id="shopping-start-cooking" type="button" disabled>买齐后开始做菜</button>
+              <p class="privacy-note" id="shopping-cooking-note">本餐公共菜谱按选菜顺序逐步烹饪。</p>
             </aside>
           </div>
         </form>
@@ -434,9 +449,12 @@
                 </div>
               </div>
             </div>
-            <p class="privacy-note">备份包含每日目标、健康记录、自炊、收藏与必要的采购工作状态，不含密码、会话令牌、服务地址、服务端个人菜谱主体或照片。健康资料不会上传。</p>
+            <p class="privacy-note">备份包含每日目标、健康记录、自炊、收藏、计划、习惯、状态短记、提醒、续做与必要的采购工作状态，不含密码、会话令牌、服务地址、服务端个人菜谱主体或照片。健康资料不会上传。</p>
           </section>
         </div>
+        <section class="health-panel" id="life-reminder-settings" aria-label="本机提醒设置"></section>
+        <section class="health-panel" id="life-health-settings" aria-label="健康来源文件导入"></section>
+        <section class="health-panel" id="life-transfer-settings" aria-label="设备间迁移"></section>
         <p class="status-line" id="settings-status" role="status" aria-live="polite"></p>
       </section>
     </main>

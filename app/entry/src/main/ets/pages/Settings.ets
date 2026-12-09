@@ -4,13 +4,20 @@ import { accountRepository } from '../data/AccountService';
 import { PrivateRecipeShoppingSelection } from '../data/AccountRepository';
 import { readAppPreferences, writeAppPreferences, AppPreferenceValues } from '../data/AppPreferences';
 import { chooseJournal, exportJournal, loadJournal, saveJournal } from '../data/JournalFile';
+import { LifeTransferCategories, LifeTransferDocument, LifeTransferPreview, chooseLifeTransfer, exportLifeTransfer,
+  makeLifeTransfer, previewLifeTransfer } from '../data/LifeTransfer';
+import { reconcileReminders, requestReminderPermission } from '../data/LifeReminderService';
+import { readAuthorizedHealth, revokeHealthRead } from '../data/HealthServiceImport';
 import { bundledRecipes } from '../data/Catalog';
 import { shareStructuredRecipe, shareRecipePhoto } from '../data/RecipeShare';
 import { chooseRecipePhoto, RecipePhotoFile, removeRecipePhotoFile, savePrivatePhotoForSharing } from '../data/RecipePhoto';
 import { CatalogRecipe, RecipeIngredient, RecipeSelection } from '../data/Recipes';
-import { ImportedRecipeDraft, PrivateRecipeRecord, PrivateRecipeIngredient, PrivateRecipeStep,
+import { ImportedRecipeDraft, ImportedRecipeIngredient, PrivateRecipeRecord, PrivateRecipeIngredient, PrivateRecipeStep,
   PrivateRecipePatch, RecipeImportEdits } from '../model/RecipeImportDraft';
 import { Journal, MealPlan, backupSummary, localData, newJournal, dayKey } from '../model/Journal';
+import { HabitEntry, LifeReminder, emptyLife, uniqueId } from '../model/Journal';
+import { GroceryItem } from '../model/ShoppingList';
+import { PageBack } from '../components/PageBack';
 
 @Entry
 @Component
@@ -44,9 +51,258 @@ struct Settings {
   @State shoppingSelections: RecipeSelection[] = [];
   @State shoppingPublicSelections: RecipeSelection[] = [];
   @State shoppingNotice: string = '';
+  @State transferGoals: boolean = false;
+  @State transferHealth: boolean = false;
+  @State transferPlans: boolean = false;
+  @State transferSeries: boolean = false;
+  @State transferStates: boolean = false;
+  @State allowGoalReplacement: boolean = false;
+  private previewBase: string = '';
+  @State pendingTransfer: LifeTransferDocument | undefined = undefined;
+  @State transferPreview: LifeTransferPreview | undefined = undefined;
+  @State reminderTitle: string = '';
+  @State reminderEditing: string = '';
+  @State reminderBusy: boolean = false;
+  @State reminderKind: string = 'water';
+  @State reminderTime: string = '09:00';
+  @State reminderDays: number[] = [1, 2, 3, 4, 5, 6, 7];
+  @State reminderNotice: string = '';
+  @State healthBusy: boolean = false;
+  @State healthCandidates: HabitEntry[] = [];
+  @State chosenHealthConflicts: string[] = [];
+  private healthBase: string = '';
+  @State healthNotice: string = '';
   private folderPath: string = '';
   private appContext: common.UIAbilityContext | undefined = undefined;
   private photoFile: RecipePhotoFile | undefined = undefined;
+
+  private transferCategories(): LifeTransferCategories {
+    return { goals: this.transferGoals, health: this.transferHealth, plans: this.transferPlans,
+      series: this.transferSeries, states: this.transferStates };
+  }
+
+  private async exportTransferFile(): Promise<void> {
+    const context = this.appContext;
+    if (!context) { return; }
+    try {
+      const document = makeLifeTransfer(loadJournal(this.folderPath), this.transferCategories());
+      this.noticeText = await exportLifeTransfer(context, document) ? '已导出所选生活资料' : '已取消导出';
+    } catch (error) { this.noticeText = error instanceof Error ? error.message : '迁移文件导出失败'; }
+  }
+
+  private async selectTransferFile(): Promise<void> {
+    const context = this.appContext;
+    if (!context) { return; }
+    this.pendingTransfer = undefined;
+    this.transferPreview = undefined;
+    try {
+      const document = await chooseLifeTransfer(context);
+      if (!document) { return; }
+      this.pendingTransfer = document;
+      this.refreshTransferPreview();
+      if (this.transferPreview) { this.noticeText = '请核对分类、重复和冲突，再确认合并'; }
+    } catch (error) { this.noticeText = error instanceof Error ? error.message : '无法读取迁移文件'; }
+  }
+
+  private refreshTransferPreview(): void {
+    this.allowGoalReplacement = false;
+    if (!this.pendingTransfer) { return; }
+    try {
+      const latest = loadJournal(this.folderPath);
+      this.previewBase = JSON.stringify(latest);
+      this.transferPreview = previewLifeTransfer(latest, this.pendingTransfer, this.transferCategories());
+    } catch (error) {
+      this.transferPreview = undefined;
+      this.noticeText = error instanceof Error ? error.message : '无法生成预览';
+    }
+  }
+
+  private confirmTransferMerge(): void {
+    const document = this.pendingTransfer;
+    if (!document) { return; }
+    const data = document.data;
+    if (!(this.transferGoals && data.goals || this.transferPlans && data.plans || this.transferSeries && data.series ||
+      this.transferHealth && data.health || this.transferStates && data.states)) { this.noticeText = '请选择文件中包含的类别'; return; }
+    try {
+      const latest = loadJournal(this.folderPath);
+      if (this.previewBase !== JSON.stringify(latest)) {
+        this.refreshTransferPreview(); this.noticeText = '本机资料已更新，请重新核对预览'; return;
+      }
+      if (this.transferGoals && document.data.goals && !this.allowGoalReplacement) {
+        this.noticeText = '请确认目标覆盖或取消选择目标'; return;
+      }
+      const preview = previewLifeTransfer(latest, document, this.transferCategories());
+      saveJournal(this.folderPath, preview.journal);
+      this.journal = loadJournal(this.folderPath);
+      this.reloadLocal();
+      this.pendingTransfer = undefined;
+      this.transferPreview = undefined;
+      this.noticeText = `已合并 ${preview.added} 项；相同内容跳过 ${preview.duplicates} 项；冲突保留本机 ${preview.conflicts} 项`;
+    } catch (error) { this.noticeText = error instanceof Error ? error.message : '合并失败，本机资料已保留'; }
+  }
+
+  private transferCounts(): string {
+    const data = this.pendingTransfer?.data;
+    if (!data) { return ''; }
+    const parts: string[] = [];
+    if (data.goals) { parts.push('每日目标 1 组'); }
+    if (data.health) { parts.push(`健康记录 ${data.health.length} 条`); }
+    if (data.plans) { parts.push(`单次计划 ${data.plans.length} 项`); }
+    if (data.series) { parts.push(`重复事项 ${data.series.length} 个，打卡 ${data.occurrences?.length ?? 0} 次`); }
+    if (data.states) { parts.push(`状态短记 ${data.states.length} 天`); }
+    return parts.join(' · ');
+  }
+
+  private async revokeHealth(): Promise<void> {
+    if (this.healthBusy || !this.appContext) { return; }
+    this.healthBusy = true; this.healthCandidates = []; this.chosenHealthConflicts = [];
+    try { await revokeHealthRead(this.appContext); this.healthNotice = '已撤销健康资料授权，已保存的本机记录仍可查看'; }
+    catch (err) { this.healthNotice = err instanceof Error ? err.message : '撤销失败，请在系统健康授权设置中核对'; }
+    finally { this.healthBusy = false; }
+  }
+
+  private async requestHealthRead(): Promise<void> {
+    if (this.healthBusy || !this.appContext) { return; }
+    this.healthBusy = true;
+    this.healthCandidates = [];
+    this.chosenHealthConflicts = [];
+    this.healthNotice = '正在向系统申请只读睡眠与运动权限';
+    try {
+      const candidates = await readAuthorizedHealth(this.appContext);
+      this.journal = loadJournal(this.folderPath);
+      this.healthBase = JSON.stringify(this.journal.entries);
+      this.healthCandidates = candidates;
+      this.healthNotice = this.healthCandidates.length ?
+        `读取 ${this.healthCandidates.length} 条系统记录；授权来源与日期均可在确认前核对` : '系统没有返回可导入的睡眠或运动记录';
+    } catch (error) {
+      this.healthNotice = error instanceof Error ? error.message : '系统健康数据读取失败';
+    } finally { this.healthBusy = false; }
+  }
+
+  private healthDuplicateCount(): number {
+    return this.healthCandidates.filter((candidate: HabitEntry): boolean => this.journal.entries.some((entry: HabitEntry): boolean =>
+      entry.id === candidate.id || (entry.source === candidate.source && entry.sourceId === candidate.sourceId))).length;
+  }
+
+  private healthConflicts(): HabitEntry[] {
+    return this.healthCandidates.filter((candidate: HabitEntry): boolean => {
+      if (this.journal.entries.some((entry: HabitEntry): boolean => entry.id === candidate.id ||
+        (entry.source === candidate.source && entry.sourceId === candidate.sourceId))) { return false; }
+      return this.journal.entries.some((entry: HabitEntry): boolean => this.healthOverlaps(entry, candidate)) ||
+        (candidate.kind === 'sleep' && this.healthCandidates.some((other: HabitEntry): boolean =>
+          other.id !== candidate.id && other.kind === 'sleep' && other.day === candidate.day));
+    });
+  }
+
+  private healthOverlaps(existing: HabitEntry, candidate: HabitEntry): boolean {
+    return existing.day === candidate.day && existing.kind === candidate.kind &&
+      (candidate.kind === 'sleep' || existing.source === undefined);
+  }
+
+  private chooseHealthConflict(candidate: HabitEntry, selected: boolean): void {
+    const remove = this.healthCandidates.filter((row: HabitEntry): boolean => row.id === candidate.id ||
+      (candidate.kind === 'sleep' && row.kind === 'sleep' && row.day === candidate.day)).map((row: HabitEntry): string => row.id);
+    const keep = this.chosenHealthConflicts.filter((id: string): boolean => !remove.includes(id));
+    this.chosenHealthConflicts = selected ? keep.concat(candidate.id) : keep;
+  }
+
+  private sleepReplacements(candidate: HabitEntry): HabitEntry[] {
+    if (candidate.kind !== 'sleep' || !this.chosenHealthConflicts.includes(candidate.id)) { return []; }
+    return this.journal.entries.filter((entry: HabitEntry): boolean => entry.kind === 'sleep' && entry.day === candidate.day);
+  }
+
+  private confirmHealthImport(): void {
+    if (!this.healthCandidates.length) { return; }
+    try {
+      this.journal = loadJournal(this.folderPath);
+      if (this.healthBase !== JSON.stringify(this.journal.entries)) {
+        this.healthBase = JSON.stringify(this.journal.entries); this.chosenHealthConflicts = [];
+        this.healthNotice = '本机记录有更改，请重新核对冲突'; return;
+      }
+    } catch { this.healthNotice = '本机记录无法读取'; return; }
+    const conflicts = this.healthConflicts();
+    const kept = this.healthCandidates.filter((candidate: HabitEntry): boolean => {
+      const duplicate = this.journal.entries.some((entry: HabitEntry): boolean => entry.id === candidate.id ||
+        (entry.source === candidate.source && entry.sourceId === candidate.sourceId));
+      if (duplicate) { return false; }
+      const conflict = conflicts.some((row: HabitEntry): boolean => row.id === candidate.id);
+      return !conflict || this.chosenHealthConflicts.includes(candidate.id);
+    });
+    const duplicates = this.healthDuplicateCount();
+    const replacedSleepIds = new Set<string>();
+    for (const candidate of kept) {
+      for (const sleep of this.sleepReplacements(candidate)) { replacedSleepIds.add(sleep.id); }
+    }
+    const nextEntries = this.journal.entries.filter((entry: HabitEntry): boolean => !replacedSleepIds.has(entry.id)).concat(kept);
+    const next: Journal = { version: this.journal.version, entries: nextEntries, meals: this.journal.meals,
+      favorites: this.journal.favorites, plans: this.journal.plans, local: this.journal.local, life: this.journal.life };
+    try {
+      saveJournal(this.folderPath, next);
+      this.journal = loadJournal(this.folderPath);
+      this.healthNotice = `已导入 ${kept.length} 条，替换睡眠 ${replacedSleepIds.size} 条，来源重复跳过 ${duplicates} 条`;
+      this.healthCandidates = [];
+      this.chosenHealthConflicts = [];
+    } catch (error) { this.healthNotice = error instanceof Error ? error.message : '导入保存失败，本机记录未覆盖'; }
+  }
+
+  private async addReminder(): Promise<void> {
+    const parts = this.reminderTime.split(':');
+    const hour = Number(parts[0]);
+    const minute = Number(parts[1]);
+    const title = this.reminderTitle.trim();
+    if (!title || parts.length !== 2 || !Number.isInteger(hour) || hour < 0 || hour > 23 ||
+      !Number.isInteger(minute) || minute < 0 || minute > 59 || !this.reminderDays.length || !this.appContext) {
+      this.reminderNotice = '请填写标题、有效时间和至少一个重复日';
+      return;
+    }
+    if (this.reminderBusy) { return; }
+    this.reminderBusy = true;
+    const journal = this.journal;
+    const id = this.reminderEditing || uniqueId();
+    const reminder: LifeReminder = { id: id, title: title, kind: this.reminderKind, hour: hour,
+      minute: minute, weekdays: this.reminderDays.slice(), enabled: true };
+    try {
+      reminder.preferSystem = await requestReminderPermission(this.appContext);
+      await this.saveRule(journal, reminder);
+      this.reminderEditing = ''; this.reminderTitle = '';
+    } catch (error) {
+      this.reminderNotice = error instanceof Error ? error.message : '保存提醒失败';
+    } finally { this.reminderBusy = false; }
+  }
+
+  private async saveRule(journal: Journal, rule: LifeReminder): Promise<void> {
+    const life = journal.life ?? emptyLife();
+    const rules = life.reminders.filter((row: LifeReminder): boolean => row.id !== rule.id).concat(rule);
+    const next: Journal = { version: journal.version, entries: journal.entries, meals: journal.meals,
+      favorites: journal.favorites, plans: journal.plans, local: journal.local,
+      life: { series: life.series, occurrences: life.occurrences, states: life.states, reminders: rules } };
+    saveJournal(this.folderPath, next);
+    try {
+      if (this.appContext) { await reconcileReminders(this.appContext); }
+      this.reminderNotice = !rule.enabled ? '已暂停' : rule.preferSystem ? '已安排系统提醒' : '已启用今日页提醒';
+    } catch { this.reminderNotice = '规则已保存，系统排程失败，可在今日页处理'; }
+    this.journal = loadJournal(this.folderPath);
+  }
+
+  private async toggleReminder(reminder: LifeReminder): Promise<void> {
+    if (this.reminderBusy || !this.appContext) { return; }
+    this.reminderBusy = true;
+    const journal = this.journal;
+    const enabled = !reminder.enabled;
+    try {
+      const updatedReminder: LifeReminder = { id: reminder.id, title: reminder.title, kind: reminder.kind,
+        hour: reminder.hour, minute: reminder.minute, weekdays: reminder.weekdays, enabled: enabled };
+      updatedReminder.preferSystem = enabled && await requestReminderPermission(this.appContext);
+      await this.saveRule(journal, updatedReminder);
+    } catch (error) {
+      this.reminderNotice = error instanceof Error ? error.message : '系统提醒状态更新失败';
+    } finally { this.reminderBusy = false; }
+  }
+
+  private setReminderDay(day: number): void {
+    this.reminderDays = this.reminderDays.includes(day) ?
+      this.reminderDays.filter((value: number): boolean => value !== day) : this.reminderDays.concat(day);
+  }
 
   aboutToAppear(): void {
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
@@ -119,7 +375,21 @@ struct Settings {
     }
   }
 
+  private goalValue(kind: string): number {
+    if (kind === 'water') { return this.waterGoal; }
+    if (kind === 'sleep') { return this.sleepGoal; }
+    return this.workoutGoal;
+  }
+
+  private canStep(kind: string, delta: number): boolean {
+    const next: number = this.goalValue(kind) + delta;
+    if (kind === 'water') { return next >= 500 && next <= 5000; }
+    if (kind === 'sleep') { return next >= 240 && next <= 720; }
+    return next >= 10 && next <= 120;
+  }
+
   private setGoal(kind: string, delta: number): void {
+    if (!this.canStep(kind, delta)) { return; }
     const local = localData(this.journal);
     if (kind === 'water') {
       local.waterGoalMl = Math.max(500, Math.min(5000, (local.waterGoalMl || 2000) + delta));
@@ -209,8 +479,9 @@ struct Settings {
       this.workoutGoal = localData(this.journal).workoutGoalMinutes ?? 30;
       this.pendingJournal = undefined;
       this.noticeText = '已恢复备份';
-    } catch {
-      this.noticeText = '恢复失败，原数据已保留';
+      if (this.appContext) { reconcileReminders(this.appContext).catch((): void => { this.noticeText = '已恢复，请重新核对系统提醒'; }); }
+    } catch (error) {
+      this.noticeText = error instanceof Error ? error.message : '恢复失败，原数据已保留';
     }
   }
 
@@ -266,8 +537,8 @@ struct Settings {
   }
 
   private readEditedIngredients(): PrivateRecipeIngredient[] {
-    const rows = JSON.parse(this.editIngredients) as ImportedRecipeDraft['ingredients'];
-    return rows.map((row: ImportedRecipeDraft['ingredients'][number]): PrivateRecipeIngredient => ({ name: row.name, quantity: row.quantity, unit: row.unit,
+    const rows = JSON.parse(this.editIngredients) as ImportedRecipeIngredient[];
+    return rows.map((row: ImportedRecipeIngredient): PrivateRecipeIngredient => ({ name: row.name, quantity: row.quantity, unit: row.unit,
       pending: row.pending, raw: row.raw, reason: row.reason }));
   }
 
@@ -282,7 +553,7 @@ struct Settings {
       const slots = this.editMealSlots.split(',').map((slot: string): string => slot.trim()).filter((slot: string): boolean => slot.length > 0);
       const servings = this.editServings.trim() ? Number(this.editServings) : null;
       const minutes = this.editMinutes.trim() ? Number(this.editMinutes) : null;
-      const ingredients = this.readEditedIngredients().map((row: PrivateRecipeIngredient): ImportedRecipeDraft['ingredients'][number] => ({ name: row.name,
+      const ingredients = this.readEditedIngredients().map((row: PrivateRecipeIngredient): ImportedRecipeIngredient => ({ name: row.name,
         quantity: row.quantity, unit: row.unit, pending: row.pending, raw: row.raw, reason: row.reason }));
       const steps = this.readEditedSteps();
       const edits: RecipeImportEdits = { name: this.editName.trim(), category: this.editCategory.trim() || null,
@@ -380,10 +651,12 @@ struct Settings {
     if (patch.difficulty !== null && patch.difficulty !== 'easy' && patch.difficulty !== 'medium' && patch.difficulty !== 'hard') {
       throw new Error('难度只能填写 easy、medium 或 hard');
     }
-    if (patch.servings !== null && (!Number.isInteger(patch.servings) || patch.servings < 1 || patch.servings > 12)) {
+    const servings = patch.servings;
+    if (servings !== undefined && servings !== null && (!Number.isInteger(servings) || servings < 1 || servings > 12)) {
       throw new Error('基准份数须为 1–12 的整数或留空待确认');
     }
-    if (patch.timeMinutes !== null && (!Number.isInteger(patch.timeMinutes) || patch.timeMinutes < 1 || patch.timeMinutes > 600)) {
+    const timeMinutes = patch.timeMinutes;
+    if (timeMinutes !== undefined && timeMinutes !== null && (!Number.isInteger(timeMinutes) || timeMinutes < 1 || timeMinutes > 600)) {
       throw new Error('用时须为 1–600 分钟的整数或留空待确认');
     }
     if (!patch.ingredients?.length || patch.ingredients.length > 60 || patch.ingredients.some((part: PrivateRecipeIngredient): boolean =>
@@ -545,7 +818,7 @@ struct Settings {
       } else {
         result = await accountRepository.calculatePublicShoppingList(publicSelections);
       }
-      const items = result.map((part: RecipeIngredient) => ({ name: part.name, quantity: part.quantity, unit: part.unit,
+      const items = result.map((part: RecipeIngredient): GroceryItem => ({ name: part.name, quantity: part.quantity, unit: part.unit,
         key: JSON.stringify([part.name, part.unit]), sources: ['公共与个人菜谱'] }));
       const meal: MealPlan = { id: `mixed-shopping-${Date.now()}`, day: dayKey(new Date()),
         selected: publicSelections.map((selection: RecipeSelection): string => selection.recipeId),
@@ -595,19 +868,181 @@ struct Settings {
         Text(title).fontSize(14).fontColor($r('app.color.v3_ink'))
         Text(unit).fontSize(11).fontColor($r('app.color.v3_muted'))
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-      Button('−', { type: ButtonType.Normal }).width(38).height(38).borderRadius(19)
-        .backgroundColor($r('app.color.v3_tint')).fontSize(19).onClick((): void => { this.setGoal(goalKind, -delta); })
+      Button({ type: ButtonType.Normal }) {
+        Image($r('app.media.minus'))
+          .width(16)
+          .height(16)
+          .fillColor($r('app.color.v3_ink'))
+      }
+      .width(44)
+      .height(44)
+      .padding(0)
+      .borderRadius(22)
+      .backgroundColor($r('app.color.v3_tint'))
+      .enabled(this.canStep(goalKind, -delta))
+      .opacity(this.canStep(goalKind, -delta) ? 1 : 0.35)
+      .accessibilityText(`${title}减少`)
+      .onClick((): void => { this.setGoal(goalKind, -delta); })
       Text(value).width(62).textAlign(TextAlign.Center).fontSize(15).fontWeight(FontWeight.Medium)
         .fontColor($r('app.color.v3_ink'))
-      Button('＋', { type: ButtonType.Normal }).width(38).height(38).borderRadius(19)
-        .backgroundColor($r('app.color.v3_tint')).fontSize(17).onClick((): void => { this.setGoal(goalKind, delta); })
+      Button({ type: ButtonType.Normal }) {
+        Image($r('app.media.plus'))
+          .width(16)
+          .height(16)
+          .fillColor($r('app.color.v3_ink'))
+      }
+      .width(44)
+      .height(44)
+      .padding(0)
+      .borderRadius(22)
+      .backgroundColor($r('app.color.v3_tint'))
+      .enabled(this.canStep(goalKind, delta))
+      .opacity(this.canStep(goalKind, delta) ? 1 : 0.35)
+      .accessibilityText(`${title}增加`)
+      .onClick((): void => { this.setGoal(goalKind, delta); })
     }.width('100%').padding(10).backgroundColor($r('app.color.v3_surface')).borderRadius(14)
+  }
+
+  @Builder
+  transferPage() {
+    this.sectionHeading('迁移生活资料', '按类别导出；接收文件先预览，确认后合并')
+    Text('选择导出或导入的类别').fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.v3_ink'))
+    Row() {
+      Checkbox().select(this.transferGoals).onChange((selected: boolean): void => { this.transferGoals = selected; this.refreshTransferPreview(); })
+      Text('目标').layoutWeight(1)
+      Checkbox().select(this.transferHealth).onChange((selected: boolean): void => { this.transferHealth = selected; this.refreshTransferPreview(); })
+      Text('健康记录').layoutWeight(1)
+    }.width('100%')
+    Row() {
+      Checkbox().select(this.transferPlans).onChange((selected: boolean): void => { this.transferPlans = selected; this.refreshTransferPreview(); })
+      Text('单次计划').layoutWeight(1)
+      Checkbox().select(this.transferSeries).onChange((selected: boolean): void => { this.transferSeries = selected; this.refreshTransferPreview(); })
+      Text('重复计划与习惯').layoutWeight(1)
+    }.width('100%')
+    Row() {
+      Checkbox().select(this.transferStates).onChange((selected: boolean): void => { this.transferStates = selected; this.refreshTransferPreview(); })
+      Text('每日状态短记').layoutWeight(1)
+    }.width('100%')
+    Text('文件保存在所选位置。健康记录和短记可能含有私人信息。')
+      .fontSize(12).lineHeight(18).fontColor($r('app.color.v3_muted'))
+    Button('导出所选类别').width('100%').height(44).backgroundColor($r('app.color.v3_brand'))
+      .fontColor($r('app.color.v3_on_brand')).onClick((): void => { this.exportTransferFile(); })
+    Button('选择迁移 JSON 文件').width('100%').height(42).backgroundColor($r('app.color.v3_surface'))
+      .fontColor($r('app.color.v3_ink')).onClick((): void => { this.selectTransferFile(); })
+    if (this.transferPreview) {
+      Text('导入预览').fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.v3_ink'))
+      Text(this.transferCounts()).fontSize(13).fontColor($r('app.color.v3_ink'))
+      if (this.transferHealth && this.pendingTransfer?.data.health) {
+        ForEach(this.pendingTransfer?.data.health ?? [], (row: HabitEntry) => {
+          Text(`${row.day} · ${row.kind === 'water' ? '饮水' : row.kind === 'sleep' ? '睡眠' : row.label} ${row.amount} ${row.kind === 'water' ? 'mL' : '分钟'} · ${row.source ?? '文件记录'} ${row.zoneId ?? ''}`).fontSize(12)
+        }, (row: HabitEntry, index: number): string => `${index}:${row.id}`)
+      }
+      Text(`新增 ${this.transferPreview.added} 项 · 完全相同跳过 ${this.transferPreview.duplicates} 项 · ID 冲突 ${this.transferPreview.conflicts} 项`)
+        .fontSize(14).lineHeight(20).fontColor($r('app.color.v3_ink'))
+      if (this.transferPreview.conflictDays.length) {
+        Text(`保留本机记录的日期：${this.transferPreview.conflictDays.join('、')}`)
+          .fontSize(12).lineHeight(18).fontColor($r('app.color.v3_muted'))
+      }
+      if (this.transferGoals && this.pendingTransfer?.data.goals) {
+        Row() {
+          Checkbox().select(this.allowGoalReplacement).onChange((selected: boolean): void => { this.allowGoalReplacement = selected; })
+          Text(`覆盖目标：${this.pendingTransfer?.data.goals?.waterMl} mL / 睡眠 ${this.pendingTransfer?.data.goals?.sleepMinutes} 分 / 运动 ${this.pendingTransfer?.data.goals?.workoutMinutes} 分`).layoutWeight(1)
+        }
+      }
+      Text('目标采用所选文件的值；同 ID 不同内容保留本机记录；未选择的类别保持本机原样。')
+        .fontSize(12).lineHeight(18).fontColor($r('app.color.v3_muted'))
+      Button('确认合并所选类别').width('100%').height(44).backgroundColor($r('app.color.v3_brand'))
+        .fontColor($r('app.color.v3_on_brand')).onClick((): void => { this.confirmTransferMerge(); })
+      Button('取消导入').width('100%').height(40).backgroundColor(Color.Transparent)
+        .fontColor($r('app.color.v3_muted')).onClick((): void => { this.pendingTransfer = undefined; this.transferPreview = undefined; })
+    }
+  }
+
+  @Builder
+  remindersSettings() {
+    Text('生活提醒').fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.v3_ink'))
+    TextInput({ text: $$this.reminderTitle, placeholder: '提醒名称，如喝水或准备睡觉' }).height(44)
+      .backgroundColor($r('app.color.v3_surface')).borderRadius(10).onChange((value: string): void => { this.reminderTitle = value; })
+    Row({ space: 8 }) {
+      TextInput({ text: $$this.reminderTime, placeholder: '09:00' }).width(92).height(42)
+        .onChange((value: string): void => { this.reminderTime = value; })
+      Button(this.reminderKind === 'water' ? '喝水 ✓' : '喝水').onClick((): void => { this.reminderKind = 'water'; })
+      Button(this.reminderKind === 'activity' ? '活动 ✓' : '活动').onClick((): void => { this.reminderKind = 'activity'; })
+      Button(this.reminderKind === 'sleep' ? '睡前 ✓' : '睡前').onClick((): void => { this.reminderKind = 'sleep'; })
+    }.width('100%')
+    Row({ space: 4 }) {
+      ForEach(['一', '二', '三', '四', '五', '六', '日'], (label: string, index: number) => {
+        Button(label).width('13%').height(36).padding(0)
+          .backgroundColor(this.reminderDays.includes(index + 1) ? $r('app.color.v3_brand') : $r('app.color.v3_surface'))
+          .fontColor(this.reminderDays.includes(index + 1) ? $r('app.color.v3_on_brand') : $r('app.color.v3_ink'))
+          .onClick((): void => { this.setReminderDay(index + 1); })
+      }, (label: string): string => label)
+    }.width('100%')
+    Button(this.reminderEditing ? '保存修改并更新排程' : '新增提醒').enabled(!this.reminderBusy).width('100%').height(42).backgroundColor($r('app.color.v3_surface'))
+      .fontColor($r('app.color.v3_brand')).onClick((): void => { this.addReminder(); })
+    ForEach(this.journal.life?.reminders ?? [], (reminder: LifeReminder) => {
+      Row({ space: 8 }) {
+        Column({ space: 3 }) {
+          Text(reminder.title).fontSize(14).fontColor($r('app.color.v3_ink'))
+          Text(`${String(reminder.hour).padStart(2, '0')}:${String(reminder.minute).padStart(2, '0')} · ${reminder.weekdays.join('、')} · ${!reminder.enabled ? '已暂停' : reminder.systemReminderId !== undefined ? '系统提醒' : '今日页提醒'}`)
+            .fontSize(11).fontColor($r('app.color.v3_muted'))
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+        Button('修改').enabled(!this.reminderBusy).onClick((): void => { this.reminderEditing = reminder.id; this.reminderTitle = reminder.title;
+          this.reminderKind = reminder.kind; this.reminderDays = reminder.weekdays.slice(); this.reminderTime = `${String(reminder.hour).padStart(2, '0')}:${String(reminder.minute).padStart(2, '0')}`; })
+        Button(reminder.enabled ? '暂停' : '启用').enabled(!this.reminderBusy).height(36).onClick((): void => { this.toggleReminder(reminder); })
+      }.width('100%').padding(10).backgroundColor($r('app.color.v3_surface')).borderRadius(12)
+    }, (reminder: LifeReminder): string => JSON.stringify(reminder))
+    Text('支持“稍后 10 分钟”和忽略本次。无通知授权时生活记录仍可使用；系统提醒需要本机通知权限及提醒发布权限。')
+      .fontSize(12).lineHeight(18).fontColor($r('app.color.v3_muted'))
+    Text(this.reminderNotice).fontSize(12).fontColor($r('app.color.v3_muted'))
+  }
+
+  @Builder
+  healthSettings() {
+    Text('系统健康设备数据').fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.v3_ink'))
+    Text('读取近 31 天的睡眠和运动，每类最多 100 条，确认后保存在本机。系统读取需要支持的设备、健康服务应用资质与用户授权。')
+      .fontSize(12).lineHeight(19).fontColor($r('app.color.v3_muted'))
+    Button(this.healthBusy ? '正在读取系统数据…' : '请求只读授权并读取')
+      .width('100%').height(42).backgroundColor($r('app.color.v3_surface')).fontColor($r('app.color.v3_brand'))
+      .enabled(!this.healthBusy).onClick((): void => { this.requestHealthRead(); })
+    Button('撤销系统健康授权').enabled(!this.healthBusy).onClick((): void => { this.revokeHealth(); })
+    Button('从兼容健康文件导入').onClick((): void => { this.activeSection = 'transfer';
+      this.transferHealth = true; this.transferSeries = false; this.transferPlans = false; this.transferStates = false;
+      this.transferGoals = false; this.selectTransferFile(); })
+    if (this.healthCandidates.length) {
+      Text(`可新增 ${this.healthCandidates.length - this.healthDuplicateCount() - this.healthConflicts().length} 条 · 来源重复 ${this.healthDuplicateCount()} 条 · 同日冲突 ${this.healthConflicts().length} 条`)
+        .fontSize(12).lineHeight(18).fontColor($r('app.color.v3_ink'))
+      ForEach(this.healthCandidates, (candidate: HabitEntry) => {
+        Text(`${candidate.day} · ${candidate.kind === 'sleep' ? '睡眠' : '运动'} · ${candidate.amount} 分钟 · ${candidate.zoneId ?? ''} · ${candidate.source ?? '未知来源'}`)
+          .fontSize(12).lineHeight(18).fontColor($r('app.color.v3_muted'))
+        if (this.healthConflicts().some((row: HabitEntry): boolean => row.id === candidate.id)) {
+          Row() {
+            Checkbox().select(this.chosenHealthConflicts.includes(candidate.id)).onChange((selected: boolean): void => { this.chooseHealthConflict(candidate, selected); })
+            Text(candidate.kind === 'sleep' ? '采用这条睡眠作为当天的睡眠记录' : '同日已有手工运动。将这条设备运动另存为独立记录').layoutWeight(1)
+          }
+          if (this.chosenHealthConflicts.includes(candidate.id)) {
+            Text(`将添加设备记录 1 条，替换本机记录 ${this.sleepReplacements(candidate).length} 条`).fontSize(12)
+            ForEach(this.sleepReplacements(candidate), (sleep: HabitEntry) => {
+              Text(`${sleep.day} · ${sleep.start} 至 ${sleep.end} · ${sleep.amount} 分钟 · ${sleep.source ?? '手工记录'}`).fontSize(12)
+            }, (sleep: HabitEntry): string => sleep.id)
+          }
+        }
+      }, (candidate: HabitEntry): string => candidate.id)
+      Button('确认导入到本机记录').width('100%').height(42).backgroundColor($r('app.color.v3_brand'))
+        .fontColor($r('app.color.v3_on_brand')).onClick((): void => { this.confirmHealthImport(); })
+      Button('丢弃预览').width('100%').height(38).backgroundColor(Color.Transparent)
+        .fontColor($r('app.color.v3_muted')).onClick((): void => { this.healthCandidates = []; })
+    }
+    Text(this.healthNotice).fontSize(12).lineHeight(18).fontColor($r('app.color.v3_muted'))
   }
 
   @Builder
   mainSettings() {
     this.sectionHeading('设置', '目标、账号与备份')
     Text('账号').fontSize(13).fontWeight(FontWeight.Medium).fontColor($r('app.color.v3_muted')).width('100%')
+    this.cardRow('生活计划与状态', '重复事项、月历、心情、精力与短记', (): void => {
+      this.getUIContext().getRouter().pushUrl({ url: 'pages/Life' });
+    })
     if (this.signedIn) {
       this.cardRow('账号与登录', `${this.signedUser} · 登录后可以保存自己的菜谱`, (): void => { this.openAuth(); })
       this.cardRow('我的菜谱', `${this.privateRecipes.length} 道 · 编辑、照片与分享`, (): void => {
@@ -654,6 +1089,11 @@ struct Settings {
         .backgroundColor(Color.Transparent).fontColor($r('app.color.v3_muted'))
         .onClick((): void => { this.pendingJournal = undefined; })
     }
+    this.cardRow('迁移到另一台设备', '按类别导出与预览合并 life-v1.json', (): void => {
+      this.activeSection = 'transfer'; this.pendingTransfer = undefined; this.transferPreview = undefined;
+    })
+    this.remindersSettings()
+    this.healthSettings()
     Text('规则').fontSize(13).fontWeight(FontWeight.Medium).fontColor($r('app.color.v3_muted')).width('100%')
     Text('自炊按早/午/晚去重，一天最多三格。\n连续天数按当天至少一餐自炊累计。\n睡眠保存会覆盖昨晚记录，差异超过 30 分钟需二次确认。')
       .padding(14).width('100%').fontSize(13).lineHeight(22).fontColor($r('app.color.v3_ink'))
@@ -766,12 +1206,18 @@ struct Settings {
             Text(`${recipe.servings} 人份 · ${recipe.ingredients.length} 项食材`).fontSize(12).fontColor($r('app.color.v3_muted'))
           }.alignItems(HorizontalAlign.Start).layoutWeight(1)
           if (this.shoppingPublicSelections.some((selection: RecipeSelection): boolean => selection.recipeId === recipe.id)) {
-            Button('−', { type: ButtonType.Normal }).width(34).height(34)
-              .onClick((): void => { this.setShoppingServings(false, recipe.id, -1); })
+            Button({ type: ButtonType.Normal }) {
+              Image($r('app.media.minus')).width(16).height(16).fillColor($r('app.color.v3_ink'))
+            }
+            .width(44).height(44).padding(0).borderRadius(22).backgroundColor($r('app.color.v3_tint'))
+            .onClick((): void => { this.setShoppingServings(false, recipe.id, -1); })
             Text(`${this.shoppingPublicSelections.find((selection: RecipeSelection): boolean => selection.recipeId === recipe.id)?.servings ?? recipe.servings} 份`)
               .fontSize(12).fontColor($r('app.color.v3_ink'))
-            Button('＋', { type: ButtonType.Normal }).width(34).height(34)
-              .onClick((): void => { this.setShoppingServings(false, recipe.id, 1); })
+            Button({ type: ButtonType.Normal }) {
+              Image($r('app.media.plus')).width(16).height(16).fillColor($r('app.color.v3_ink'))
+            }
+            .width(44).height(44).padding(0).borderRadius(22).backgroundColor($r('app.color.v3_tint'))
+            .onClick((): void => { this.setShoppingServings(false, recipe.id, 1); })
           }
         }.width('100%').padding(12).backgroundColor($r('app.color.v3_surface')).borderRadius(14)
       }, (recipe: CatalogRecipe): string => recipe.id)
@@ -789,12 +1235,18 @@ struct Settings {
             .fontSize(12).fontColor($r('app.color.v3_muted'))
         }.alignItems(HorizontalAlign.Start).layoutWeight(1)
         if (recipe.servings !== null && this.shoppingSelections.some((selection: RecipeSelection): boolean => selection.recipeId === recipe.id)) {
-          Button('−', { type: ButtonType.Normal }).width(34).height(34)
-            .onClick((): void => { this.setShoppingServings(true, recipe.id, -1); })
+          Button({ type: ButtonType.Normal }) {
+            Image($r('app.media.minus')).width(16).height(16).fillColor($r('app.color.v3_ink'))
+          }
+          .width(44).height(44).padding(0).borderRadius(22).backgroundColor($r('app.color.v3_tint'))
+          .onClick((): void => { this.setShoppingServings(true, recipe.id, -1); })
           Text(`${this.shoppingSelections.find((selection: RecipeSelection): boolean => selection.recipeId === recipe.id)?.servings ?? recipe.servings ?? 1} 份`)
             .fontSize(12).fontColor($r('app.color.v3_ink'))
-          Button('＋', { type: ButtonType.Normal }).width(34).height(34)
-            .onClick((): void => { this.setShoppingServings(true, recipe.id, 1); })
+          Button({ type: ButtonType.Normal }) {
+            Image($r('app.media.plus')).width(16).height(16).fillColor($r('app.color.v3_ink'))
+          }
+          .width(44).height(44).padding(0).borderRadius(22).backgroundColor($r('app.color.v3_tint'))
+          .onClick((): void => { this.setShoppingServings(true, recipe.id, 1); })
         }
       }.width('100%').padding(12).backgroundColor($r('app.color.v3_surface')).borderRadius(14)
     }, (recipe: PrivateRecipeRecord): string => recipe.id)
@@ -809,15 +1261,28 @@ struct Settings {
     return context ? bundledRecipes(context.resourceManager) : [];
   }
 
+  private goBack(): void {
+    if (this.activeSection === 'settings') {
+      this.getUIContext().getRouter().back();
+      return;
+    }
+    this.activeSection = this.activeSection === 'recipe-detail' ? 'recipes' : 'settings';
+    this.noticeText = '';
+  }
+
   build() {
-    Column({ space: 12 }) {
-      if (this.activeSection !== 'settings') {
-        Button('‹　返回设置', { type: ButtonType.Normal }).height(40).backgroundColor(Color.Transparent)
-          .fontColor($r('app.color.v3_brand')).onClick((): void => {
-            this.activeSection = this.activeSection === 'recipe-detail' ? 'recipes' : 'settings';
-            this.noticeText = '';
-          })
+    Column({ space: 0 }) {
+      Row() {
+        PageBack({
+          tint: $r('app.color.v3_ink'),
+          fill: $r('app.color.v3_surface'),
+          onTap: (): void => { this.goBack(); }
+        })
+        Blank()
       }
+      .width('100%')
+      .padding({ left: 8, right: 16, top: 4, bottom: 4 })
+
       Scroll() {
         Column({ space: 12 }) {
           if (this.activeSection === 'settings') {
@@ -838,6 +1303,8 @@ struct Settings {
             this.recipeDetailPage()
           } else if (this.activeSection === 'shopping') {
             this.shoppingPage()
+          } else if (this.activeSection === 'transfer') {
+            this.transferPage()
           }
           if (this.noticeText.length > 0) {
             Text(this.noticeText).width('100%').fontSize(13).lineHeight(20).fontColor($r('app.color.v3_muted'))

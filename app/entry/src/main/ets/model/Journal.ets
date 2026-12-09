@@ -9,9 +9,48 @@ export interface HabitEntry extends IdentifiedRecord {
   label: string;
   start: string;
   end: string;
+  zoneId?: string;
+  source?: string;
+  sourceId?: string;
 }
 export interface CookingCard { id: string; name: string; steps: string[]; }
 export interface WeekPlan extends IdentifiedRecord { day: string; title: string; done: boolean; }
+export interface HabitSeries extends IdentifiedRecord {
+  title: string;
+  kind: string;
+  startDay: string;
+  endDay: string;
+  weekdays: number[];
+}
+export interface HabitOccurrence extends IdentifiedRecord {
+  seriesId: string;
+  day: string;
+  status: string;
+}
+export interface DailyState extends IdentifiedRecord {
+  day: string;
+  mood: number | null;
+  energy: number | null;
+  note: string;
+}
+export interface LifeReminder extends IdentifiedRecord {
+  title: string;
+  kind: string;
+  hour: number;
+  minute: number;
+  weekdays: number[];
+  enabled: boolean;
+  preferSystem?: boolean;
+  systemReminderId?: number;
+  handledDay?: string;
+  snoozeUntil?: number;
+}
+export interface LifeJournalData {
+  series: HabitSeries[];
+  occurrences: HabitOccurrence[];
+  states: DailyState[];
+  reminders: LifeReminder[];
+}
 export interface CookedMeal {
   mealId?: string;
   day: string;
@@ -46,9 +85,11 @@ export interface Journal {
   plans: WeekPlan[];
   // Legacy page callers may omit this section. File writes preserve it.
   local?: LocalJournalData;
+  life?: LifeJournalData;
 }
 function emptyLocal(): LocalJournalData { return { recipes: [], cooking: [], waterGoalMl: 0, sleepGoalMinutes: 480, workoutGoalMinutes: 30 }; }
-export function newJournal(): Journal { return { version: 3, entries: [], meals: [], favorites: [], plans: [], local: emptyLocal() }; }
+export function emptyLife(): LifeJournalData { return { series: [], occurrences: [], states: [], reminders: [] }; }
+export function newJournal(): Journal { return { version: 3, entries: [], meals: [], favorites: [], plans: [], local: emptyLocal(), life: emptyLife() }; }
 export function localData(journal: Journal): LocalJournalData {
   if (!journal.local) { journal.local = emptyLocal(); }
   return journal.local;
@@ -74,9 +115,43 @@ function strings(list: string[]): boolean { return Array.isArray(list) && list.e
 function distinct(list: string[]): boolean { return new Set<string>(list).size === list.length; }
 export function validEntry(e: HabitEntry): boolean {
   if (!e || !nonempty(e.id) || !validDay(e.day) || !Number.isSafeInteger(e.amount) || e.amount <= 0 ||
-    typeof e.start !== 'string' || typeof e.end !== 'string' || typeof e.label !== 'string') { return false; }
-  if (e.kind === 'sleep') { return sleepMinutes(e.day,e.start,e.end) === e.amount; }
+    typeof e.start !== 'string' || typeof e.end !== 'string' || typeof e.label !== 'string' ||
+    ((e.source === undefined) !== (e.sourceId === undefined)) ||
+    (e.source !== undefined && (!nonempty(e.source) || !nonempty(e.sourceId ?? '')))) { return false; }
+  if (e.zoneId !== undefined && !nonempty(e.zoneId)) { return false; }
+  if (e.kind === 'sleep') {
+    const clock = /^([01]\d|2[0-3]):[0-5]\d$/;
+    return clock.test(e.start) && clock.test(e.end) && e.start !== e.end;
+  }
   return e.kind === 'water' || (e.kind === 'sport' && nonempty(e.label));
+}
+export function seriesIncludesDay(series: HabitSeries, day: string): boolean {
+  const weekday = (new Date(day + 'T12:00:00').getDay() + 6) % 7 + 1;
+  return day >= series.startDay && (!series.endDay || day <= series.endDay) && series.weekdays.includes(weekday);
+}
+
+function validSeries(row: HabitSeries): boolean {
+  return !!row && nonempty(row.id) && nonempty(row.title) && (row.kind === 'plan' || row.kind === 'habit') &&
+    validDay(row.startDay) && (row.endDay === '' || (validDay(row.endDay) && row.endDay >= row.startDay)) &&
+    Array.isArray(row.weekdays) && row.weekdays.length > 0 && distinct(row.weekdays.map((day: number): string => String(day))) &&
+    row.weekdays.every((day: number): boolean => Number.isInteger(day) && day >= 1 && day <= 7);
+}
+function validOccurrence(row: HabitOccurrence): boolean {
+  return !!row && nonempty(row.seriesId) && row.id === `${row.seriesId}:${row.day}` && validDay(row.day) && (row.status === 'done' || row.status === 'skipped');
+}
+function validDailyState(row: DailyState): boolean {
+  return !!row && row.id === row.day && validDay(row.day) &&
+    (row.mood === null || (Number.isInteger(row.mood) && row.mood >= 1 && row.mood <= 5)) &&
+    (row.energy === null || (Number.isInteger(row.energy) && row.energy >= 1 && row.energy <= 5)) &&
+    typeof row.note === 'string' && (row.mood !== null || row.energy !== null || row.note.trim().length > 0);
+}
+function validReminder(row: LifeReminder): boolean {
+  return !!row && nonempty(row.id) && nonempty(row.title) && (row.kind === 'water' || row.kind === 'activity' || row.kind === 'sleep') &&
+    Number.isInteger(row.hour) && row.hour >= 0 && row.hour <= 23 && Number.isInteger(row.minute) && row.minute >= 0 && row.minute <= 59 &&
+    Array.isArray(row.weekdays) && row.weekdays.every((day: number): boolean => Number.isInteger(day) && day >= 1 && day <= 7) &&
+    distinct(row.weekdays.map((day: number): string => String(day))) && typeof row.enabled === 'boolean' &&
+    row.weekdays.length > 0 && (row.preferSystem === undefined || typeof row.preferSystem === 'boolean') && (row.systemReminderId === undefined || (Number.isSafeInteger(row.systemReminderId) && row.systemReminderId >= 0)) &&
+    (row.handledDay === undefined || validDay(row.handledDay)) && (row.snoozeUntil === undefined || (Number.isSafeInteger(row.snoozeUntil) && row.snoozeUntil > 0));
 }
 function validMeal(m: MealPlan): boolean {
   if (!m || !nonempty(m.id) || !validDay(m.day) || !strings(m.selected) || !distinct(m.selected) || !strings(m.bought) ||
@@ -129,14 +204,26 @@ export function readJournal(text: string): Journal {
     data.local.sleepGoalMinutes = data.local.sleepGoalMinutes ?? 480;
     data.local.workoutGoalMinutes = data.local.workoutGoalMinutes ?? 30;
   }
+  if (data.life === undefined) { data.life = emptyLife(); }
+  else if (!data.life || !Array.isArray(data.life.series) || !data.life.series.every(validSeries) ||
+    !distinct(data.life.series.map((row: HabitSeries): string => row.id)) || !Array.isArray(data.life.occurrences) ||
+    !data.life.occurrences.every(validOccurrence) || !distinct(data.life.occurrences.map((row: HabitOccurrence): string => row.id)) ||
+    data.life.occurrences.some((row: HabitOccurrence): boolean => !data.life?.series.some((series: HabitSeries): boolean => series.id === row.seriesId)) ||
+    !Array.isArray(data.life.states) || !data.life.states.every(validDailyState) ||
+    !distinct(data.life.states.map((row: DailyState): string => row.day)) || !Array.isArray(data.life.reminders) ||
+    !data.life.reminders.every(validReminder) || !distinct(data.life.reminders.map((row: LifeReminder): string => row.id))) {
+    throw new Error('备份中的习惯、每日状态或提醒设置无效');
+  }
   data.version = 3;
   return data;
 }
 export function backupSummary(data: Journal): string {
   const dates = data.entries.map((e: HabitEntry): string => e.day).concat(data.meals.map((m: MealPlan): string => m.day),
-    data.plans.map((p: WeekPlan): string => p.day), (data.local?.cooking ?? []).map((log: CookingLog): string => log.day)).sort();
+    data.plans.map((p: WeekPlan): string => p.day), (data.local?.cooking ?? []).map((log: CookingLog): string => log.day),
+    (data.life?.states ?? []).map((row: DailyState): string => row.day), (data.life?.series ?? []).map((row: HabitSeries): string => row.startDay),
+    (data.life?.occurrences ?? []).map((row: HabitOccurrence): string => row.day)).sort();
   const range = dates.length ? `${dates[0]} 至 ${dates[dates.length-1]}` : '无日期记录';
-  return `${range}\n生活记录 ${data.entries.length} 条 · 餐食 ${data.meals.length} 份 · 收藏 ${data.favorites.length} 道 · 周计划 ${data.plans.length} 项\n自建菜谱 ${data.local?.recipes.length ?? 0} 道 · 做菜打卡 ${data.local?.cooking.length ?? 0} 条\n目标：饮水 ${(data.local?.waterGoalMl || 2000) / 1000} L · 睡眠 ${(data.local?.sleepGoalMinutes ?? 480) / 60} 小时 · 运动 ${data.local?.workoutGoalMinutes ?? 30} 分钟`;
+  return `${range}\n生活记录 ${data.entries.length} 条 · 餐食 ${data.meals.length} 份 · 收藏 ${data.favorites.length} 道 · 周计划 ${data.plans.length} 项\n重复事项 ${data.life?.series.length ?? 0} 个 · 发生记录 ${data.life?.occurrences.length ?? 0} 次 · 状态 ${data.life?.states.length ?? 0} 天 · 提醒 ${data.life?.reminders.length ?? 0} 项（恢复后需重新启用）\n自建菜谱 ${data.local?.recipes.length ?? 0} 道 · 做菜打卡 ${data.local?.cooking.length ?? 0} 条\n目标：饮水 ${(data.local?.waterGoalMl || 2000) / 1000} L · 睡眠 ${(data.local?.sleepGoalMinutes ?? 480) / 60} 小时 · 运动 ${data.local?.workoutGoalMinutes ?? 30} 分钟`;
 }
 export function newMeal(day: string): MealPlan {
   return { id: uniqueId(), day: day, selected: [], items: [], bought: [], cards: [], step: 0, phase: 'pick' };

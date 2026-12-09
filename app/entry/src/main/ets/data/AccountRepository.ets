@@ -13,6 +13,7 @@ interface AuthResponse { user: AccountIdentity; token: string; expiresAt: string
 interface AccountAuthRequestBody { username: string; password: string; }
 interface AccountRecipeImportRequestBody { url: string; }
 interface AccountPrivateShoppingSelectionBody { recipeId: string; servings: number; }
+interface AccountPublicShoppingListRequestBody { selections: RecipeSelection[]; }
 interface AccountShoppingListRequestBody {
   selections: RecipeSelection[];
   privateSelections: AccountPrivateShoppingSelectionBody[];
@@ -324,7 +325,7 @@ export class AccountRepository {
 
   async calculatePublicShoppingList(selections: RecipeSelection[]): Promise<RecipeIngredient[]> {
     if (!validShoppingSelections(selections)) { throw new Error('采购菜谱份数须为 1 到 12 的整数'); }
-    const body: { selections: RecipeSelection[] } = { selections: selections };
+    const body: AccountPublicShoppingListRequestBody = { selections: selections };
     const raw = await this.responseText('/shopping-list', http.RequestMethod.POST, body, undefined, undefined,
       'application/json', 200);
     const response = JSON.parse(raw) as AccountShoppingListResponse;

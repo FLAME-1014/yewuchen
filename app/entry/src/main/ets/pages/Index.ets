@@ -1,4 +1,5 @@
 import { Warm } from '../data/WarmTheme';
+import { PageBack } from '../components/PageBack';
 import { common } from '@kit.AbilityKit';
 import { bundledRecipes, MealDetail } from '../data/Catalog';
 import { loadJournal, saveJournal } from '../data/JournalFile';
@@ -366,10 +367,17 @@ struct Index {
   }
   build() {
     Column({ space: 12 }) {
-      Button(this.discovery ? (this.detail ? '‹　匹配结果' : this.discovery === 'results' ? '‹　选食材' : '‹　选菜') : '‹　今天', {type:ButtonType.Normal})
-        .height(44).backgroundColor(Color.Transparent).fontColor(Warm.action).id('back-today').onClick(() => {
-          if (this.discovery) { this.onBackPress(); } else { this.getUIContext().getRouter().back(); }
+      Row() {
+        PageBack({
+          tint: Warm.action,
+          fill: Warm.surface,
+          onTap: (): void => {
+            if (this.discovery) { this.onBackPress(); } else { this.getUIContext().getRouter().back(); }
+          }
         })
+        Blank()
+      }
+      .width('100%')
       if (this.detail) {
         Text(this.detail.name).fontSize(31).fontWeight(FontWeight.Bold).fontColor(Warm.ink)
         Text(`${this.detail.servings} 人份 · ${this.detail.timeMinutes} 分钟`)

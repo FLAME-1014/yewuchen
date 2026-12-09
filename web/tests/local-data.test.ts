@@ -14,7 +14,7 @@ Object.defineProperty(globalThis, 'localStorage', {
   },
 })
 
-const { createLocalBackup, defaultLocalData, deleteHealthEntry, loadLocalData, parseLocalBackup, saveCookedMeal, saveHealthEntry, saveLocalData } =
+const { createLocalBackup, defaultLocalData, deleteHealthEntry, loadLocalData, localBackupSummary, parseLocalBackup, saveCookedMeal, saveHealthEntry, saveLocalData } =
   await import('../src/local-data.ts')
 const { emptyShoppingState } = await import('../src/shopping-state.ts')
 
@@ -31,7 +31,7 @@ test('migrates existing local preferences to an empty health journal', () => {
 
   assert.deepEqual(loadLocalData(), {
     ...defaultLocalData(),
-    version: 3,
+    version: 4,
     welcomeSeen: true,
     theme: 'dark',
     goals: { waterMl: 2250, sleepMinutes: 450, workoutMinutes: 35 },
@@ -82,7 +82,7 @@ test('round-trips local records and current shopping work through a backup witho
   const backup = createLocalBackup(data, shopping)
   const parsed = parseLocalBackup(JSON.stringify(backup))
 
-  assert.equal(backup.version, 3)
+  assert.equal(backup.version, 4)
   assert.deepEqual(parsed.data.entries, data.entries)
   assert.deepEqual(parsed.data.favoriteRecipeIds, data.favoriteRecipeIds)
   assert.deepEqual(parsed.data.cookedMeals, data.cookedMeals)
@@ -90,6 +90,27 @@ test('round-trips local records and current shopping work through a backup witho
   assert.equal(JSON.stringify(backup).includes('token'), false)
   assert.equal(JSON.stringify(backup).includes('apiBaseUrl'), false)
   assert.equal(JSON.stringify(backup).includes('username'), false)
+})
+
+test('keeps only private recipe references in a backup and marks shopping for regeneration', () => {
+  const shopping = {
+    ...emptyShoppingState(),
+    publicSelections: [{ recipeId: 'tomato-egg', servings: 1 }],
+    privateSelections: [{ recipeId: 'private-recipe-id', servings: 2 }],
+    items: [{ name: '私房配料名称', quantity: 3, unit: '份' }],
+    boughtKeys: ['["私房配料名称","份"]'],
+  }
+
+  const backup = createLocalBackup(defaultLocalData(), shopping)
+  const serialized = JSON.stringify(backup)
+  const parsed = parseLocalBackup(serialized)
+
+  assert.equal(serialized.includes('私房配料名称'), false)
+  assert.deepEqual(parsed.shopping.privateSelections, [{ recipeId: 'private-recipe-id', servings: 2 }])
+  assert.deepEqual(parsed.shopping.items, [])
+  assert.deepEqual(parsed.shopping.boughtKeys, [])
+  assert.equal(parsed.shopping.dirty, true)
+  assert.match(localBackupSummary(parsed), /重新生成并核对/)
 })
 
 test('reads version 1 backups and initializes their health journal empty', () => {
@@ -127,7 +148,7 @@ test('reads version 2 backups and initializes newer local collections empty', ()
   }
 
   const parsed = parseLocalBackup(JSON.stringify(backup))
-  assert.equal(parsed.data.version, 3)
+  assert.equal(parsed.data.version, 4)
   assert.equal(parsed.data.entries.length, 1)
   assert.deepEqual(parsed.data.favoriteRecipeIds, [])
   assert.deepEqual(parsed.data.cookedMeals, [])
@@ -149,17 +170,35 @@ test('edits the same sleep directly but confirms before replacing another record
   })
 })
 
-test('stores one cooked-meal record per day and meal slot', () => {
+test('keeps one stable cooked-meal record for a repeated session submission and rejects a slot collision', () => {
   const first = saveCookedMeal([], {
     day: '2026-12-09', mealSlot: 'dinner', recipeId: 'tomato-egg', recipeName: '番茄炒蛋',
+    sessionId: 'session-1', recipeIds: ['tomato-egg', 'tomato-tofu-soup'],
   }, '2026-12-09T12:00:00.000Z')
-  const replaced = saveCookedMeal(first, {
-    day: '2026-12-09', mealSlot: 'dinner', recipeId: 'tomato-noodle', recipeName: '番茄鸡蛋面',
+  const repeated = saveCookedMeal(first, {
+    day: '2026-12-09', mealSlot: 'dinner', recipeId: 'tomato-egg', recipeName: '番茄炒蛋',
+    sessionId: 'session-1', recipeIds: ['tomato-egg', 'tomato-tofu-soup'],
   }, '2026-12-09T13:00:00.000Z')
 
-  assert.equal(replaced.length, 1)
-  assert.equal(replaced[0].recipeId, 'tomato-noodle')
-  assert.equal(replaced[0].mealSlot, 'dinner')
+  assert.deepEqual(repeated, first)
+  assert.equal(repeated[0].id, first[0].id)
+  assert.throws(() => saveCookedMeal(first, {
+    day: '2026-12-09', mealSlot: 'dinner', recipeId: 'tomato-noodle', recipeName: '番茄鸡蛋面', sessionId: 'session-2',
+  }), /这个餐次已有记录/)
+})
+
+test('restores a version 3 backup without losing older meal or shopping work', () => {
+  const data = {
+    ...defaultLocalData(), version: 3, life: undefined,
+    favoriteRecipeIds: ['tomato-egg'],
+    cookedMeals: [{ id: 'old-meal', day: '2026-12-09', mealSlot: 'dinner', recipeId: 'tomato-egg', recipeName: '番茄炒蛋', completedAt: '2026-12-09T12:00:00.000Z' }],
+  }
+  const shopping = { ...emptyShoppingState(), publicSelections: [{ recipeId: 'tomato-egg', servings: 1 }] }
+  const parsed = parseLocalBackup(JSON.stringify({ kind: 'yirenshi-web-local-backup', version: 3, exportedAt: '2026-12-09T12:00:00.000Z', data, shopping }))
+  assert.deepEqual(parsed.data.cookedMeals, data.cookedMeals)
+  assert.deepEqual(parsed.data.favoriteRecipeIds, data.favoriteRecipeIds)
+  assert.deepEqual(parsed.shopping, shopping)
+  assert.deepEqual(parsed.data.life, defaultLocalData().life)
 })
 
 test('edits and deletes a record by id while preserving other records', () => {

@@ -352,6 +352,49 @@ html[data-theme="dark"] .banner-warn { background: color-mix(in srgb, #ff9500 18
 .meal-log-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 4px; border-top: 1px solid var(--divider); }
 .meal-log-row:first-child { border-top: 0; }
 .meal-log-row span { color: var(--muted); }
+.life-reminder-inbox { width: min(1180px, calc(100% - 32px)); margin: 12px auto; }
+.life-reminder-inbox:not([hidden]) { display: grid; gap: 10px; padding: 16px; border: 1px solid color-mix(in srgb, var(--brand) 35%, var(--divider)); border-radius: var(--radius-md); background: var(--surface-soft); }
+.life-reminder-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.life-reminder-row strong { flex: 1 1 100%; }
+.life-agenda-list { display: grid; gap: 0; }
+.life-agenda-row { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 4px; border-bottom: 1px solid var(--divider); }
+.life-agenda-row > div { flex: 1; min-width: 0; }
+.life-agenda-row strong, .life-agenda-row small { display: block; overflow-wrap: anywhere; }
+.life-agenda-row small { color: var(--muted); }
+.life-agenda-row.is-done strong { color: var(--muted); text-decoration: line-through; }
+.life-agenda-row button { flex: 0 0 auto; }
+.life-agenda-list > h2 { margin: 18px 0 8px; font-size: 20px; }
+.life-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 14px 0 22px; }
+.life-calendar-day { min-width: 0; min-height: 64px; display: grid; place-content: center; gap: 3px; padding: 4px; border: 1px solid var(--divider); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 13px; }
+.life-calendar-day small { color: var(--muted); font-size: 10px; }
+.life-calendar-day.is-selected { border-color: var(--brand); background: var(--surface-soft); font-weight: 700; }
+.life-calendar-day:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.life-agenda-list + .text-button { margin-top: 10px; }
+.life-state-form { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--divider); }
+.life-state-form h3 { margin: 0 0 14px; font-size: 18px; }
+.life-review-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 16px 0 24px; }
+.life-review-values > div { padding: 14px; border: 1px solid var(--divider); border-radius: var(--radius-md); background: var(--surface); }
+.life-review-values dt { color: var(--muted); font-size: 13px; }
+.life-review-values dd { margin: 4px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.life-agenda + .text-button { min-height: 44px; }
+.life-calendar button { min-height: 60px; }
+.pantry-filter { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 14px; }
+.pantry-filter legend { grid-column: 1 / -1; }
+#pantry-ingredients { display: flex; flex-wrap: wrap; gap: 6px; }
+.pantry-choice { display: inline-flex; align-items: center; gap: 5px; min-height: 38px; padding: 0 9px; border-radius: 19px; background: var(--surface); color: var(--muted); font-size: 13px; }
+.pantry-choice input { width: 18px; min-height: 18px; }
+.weekly-plan-summary { color: var(--muted); font-size: 13px; }
+#shopping-start-cooking { width: 100%; margin-top: 14px; }
+#shopping-start-cooking:disabled { opacity: .55; }
+.settings-screen > .health-panel { margin-top: 28px; padding: clamp(18px, 3vw, 26px); }
+#life-transfer-settings .settings-panel, #life-health-settings .settings-panel { overflow-wrap: anywhere; }
+#life-transfer-settings .pre-line, #life-health-settings .pre-line { margin: 10px 0; }
+#life-transfer-settings .choice-field, #life-health-settings .choice-field { margin: 12px 0; }
+#life-reminder-settings .settings-panel { margin: 12px 0; }
+.life-habit-library { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--divider); }
+.life-habit-library h3 { margin: 0 0 8px; }
+.life-habit-library > button { display: block; width: 100%; text-align: left; overflow-wrap: anywhere; }
+.weekly-cook-summary h2 { overflow-wrap: anywhere; }
 
 .shopping-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, .65fr); gap: 28px; align-items: start; }
 .selection-list { overflow: hidden; border: 1px solid var(--divider); border-radius: var(--radius-lg); background: var(--surface); }
@@ -427,12 +470,13 @@ html[data-theme="dark"] .banner-warn { background: color-mix(in srgb, #ff9500 18
   .health-cards { grid-template-columns: 1fr; }
   .recipe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .recipe-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .life-calendar-day { min-height: 58px; font-size: 12px; }
   .shopping-layout, .settings-columns { grid-template-columns: 1fr; }
   .shopping-result { position: static; }
 }
 
 @media (max-width: 620px) {
-  .screen, .header-inner { width: min(100% - 24px, 1180px); }
+  .screen, .header-inner, .life-reminder-inbox { width: min(100% - 24px, 1180px); }
   .content-screen { padding: 34px 0 64px; }
   .header-actions { gap: 2px; }
   .account-chip { max-width: 108px; }
@@ -458,6 +502,17 @@ html[data-theme="dark"] .banner-warn { background: color-mix(in srgb, #ff9500 18
   .recipe-tabs { width: 100%; }
   .recipe-tab { flex: 1; }
   .weekly-cook-summary { align-items: flex-start; }
+  .week-controls { flex-wrap: wrap; }
+  .week-controls > output { flex: 1 1 100%; order: -1; text-align: center; }
+  .life-calendar { gap: 3px; }
+  .life-calendar-day { min-height: 51px; padding: 2px; font-size: 11px; }
+  .life-calendar-day small { font-size: 9px; }
+  .life-agenda-row { align-items: flex-start; flex-wrap: wrap; }
+  .life-agenda-row > div { flex: 1 1 calc(100% - 60px); }
+  .life-agenda-row button { min-height: 40px; }
+  .life-reminder-row > button { flex: 1 1 30%; }
+  .pantry-filter { grid-template-columns: 1fr; }
+  .pantry-filter legend { grid-column: 1; }
   .selection-row { grid-template-columns: 24px minmax(0, 1fr); }
   .selection-row input[type="number"] { grid-column: 2; }
   .goal-row { grid-template-columns: 8px minmax(0, 1fr) 44px 64px 44px; padding-left: 12px; gap: 5px; }

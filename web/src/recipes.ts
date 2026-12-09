@@ -45,7 +45,9 @@ export interface PublicRecipeFilters {
   difficulty: PublicDifficulty | ''
   mealSlot: PublicMealSlot | ''
   maxMinutes: number | null
+  ingredients?: string[]
 }
+export interface RecipeMatch { recipe: PublicRecipe; matched: string[]; missing: string[]; ready: boolean }
 
 export const maxServings = 12
 
@@ -87,6 +89,18 @@ export function filterPublicRecipes(recipes: PublicRecipe[], filters: PublicReci
       (!filters.mealSlot || recipe.mealSlots.includes(filters.mealSlot)) &&
       (filters.maxMinutes === null || recipe.timeMinutes <= filters.maxMinutes)
   })
+}
+
+export function discoverPublicRecipes(recipes: PublicRecipe[], filters: PublicRecipeFilters): RecipeMatch[] {
+  const pantry = new Set(filters.ingredients ?? [])
+  return filterPublicRecipes(recipes, filters).flatMap((recipe): RecipeMatch[] => {
+    const names = [...new Set(recipe.ingredients.map((part) => part.name))]
+    const matched = names.filter((name) => pantry.has(name))
+    if (pantry.size && !matched.length) return []
+    const missing = pantry.size ? names.filter((name) => !pantry.has(name)) : []
+    return [{ recipe, matched, missing, ready: pantry.size > 0 && missing.length === 0 }]
+  }).sort((a, b) => (pantry.size ? a.missing.length - b.missing.length : 0) ||
+    a.recipe.timeMinutes - b.recipe.timeMinutes || (a.recipe.id < b.recipe.id ? -1 : a.recipe.id > b.recipe.id ? 1 : 0))
 }
 
 function roundedQuantity(quantity: number): number {

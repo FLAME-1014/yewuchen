@@ -1,4 +1,4 @@
-import { Journal, MealPlan, localData, readJournal } from './Journal';
+import { Journal, MealPlan, emptyLife, localData, readJournal } from './Journal';
 
 import { IdentifiedRecord, RecipeSelection } from '../data/Recipes';
 
@@ -43,6 +43,15 @@ export function mergeJournal(base: Journal, edited: Journal, latest: Journal): J
   result.favorites = latest.favorites.filter((id: string): boolean => !base.favorites.includes(id) || edited.favorites.includes(id));
   for (const id of edited.favorites) {
     if (!base.favorites.includes(id) && !result.favorites.includes(id)) { result.favorites.push(id); }
+  }
+  if (edited.life) {
+    const life = result.life ?? emptyLife();
+    const priorLife = base.life ?? emptyLife();
+    life.series = mergeRows(priorLife.series, edited.life.series, (latest.life ?? emptyLife()).series);
+    life.occurrences = mergeRows(priorLife.occurrences, edited.life.occurrences, (latest.life ?? emptyLife()).occurrences);
+    life.states = mergeRows(priorLife.states, edited.life.states, (latest.life ?? emptyLife()).states);
+    life.reminders = mergeRows(priorLife.reminders, edited.life.reminders, (latest.life ?? emptyLife()).reminders);
+    result.life = life;
   }
   if (edited.local) {
     const local = localData(result);
