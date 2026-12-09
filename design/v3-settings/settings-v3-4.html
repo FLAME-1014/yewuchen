@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>设置V3.4 安全版</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E8E8E5; color: #1B1B18; font-family: "HarmonyOS Sans SC","HarmonyOS Sans","Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif; -webkit-font-smoothing: antialiased; }
+  .page { max-width: 1240px; margin: 0 auto; padding: 32px 24px 40px; }
+  .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid #D0D0CA; }
+  h1 { margin: 0; font-size: 30px; line-height: 1.16; font-weight: 650; letter-spacing: -.02em; }
+  .lede { margin: 9px 0 0; max-width: 900px; font-size: 13px; line-height: 1.7; color: #55554E; }
+  .meta { margin: 0; font-size: 12px; line-height: 1.7; color: #5F5F58; text-align: right; }
+  .meta b { display: block; color: #2D2D28; font-weight: 600; }
+  .gallery { display: flex; flex-wrap: wrap; justify-content: center; gap: 26px; margin-top: 24px; }
+  .col { width: 360px; }
+  .col-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .idx { font-size: 12px; color: #66665E; letter-spacing: .04em; }
+  .col-head h2 { margin: 0; font-size: 13.5px; font-weight: 650; line-height: 1.3; }
+  .col-head small { margin-left: auto; font-size: 12px; color: #55554E; }
+  .col-note { margin: 9px 2px 0; font-size: 12px; line-height: 1.6; color: #55554E; }
+
+  .phone { position: relative; width: 360px; height: 780px; border-radius: 40px; overflow: hidden; background: var(--bg); color: var(--ink); box-shadow: 0 22px 50px rgba(20,26,34,.16), 0 0 0 1px rgba(255,255,255,.55) inset;
+    --bg:#F1F3F5; --surface:#FFFFFF; --ink:#1A1A1A; --muted:#5B6470; --line:#E2E5EA; --tint:#F3F4F6; --brand:#0A59F7; --on-brand:#FFFFFF; --danger:#C40012; --info:#EAF1FF; --scrim:rgba(12,16,22,.42); --chev:#6B7785; --switch-off:#C3CAD3; --switch-border:#8C96A3; }
+  .phone.dark { --bg:#0C1016; --surface:#151C24; --ink:#F2F5F8; --muted:#A0A8B3; --line:#2A3340; --tint:#1F2832; --brand:#8EC5FF; --on-brand:#0C1016; --danger:#FF7B7B; --info:#152A45; --scrim:rgba(0,0,0,.55); --chev:#A0A8B3; --switch-off:#3A434E; --switch-border:#596575; }
+  .sb { height: 44px; padding: 0 22px; display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 600; color: var(--ink); }
+  .sb-icons { display: flex; align-items: center; gap: 5px; opacity: .9; }
+  .sb-icons svg { display: block; }
+  .backbar { height: 44px; display: flex; align-items: center; padding: 0 8px; }
+  .back { width: 44px; height: 44px; border-radius: 22px; border: 0; background: var(--surface); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .back svg { width: 20px; height: 20px; }
+  .view { position: absolute; top: 88px; left: 0; right: 0; bottom: 0; overflow-y: auto; scrollbar-width: none; padding: 0 16px 30px; }
+  .view::-webkit-scrollbar { display: none; }
+
+  .title-row { display: flex; align-items: baseline; gap: 10px; padding: 2px 2px 8px; }
+  .title-row h2 { margin: 0; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -.02em; }
+  .title-row .link { margin-left: auto; border: 0; background: none; padding: 0 10px; height: 44px; min-width: 44px; color: var(--brand); font: inherit; font-size: 13px; cursor: pointer; }
+  .section-label { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 15px 2px 6px; font-size: 12px; color: var(--muted); }
+  .group { background: var(--surface); border-radius: 16px; overflow: hidden; }
+  .row { display: flex; width: 100%; min-height: 52px; padding: 0 14px; align-items: center; gap: 10px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+  .row:last-child { border-bottom: 0; }
+  .row-title { flex: 1; min-width: 0; font-size: 15px; line-height: 20px; }
+  .row-value { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .chev { width: 16px; height: 16px; color: var(--chev); flex: none; }
+  .row.plain { cursor: default; }
+  .account-note { margin: 7px 4px 0; font-size: 11px; line-height: 16px; color: var(--muted); }
+
+  .goal { min-height: 64px; padding: 0 12px 0 14px; }
+  .goal-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .goal-name { font-size: 15px; line-height: 20px; }
+  .goal-range { font-size: 11px; line-height: 15px; color: var(--muted); }
+  .goal-value { width: 60px; text-align: right; font-size: 14px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .step { width: 44px; height: 44px; flex: none; border: 0; border-radius: 22px; background: var(--tint); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .step svg { width: 16px; height: 16px; }
+  .step:disabled { opacity: .35; cursor: default; }
+  .action-row { color: var(--brand); font-size: 13px; }
+  .action-row .row-value { color: var(--muted); font-size: 11px; }
+  .save-note { margin: 7px 4px 0; font-size: 11px; line-height: 16px; color: var(--muted); }
+
+  .switch-row { min-height: 60px; }
+  .switch-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .switch-detail { font-size: 12px; line-height: 16px; color: var(--muted); }
+  .switch-hit { width: 44px; height: 44px; padding: 0; border: 0; background: none; display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: pointer; }
+  .switch-track { width: 44px; height: 26px; border-radius: 13px; border: 1px solid var(--switch-border); background: var(--switch-off); position: relative; display: block; }
+  .switch-track::after { content: ""; position: absolute; left: 2px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s ease; }
+  .switch-track.on { background: var(--brand); border-color: var(--brand); }
+  .switch-track.on::after { transform: translateX(18px); }
+  .permission { display: flex; align-items: center; gap: 6px; margin: 10px 4px 0; font-size: 11px; line-height: 16px; color: var(--muted); }
+  .permission i { width: 5px; height: 5px; border-radius: 50%; background: var(--brand); }
+  .note { margin: 10px 4px 0; font-size: 11px; line-height: 16px; color: var(--muted); }
+
+  .sheet-phone .behind { position: absolute; inset: 0; background: var(--bg); }
+  .behind .mini-title { margin: 100px 16px 10px; font-size: 30px; font-weight: 700; }
+  .behind .mini-row { margin: 0 16px 8px; height: 52px; border-radius: 14px; background: var(--surface); opacity: .7; }
+  .scrim { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: var(--scrim); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 24px 24px 0 0; padding: 8px 20px 26px; box-shadow: 0 -16px 40px rgba(10,14,20,.18); }
+  .grab { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 2px auto 16px; }
+  .sheet h2 { margin: 0 0 5px; font-size: 20px; line-height: 26px; font-weight: 700; }
+  .sheet p { margin: 0 0 12px; font-size: 12px; line-height: 18px; color: var(--muted); }
+  .facts { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .fact-row { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 2px; border-bottom: 1px solid var(--line); }
+  .fact-row:last-child { border-bottom: 0; }
+  .fact-label { flex: 1; font-size: 13px; color: var(--muted); }
+  .fact-value { font-size: 13px; color: var(--ink); text-align: right; }
+  .primary { width: 100%; height: 46px; margin-top: 14px; border: 0; border-radius: 10px; background: var(--ink); color: var(--bg); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .primary.danger { background: var(--danger); color: #FFFFFF; }
+  .phone.dark .primary.danger { color: #0C1016; }
+  .secondary-outline { width: 100%; height: 46px; margin-top: 10px; border: 1px solid var(--ink); border-radius: 10px; background: transparent; color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .confirm-check { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .confirm-check input { width: 18px; height: 18px; accent-color: var(--danger); }
+  .link-btn { width: 100%; height: 44px; border: 0; background: none; color: var(--brand); font: inherit; font-size: 13px; cursor: pointer; }
+  .text-btn { width: 100%; height: 44px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+  .fold-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 30px; background: var(--bg); pointer-events: none; }
+  .home { position: absolute; left: 50%; bottom: 6px; width: 120px; height: 4px; border-radius: 2px; background: #CDD2D9; transform: translateX(-50%); }
+  .phone.dark .home { background: #3A424D; }
+
+  .diff { margin-top: 28px; border-top: 1px solid #D0D0CA; padding-top: 15px; display: flex; flex-wrap: wrap; gap: 7px 22px; font-size: 12px; line-height: 1.65; color: #4F4F49; }
+  .diff b { color: #24241F; font-weight: 600; }
+  footer { margin-top: 12px; font-size: 12px; line-height: 1.65; color: #5F5F58; }
+  button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  button:active { opacity: .72; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="head">
+    <div>
+      <h1>设置 V3.4：修正风险与状态</h1>
+      <p class="lede">V3.4 在 V3.3 上继续补：恢复加文件时间、差异、不可撤销勾选与“先导出”同级按钮；补未登录与关于；默认目标写清重置结果；开关拿到 44px 命中区；根页底部不再露半行。</p>
+    </div>
+    <p class="meta"><b>6 个界面 · 360×780</b>候选稿 · 示例数据<br>2026-12-09</p>
+  </header>
+
+  <main class="gallery">
+    <section class="col">
+      <div class="col-head"><span class="idx">01</span><h2>设置 · 已登录</h2><small>根页</small></div>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span class="sb-icons">
+          <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="3" width="3" height="8" rx="1"/><rect x="15" y="0" width="2" height="11" rx="1"/></svg>
+          <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1 3.5a10 10 0 0 1 13 0"/><path d="M3.5 6.2a6.5 6.5 0 0 1 8 0"/><path d="M6 8.8a3 3 0 0 1 3 0"/><circle cx="7.5" cy="10" r=".7" fill="currentColor" stroke="none"/></svg>
+          <svg width="23" height="11" viewBox="0 0 23 11" fill="none" aria-hidden="true"><rect x=".5" y=".5" width="19" height="10" rx="3" stroke="currentColor"/><rect x="2" y="2" width="15" height="7" rx="1.6" fill="currentColor"/><path d="M21.5 4v3" stroke="currentColor" stroke-linecap="round"/></svg>
+        </span></div>
+        <div class="backbar"><button class="back" aria-label="返回"><svg viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <div class="view long">
+          <div class="title-row"><h2>设置</h2></div>
+          <div class="section-label">账号</div>
+          <div class="group">
+            <button class="row"><span class="row-title">账号与登录</span><span class="row-value">yewuchen</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">我的菜谱</span><span class="row-value">5 道</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+          <p class="account-note">记录只存本机；登录只同步自建菜谱与照片。</p>
+
+          <div class="section-label">每日目标</div>
+          <div class="group">
+            <div class="row goal"><span class="goal-text"><span class="goal-name">饮水</span><span class="goal-range">0.5–5 L · 250 mL/步</span></span><button class="step" aria-label="减少饮水目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">2.0 L</span><button class="step" aria-label="增加饮水目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+            <div class="row goal"><span class="goal-text"><span class="goal-name">睡眠</span><span class="goal-range">4–12 h · 30 min/步</span></span><button class="step" aria-label="减少睡眠目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">8 小时</span><button class="step" aria-label="增加睡眠目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+            <div class="row goal"><span class="goal-text"><span class="goal-name">运动</span><span class="goal-range">10–120 min · 5 min/步</span></span><button class="step" aria-label="减少运动目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">30 分钟</span><button class="step" aria-label="增加运动目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+            <button class="row action-row"><span class="row-title">恢复默认目标…</span><span class="row-value">2 L / 8h / 30min</span></button>
+          </div>
+          <p class="save-note">修改即保存。</p>
+
+          <div class="section-label">记录与计划</div>
+          <div class="group">
+            <button class="row"><span class="row-title">生活计划</span><span class="row-value">3 项</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">购物清单</span><span class="row-value">6/8</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">提醒</span><span class="row-value">3 条</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">健康数据</span><span class="row-value">未授权</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+
+          <div class="section-label">数据</div>
+          <div class="group">
+            <button class="row"><span class="row-title">备份与迁移</span><span class="row-value">12 月 8 日</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">数据与同步</span><span class="row-value">记录本机</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+          <div class="section-label">关于</div>
+          <div class="group">
+            <button class="row"><span class="row-title">隐私与数据</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">使用规则</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <div class="row plain"><span class="row-title">版本</span><span class="row-value">1.0</span></div>
+          </div>
+          <div style="height:16px"></div>
+        </div>
+        <div class="fold-fade"></div>
+        <div class="home"></div>
+      </div>
+      <p class="col-note">一个根页一个 30px 标题；账号下补隐私承诺；目标行补范围；购物清单回到根页；数据/关于在下滚状态可见。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><span class="idx">02</span><h2>设置 · 未登录</h2><small>账号可选</small></div>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span class="sb-icons">
+          <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="3" width="3" height="8" rx="1"/><rect x="15" y="0" width="2" height="11" rx="1"/></svg>
+          <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1 3.5a10 10 0 0 1 13 0"/><path d="M3.5 6.2a6.5 6.5 0 0 1 8 0"/><path d="M6 8.8a3 3 0 0 1 3 0"/><circle cx="7.5" cy="10" r=".7" fill="currentColor" stroke="none"/></svg>
+          <svg width="23" height="11" viewBox="0 0 23 11" fill="none" aria-hidden="true"><rect x=".5" y=".5" width="19" height="10" rx="3" stroke="currentColor"/><rect x="2" y="2" width="15" height="7" rx="1.6" fill="currentColor"/><path d="M21.5 4v3" stroke="currentColor" stroke-linecap="round"/></svg>
+        </span></div>
+        <div class="backbar"><button class="back" aria-label="返回"><svg viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <div class="view long">
+          <div class="title-row"><h2>设置</h2></div>
+          <div class="section-label">账号</div>
+          <div class="group">
+            <button class="row"><span class="row-title">账号与登录</span><span class="row-value">未登录</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <div class="row plain"><span class="row-title">我的菜谱</span><span class="row-value">登录后可用</span></div>
+          </div>
+          <p class="account-note">记录只存本机；登录只同步自建菜谱与照片。</p>
+          <div class="section-label">每日目标</div>
+          <div class="group">
+            <div class="row goal"><span class="goal-text"><span class="goal-name">饮水</span><span class="goal-range">0.5–5 L · 250 mL/步</span></span><button class="step" aria-label="减少饮水目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">2.0 L</span><button class="step" aria-label="增加饮水目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+            <div class="row goal"><span class="goal-text"><span class="goal-name">睡眠</span><span class="goal-range">4–12 h · 30 min/步</span></span><button class="step" aria-label="减少睡眠目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">8 小时</span><button class="step" aria-label="增加睡眠目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+            <div class="row goal"><span class="goal-text"><span class="goal-name">运动</span><span class="goal-range">10–120 min · 5 min/步</span></span><button class="step" aria-label="减少运动目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">30 分钟</span><button class="step" aria-label="增加运动目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+            <button class="row action-row"><span class="row-title">恢复默认目标…</span><span class="row-value">2 L / 8h / 30min</span></button>
+          </div>
+          <p class="save-note">修改即保存。</p>
+          <div class="section-label">记录与计划</div>
+          <div class="group">
+            <button class="row"><span class="row-title">生活计划</span><span class="row-value">3 项</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">购物清单</span><span class="row-value">6/8</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">提醒</span><span class="row-value">3 条</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">健康数据</span><span class="row-value">未授权</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+          <div class="section-label">数据</div>
+          <div class="group">
+            <button class="row"><span class="row-title">备份与迁移</span><span class="row-value">12 月 8 日</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">数据与同步</span><span class="row-value">记录本机</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+          <div class="section-label">关于</div>
+          <div class="group">
+            <button class="row"><span class="row-title">隐私与数据</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">使用规则</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <div class="row plain"><span class="row-title">版本</span><span class="row-value">1.0</span></div>
+          </div>
+          <div style="height:16px"></div>
+        </div>
+        <div class="fold-fade"></div>
+        <div class="home"></div>
+      </div>
+      <p class="col-note">不登录时只改两行文案：账号与登录=未登录，我的菜谱=登录后可用；其余功能不消失。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><span class="idx">03</span><h2>提醒 · 子页</h2><small>可编辑</small></div>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span class="sb-icons">
+          <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="3" width="3" height="8" rx="1"/><rect x="15" y="0" width="2" height="11" rx="1"/></svg>
+          <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1 3.5a10 10 0 0 1 13 0"/><path d="M3.5 6.2a6.5 6.5 0 0 1 8 0"/><path d="M6 8.8a3 3 0 0 1 3 0"/><circle cx="7.5" cy="10" r=".7" fill="currentColor" stroke="none"/></svg>
+          <svg width="23" height="11" viewBox="0 0 23 11" fill="none" aria-hidden="true"><rect x=".5" y=".5" width="19" height="10" rx="3" stroke="currentColor"/><rect x="2" y="2" width="15" height="7" rx="1.6" fill="currentColor"/><path d="M21.5 4v3" stroke="currentColor" stroke-linecap="round"/></svg>
+        </span></div>
+        <div class="backbar"><button class="back" aria-label="返回"><svg viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <div class="view">
+          <div class="title-row"><h2>提醒</h2><button class="link">新增</button></div>
+          <div class="group">
+            <div class="row switch-row"><span class="switch-copy"><span class="row-title">喝水</span><span class="switch-detail">09:00 · 每天</span></span><button class="switch-hit" role="switch" aria-checked="true" aria-label="喝水提醒"><span class="switch-track on"></span></button><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div class="row switch-row"><span class="switch-copy"><span class="row-title">活动</span><span class="switch-detail">15:00 · 工作日</span></span><button class="switch-hit" role="switch" aria-checked="true" aria-label="活动提醒"><span class="switch-track on"></span></button><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div class="row switch-row"><span class="switch-copy"><span class="row-title">睡前</span><span class="switch-detail">22:30 · 每天</span></span><button class="switch-hit" role="switch" aria-checked="false" aria-label="睡前提醒"><span class="switch-track"></span></button><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          </div>
+          <div class="permission"><i></i>通知权限已开启</div>
+          <p class="note">点一行改时间与重复；开关只暂停提醒。</p>
+        </div>
+        <div class="home"></div>
+      </div>
+      <p class="col-note">开关补了 44×26 轨道与 aria；每行有 chevron 作为编辑入口；权限状态在列表下方，不再让人猜。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><span class="idx">04</span><h2>数据与关于</h2><small>下滚状态</small></div>
+      <div class="phone">
+        <div class="sb"><span>9:41</span><span class="sb-icons">
+          <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="3" width="3" height="8" rx="1"/><rect x="15" y="0" width="2" height="11" rx="1"/></svg>
+          <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1 3.5a10 10 0 0 1 13 0"/><path d="M3.5 6.2a6.5 6.5 0 0 1 8 0"/><path d="M6 8.8a3 3 0 0 1 3 0"/><circle cx="7.5" cy="10" r=".7" fill="currentColor" stroke="none"/></svg>
+          <svg width="23" height="11" viewBox="0 0 23 11" fill="none" aria-hidden="true"><rect x=".5" y=".5" width="19" height="10" rx="3" stroke="currentColor"/><rect x="2" y="2" width="15" height="7" rx="1.6" fill="currentColor"/><path d="M21.5 4v3" stroke="currentColor" stroke-linecap="round"/></svg>
+        </span></div>
+        <div class="backbar"><button class="back" aria-label="返回"><svg viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <div class="view">
+          <div class="title-row"><h2>设置</h2></div>
+          <div class="section-label">数据</div>
+          <div class="group">
+            <button class="row"><span class="row-title">备份与迁移</span><span class="row-value">12 月 8 日</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">数据与同步</span><span class="row-value">记录本机</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+          <p class="account-note">备份包含本机记录、菜谱与目标；恢复在浮层里二次确认。</p>
+          <div class="section-label">关于</div>
+          <div class="group">
+            <button class="row"><span class="row-title">隐私与数据</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">使用规则</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <div class="row plain"><span class="row-title">版本</span><span class="row-value">1.0</span></div>
+          </div>
+          <p class="account-note">记录只存本机。登录仅同步自建菜谱与照片，退出不影响记录。</p>
+        </div>
+        <div class="home"></div>
+      </div>
+      <p class="col-note">补出根页下滚后的数据/关于；数据与同步改成“仅本机”，不再把技术地址放在首位。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><span class="idx">05</span><h2>确认恢复 · 浮层</h2><small>高风险</small></div>
+      <div class="phone sheet-phone">
+        <div class="behind">
+          <div class="sb"><span>9:41</span><span class="sb-icons">
+            <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="3" width="3" height="8" rx="1"/><rect x="15" y="0" width="2" height="11" rx="1"/></svg>
+            <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 3.5a10 10 0 0 1 13 0"/><path d="M3.5 6.2a6.5 6.5 0 0 1 8 0"/><path d="M6 8.8a3 3 0 0 1 3 0"/></svg>
+            <svg width="23" height="11" viewBox="0 0 23 11" fill="none"><rect x=".5" y=".5" width="19" height="10" rx="3" stroke="currentColor"/><rect x="2" y="2" width="15" height="7" rx="1.6" fill="currentColor"/><path d="M21.5 4v3" stroke="currentColor" stroke-linecap="round"/></svg>
+          </span></div>
+          <div class="mini-title">设置</div>
+          <div class="mini-row"></div><div class="mini-row"></div><div class="mini-row"></div>
+        </div>
+        <div class="scrim"></div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <h2>覆盖本机资料？</h2>
+          <p>备份创建于 12 月 8 日 21:14，比本机少 76 条记录；恢复后不可撤销。</p>
+          <div class="facts">
+            <div class="fact-row"><span class="fact-label">备份文件</span><span class="fact-value">贪狼化忌备份.json</span></div>
+            <div class="fact-row"><span class="fact-label">备份于</span><span class="fact-value">12 月 8 日 21:14</span></div>
+            <div class="fact-row"><span class="fact-label">备份内容</span><span class="fact-value">42 条 · 5 道 · 目标 3 项</span></div>
+            <div class="fact-row"><span class="fact-label">本机现有</span><span class="fact-value">118 条 · 12 道</span></div>
+            <div class="fact-row"><span class="fact-label">差异</span><span class="fact-value">少 76 条记录</span></div>
+          </div>
+          <label class="confirm-check"><input type="checkbox" checked> 我已了解恢复后不可撤销</label>
+          <button class="secondary-outline">先导出当前数据</button>
+          <button class="primary danger">覆盖并恢复</button>
+          <button class="text-btn">取消</button>
+        </div>
+        <div class="home"></div>
+      </div>
+      <p class="col-note">不再先显示“备份 42 条”让人误以为是本机；先给双方数字，再用危险色主按钮，并保留“先导出”的逃生口。</p>
+    </section>
+
+    <section class="col">
+      <div class="col-head"><span class="idx">06</span><h2>设置 · 深色</h2><small>非反色</small></div>
+      <div class="phone dark">
+        <div class="sb"><span>9:41</span><span class="sb-icons">
+          <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="3" width="3" height="8" rx="1"/><rect x="15" y="0" width="2" height="11" rx="1"/></svg>
+          <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 3.5a10 10 0 0 1 13 0"/><path d="M3.5 6.2a6.5 6.5 0 0 1 8 0"/><path d="M6 8.8a3 3 0 0 1 3 0"/></svg>
+          <svg width="23" height="11" viewBox="0 0 23 11" fill="none"><rect x=".5" y=".5" width="19" height="10" rx="3" stroke="currentColor"/><rect x="2" y="2" width="15" height="7" rx="1.6" fill="currentColor"/><path d="M21.5 4v3" stroke="currentColor" stroke-linecap="round"/></svg>
+        </span></div>
+        <div class="backbar"><button class="back" aria-label="返回"><svg viewBox="0 0 16 16" fill="none"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <div class="view long">
+          <div class="title-row"><h2>设置</h2></div>
+          <div class="section-label">账号</div>
+          <div class="group">
+            <button class="row"><span class="row-title">账号与登录</span><span class="row-value">yewuchen</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">我的菜谱</span><span class="row-value">5 道</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+          <p class="account-note">记录只存本机；登录只同步自建菜谱与照片。</p>
+          <div class="section-label">每日目标</div>
+          <div class="group">
+            <div class="row goal"><span class="goal-text"><span class="goal-name">饮水</span><span class="goal-range">0.5–5 L · 250 mL/步</span></span><button class="step" aria-label="减少饮水目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">2.0 L</span><button class="step" aria-label="增加饮水目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+            <div class="row goal"><span class="goal-text"><span class="goal-name">睡眠</span><span class="goal-range">4–12 h · 30 min/步</span></span><button class="step" aria-label="减少睡眠目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">8 小时</span><button class="step" aria-label="增加睡眠目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+            <div class="row goal"><span class="goal-text"><span class="goal-name">运动</span><span class="goal-range">10–120 min · 5 min/步</span></span><button class="step" aria-label="减少运动目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button><span class="goal-value">30 分钟</span><button class="step" aria-label="增加运动目标"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="10.75" y="5" width="2.5" height="14" rx="1.25"/><rect x="5" y="10.75" width="14" height="2.5" rx="1.25"/></svg></button></div>
+            <button class="row action-row"><span class="row-title">恢复默认目标…</span><span class="row-value">2 L / 8h / 30min</span></button>
+          </div>
+          <p class="save-note">修改即保存。</p>
+          <div class="section-label">记录与计划</div>
+          <div class="group">
+            <button class="row"><span class="row-title">生活计划</span><span class="row-value">3 项</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">购物清单</span><span class="row-value">6/8</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">提醒</span><span class="row-value">3 条</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="row"><span class="row-title">健康数据</span><span class="row-value">未授权</span><svg class="chev" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+          <div style="height:16px"></div>
+        </div>
+        <div class="fold-fade"></div>
+        <div class="home"></div>
+      </div>
+      <p class="col-note">深色仍抬表面、换浅蓝强调；账号承诺、目标范围、购物清单与轻色一致。</p>
+    </section>
+  </main>
+
+  <section class="diff">
+    <span><b>风险：</b>恢复显示“备份 42 → 本机 118”，危险色主按钮 + 先导出退路</span>
+    <span><b>缺口：</b>补未登录、购物清单、数据/关于下滚状态</span>
+    <span><b>人话：</b>服务地址 → 数据与同步“仅本机”；账号下写明隐私承诺</span>
+    <span><b>边界：</b>默认目标需确认；目标行补范围与步进</span>
+    <span><b>可达：</b>开关 44×26 + aria；每行 chevron 编辑；新增链接 44px</span>
+  </section>
+  <footer>V3.4 是第二轮修正稿；提醒/健康/迁移子页仍是下一轮细化的范围。请按新版重新评分。</footer>
+</div>
+</body>
+</html>
