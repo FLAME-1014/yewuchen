@@ -9,11 +9,13 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
@@ -105,14 +107,17 @@ fun ReminderSettings() {
         }
         rules.forEach { rule ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(enabled = !busy) {
+                    original = rule
+                    editor = rule
+                    message = ""
+                }, verticalArrangement = Arrangement.Center) {
                     Text("${rule.label} · ${rule.time}")
                     Text(if (rule.weekdays.size == 7) "每天" else "周" + rule.weekdays.sorted().joinToString("、") { reminderDays[it - 1] },
                         style = MaterialTheme.typography.bodySmall)
                 }
-                TextButton(enabled = !busy, onClick = { original = rule; editor = rule; message = "" }) { Text("编辑") }
                 Switch(checked = rule.enabled, enabled = !busy, onCheckedChange = { change(rule, rule.copy(enabled = it)) },
-                    modifier = Modifier.semantics { contentDescription = "启用${rule.label} ${rule.time}" })
+                    modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "启用${rule.label} ${rule.time}" })
             }
         }
         OutlinedButton(enabled = !busy, onClick = {

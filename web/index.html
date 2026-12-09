@@ -85,6 +85,11 @@
               </div>
               <small>8–128 位，区分大小写</small>
             </div>
+            <div class="field" id="auth-invite-field" hidden>
+              <label for="auth-invite">邀请码（可选）</label>
+              <input id="auth-invite" name="inviteCode" type="text" maxlength="128" autocomplete="off" />
+              <small>当前服务启用邀请制时需要填写；公开注册时可以留空。</small>
+            </div>
             <div class="field password-field" id="auth-confirm-field" hidden>
               <label for="auth-confirm">再输一次密码</label>
               <div class="input-with-button">
@@ -370,91 +375,121 @@
       </section>
 
       <section class="screen content-screen settings-screen" id="screen-settings" aria-labelledby="settings-title" hidden>
-        <div class="page-heading page-heading-wide">
-          <p class="eyebrow">设置</p>
-          <h1 id="settings-title">目标、账号与备份</h1>
-            <p>账号只同步个人菜谱与照片；每日目标始终留在此浏览器。</p>
-        </div>
-
-        <div class="settings-columns">
-          <div class="settings-stack">
-            <section class="settings-group" aria-labelledby="account-heading">
-              <h2 id="account-heading">账号</h2>
-              <div class="settings-card">
-                <button class="settings-row" id="settings-account" type="button">
-                  <span><strong>账号与登录</strong><small id="settings-account-copy">未登录 · 登录后可以保存自己的菜谱</small></span>
-                  <span aria-hidden="true">›</span>
-                </button>
-                <form class="settings-panel" id="api-form">
-                  <div class="field">
-                    <label for="api-base-url">同步服务地址</label>
-                    <input id="api-base-url" type="url" required inputmode="url" autocomplete="off" spellcheck="false" />
-                    <small>只同步个人菜谱与照片。地址切换后，旧地址的登录状态不会沿用。</small>
-                  </div>
-                  <button class="secondary-button" type="submit">保存地址</button>
-                </form>
-                <div class="settings-panel" id="offline-note" hidden><p>当前无法连接同步服务。健康记录、每日目标与采购进度仍保存在此浏览器。</p></div>
-                <div class="settings-panel" id="logout-panel" hidden>
-                  <p>退出后，本地每日目标仍在；个人菜谱保留在服务端。</p>
-                  <div class="inline-actions">
-                    <button class="danger-button" id="confirm-logout" type="button">确认退出登录</button>
-                    <button class="text-button" id="cancel-logout" type="button">取消</button>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <section class="settings-group" aria-labelledby="goals-heading">
-              <h2 id="goals-heading">每日目标</h2>
-              <div class="settings-card goal-card">
-                <div class="goal-row" data-goal="water">
-                  <span class="goal-dot goal-water" aria-hidden="true"></span><span class="goal-copy"><strong>饮水目标</strong><small>0.5–5 L</small></span>
-                  <button type="button" data-goal-step="water" data-delta="-250" aria-label="减少饮水目标">−</button>
-                  <output id="goal-water">2 L</output>
-                  <button type="button" data-goal-step="water" data-delta="250" aria-label="增加饮水目标">＋</button>
-                </div>
-                <div class="goal-row" data-goal="sleep">
-                  <span class="goal-dot goal-sleep" aria-hidden="true"></span><span class="goal-copy"><strong>睡眠目标</strong><small>4–12 小时</small></span>
-                  <button type="button" data-goal-step="sleep" data-delta="-30" aria-label="减少睡眠目标">−</button>
-                  <output id="goal-sleep">8 小时</output>
-                  <button type="button" data-goal-step="sleep" data-delta="30" aria-label="增加睡眠目标">＋</button>
-                </div>
-                <div class="goal-row" data-goal="workout">
-                  <span class="goal-dot goal-workout" aria-hidden="true"></span><span class="goal-copy"><strong>运动目标</strong><small>10–120 分钟</small></span>
-                  <button type="button" data-goal-step="workout" data-delta="-5" aria-label="减少运动目标">−</button>
-                  <output id="goal-workout">30 分钟</output>
-                  <button type="button" data-goal-step="workout" data-delta="5" aria-label="增加运动目标">＋</button>
-                </div>
-                <div class="goal-foot"><button class="text-button" id="reset-goals" type="button">恢复默认目标</button><span>修改即保存</span></div>
-              </div>
-            </section>
+        <section class="settings-view" id="settings-root" data-settings-page="root" aria-labelledby="settings-title">
+          <div class="settings-page-heading">
+            <h1 id="settings-title">设置</h1>
+            <p>生活记录留在此浏览器；登录只用于同步个人菜谱与照片。</p>
           </div>
-
-          <section class="settings-group" aria-labelledby="backup-heading">
-            <h2 id="backup-heading">本地备份与恢复</h2>
+          <section class="settings-group" aria-labelledby="settings-account-heading">
+            <h2 id="settings-account-heading">账号</h2>
             <div class="settings-card">
-              <button class="settings-row" id="export-backup" type="button">
-                <span><strong>导出本地备份</strong><small>保存为「贪狼化忌备份.json」</small></span><span aria-hidden="true">↓</span>
+              <button class="settings-row" type="button" data-settings-open="account">
+                <span><strong>账号与登录</strong><small id="settings-account-copy">未登录 · 登录后可以保存自己的菜谱</small></span><span class="settings-chevron" aria-hidden="true">›</span>
               </button>
-              <button class="settings-row" id="pick-backup" type="button">
-                <span><strong>从备份恢复</strong><small>选择 JSON 文件，整体替换本地资料</small></span><span aria-hidden="true">›</span>
+              <button class="settings-row" id="settings-my-recipes" type="button">
+                <span><strong>我的菜谱</strong><small id="settings-my-recipes-summary">登录后可用</small></span><span class="settings-chevron" aria-hidden="true">›</span>
               </button>
-              <input class="visually-hidden" id="backup-file" type="file" accept="application/json,.json" />
-              <div class="settings-panel" id="restore-panel" hidden>
-                <p class="restore-warning">确认后将整体替换此浏览器的本地资料</p>
-                <p class="pre-line" id="restore-summary"></p>
-                <div class="inline-actions">
-                  <button class="danger-button" id="confirm-restore" type="button">确认整体恢复</button>
-                  <button class="text-button" id="cancel-restore" type="button">取消恢复</button>
-                </div>
-              </div>
             </div>
-            <p class="privacy-note">备份包含每日目标、健康记录、自炊、收藏、计划、习惯、状态短记、提醒、续做与必要的采购工作状态，不含密码、会话令牌、服务地址、服务端个人菜谱主体或照片。健康资料不会上传。</p>
+            <p class="settings-note">记录只存本机；登录只同步自建菜谱与照片。</p>
           </section>
-        </div>
-        <section class="health-panel" id="life-reminder-settings" aria-label="本机提醒设置"></section>
-        <section class="health-panel" id="life-health-settings" aria-label="健康来源文件导入"></section>
-        <section class="health-panel" id="life-transfer-settings" aria-label="设备间迁移"></section>
+          <section class="settings-group" aria-labelledby="settings-goals-heading">
+            <h2 id="settings-goals-heading">每日目标</h2>
+            <div class="settings-card goal-card">
+              <div class="goal-row" data-goal="water"><span class="goal-dot goal-water" aria-hidden="true"></span><span class="goal-copy"><strong>饮水</strong><small>0.5–5 L · 每步 250 ml</small></span><button type="button" data-goal-step="water" data-delta="-250" aria-label="减少饮水目标">−</button><output id="goal-water">2 L</output><button type="button" data-goal-step="water" data-delta="250" aria-label="增加饮水目标">＋</button></div>
+              <div class="goal-row" data-goal="sleep"><span class="goal-dot goal-sleep" aria-hidden="true"></span><span class="goal-copy"><strong>睡眠</strong><small>4–12 小时 · 每步 30 分钟</small></span><button type="button" data-goal-step="sleep" data-delta="-30" aria-label="减少睡眠目标">−</button><output id="goal-sleep">8 小时</output><button type="button" data-goal-step="sleep" data-delta="30" aria-label="增加睡眠目标">＋</button></div>
+              <div class="goal-row" data-goal="workout"><span class="goal-dot goal-workout" aria-hidden="true"></span><span class="goal-copy"><strong>运动</strong><small>10–120 分钟 · 每步 5 分钟</small></span><button type="button" data-goal-step="workout" data-delta="-5" aria-label="减少运动目标">−</button><output id="goal-workout">30 分钟</output><button type="button" data-goal-step="workout" data-delta="5" aria-label="增加运动目标">＋</button></div>
+            </div>
+            <p class="settings-note">修改即保存。</p>
+          </section>
+          <section class="settings-group" aria-labelledby="settings-goal-management-heading">
+            <h2 id="settings-goal-management-heading">目标管理</h2>
+            <div class="settings-card"><button class="settings-row" type="button" data-settings-open="goals"><span><strong>恢复默认目标</strong><small>需单独确认 · 2 L / 8 小时 / 30 分钟</small></span><span class="settings-chevron" aria-hidden="true">›</span></button></div>
+          </section>
+          <section class="settings-group" aria-labelledby="settings-records-heading">
+            <h2 id="settings-records-heading">记录与计划</h2>
+            <div class="settings-card">
+              <button class="settings-row" type="button" data-settings-destination="weekly"><span><strong>生活计划</strong><small id="settings-plans-summary"></small></span><span class="settings-chevron" aria-hidden="true">›</span></button>
+              <button class="settings-row" type="button" data-settings-destination="shopping"><span><strong>购物清单</strong><small id="settings-shopping-summary"></small></span><span class="settings-chevron" aria-hidden="true">›</span></button>
+              <button class="settings-row" type="button" data-settings-open="reminders"><span><strong>提醒</strong><small id="settings-reminders-summary"></small></span><span class="settings-chevron" aria-hidden="true">›</span></button>
+              <button class="settings-row" type="button" data-settings-open="data"><span><strong>健康数据与导入</strong><small>兼容来源文件 · 仅保存在本机</small></span><span class="settings-chevron" aria-hidden="true">›</span></button>
+            </div>
+          </section>
+          <section class="settings-group" aria-labelledby="settings-data-heading">
+            <h2 id="settings-data-heading">数据</h2>
+            <div class="settings-card">
+              <button class="settings-row" type="button" data-settings-open="backup"><span><strong>备份与恢复</strong><small>本机完整备份文件</small></span><span class="settings-chevron" aria-hidden="true">›</span></button>
+              <button class="settings-row" type="button" data-settings-open="data"><span><strong>数据与同步</strong><small>健康资料仅本机 · 迁移可选类别</small></span><span class="settings-chevron" aria-hidden="true">›</span></button>
+            </div>
+          </section>
+          <section class="settings-group" aria-labelledby="settings-about-heading">
+            <h2 id="settings-about-heading">关于</h2>
+            <div class="settings-card">
+              <button class="settings-row" type="button" data-settings-open="about"><span><strong>隐私与使用规则</strong><small>查看本地记录与同步范围</small></span><span class="settings-chevron" aria-hidden="true">›</span></button>
+              <div class="settings-row settings-row-static"><span><strong>版本</strong><small>0.1.0</small></span></div>
+            </div>
+          </section>
+          <section class="settings-group" aria-labelledby="settings-appearance-heading">
+            <h2 id="settings-appearance-heading">外观</h2>
+            <div class="settings-card">
+              <button class="settings-row" id="settings-theme-action" type="button"><span><strong>深浅色</strong><small id="settings-theme-summary"></small></span><span class="settings-chevron" aria-hidden="true">切换</span></button>
+            </div>
+          </section>
+        </section>
+
+        <section class="settings-view" id="settings-page-account" data-settings-page="account" aria-labelledby="settings-account-title" hidden>
+          <div class="settings-page-heading"><button class="settings-back" type="button" data-settings-back>‹ 设置</button><h1 id="settings-account-title">账号与登录</h1></div>
+          <div class="settings-card settings-account-card">
+            <button class="settings-row" id="settings-account" type="button"><span><strong>账号与登录</strong><small id="settings-account-status">未登录</small></span><span class="settings-chevron" aria-hidden="true">›</span></button>
+            <div class="settings-panel" id="logout-panel" hidden><p>退出登录会清除当前服务会话；本机生活记录保留，个人菜谱仍保存在服务端。</p><div class="inline-actions"><button class="danger-button" id="confirm-logout" type="button">确认退出登录</button><button class="text-button" id="cancel-logout" type="button">取消</button></div></div>
+          </div>
+        </section>
+
+        <section class="settings-view" id="settings-page-goals" data-settings-page="goals" aria-labelledby="settings-goal-title" hidden>
+          <div class="settings-page-heading"><button class="settings-back" type="button" data-settings-back>‹ 设置</button><h1 id="settings-goal-title">恢复默认目标</h1><p>这是单独的重置操作；恢复前会再次确认。</p></div>
+          <div class="settings-card settings-reset-card"><p>恢复后设置为：饮水 <strong>2 L</strong>、睡眠 <strong>8 小时</strong>、运动 <strong>30 分钟</strong>。现有健康记录不会改变。</p><button class="danger-button" id="reset-goals" type="button">恢复默认目标…</button></div>
+        </section>
+
+        <section class="settings-view" id="settings-page-reminders" data-settings-page="reminders" aria-labelledby="settings-reminder-title" hidden>
+          <div class="settings-page-heading"><button class="settings-back" type="button" data-settings-back>‹ 设置</button><h1 id="settings-reminder-title">提醒</h1></div>
+          <section class="settings-feature" id="life-reminder-settings" aria-label="本机提醒设置"></section>
+        </section>
+
+        <section class="settings-view" id="settings-page-backup" data-settings-page="backup" aria-labelledby="settings-backup-title" hidden>
+          <div class="settings-page-heading"><button class="settings-back" type="button" data-settings-back>‹ 设置</button><h1 id="settings-backup-title">备份与恢复</h1><p>选择本机完整 JSON 文件；解析后先对照备份和本机资料，再确认整体替换。</p></div>
+          <div class="settings-card">
+            <button class="settings-row" id="export-backup" type="button"><span><strong>导出本机备份</strong><small>保存为「贪狼化忌备份.json」</small></span><span aria-hidden="true">↓</span></button>
+            <button class="settings-row" id="pick-backup" type="button"><span><strong>选择备份文件恢复</strong><small>支持当前格式与旧版 v1–v3</small></span><span class="settings-chevron" aria-hidden="true">›</span></button>
+            <input class="visually-hidden" id="backup-file" type="file" accept="application/json,.json" aria-label="选择本机完整备份 JSON 文件" />
+          </div>
+          <p class="settings-note">备份包含本机目标、健康记录、自炊、收藏、计划、习惯、短记、提醒、续做、主题与必要采购状态；不含密码、令牌、服务地址、私有菜谱主体或照片。</p>
+        </section>
+
+        <section class="settings-view" id="settings-page-data" data-settings-page="data" aria-labelledby="settings-data-title" hidden>
+          <div class="settings-page-heading"><button class="settings-back" type="button" data-settings-back>‹ 设置</button><h1 id="settings-data-title">数据与同步</h1><p>健康记录只存本机；生活资料迁移由你选类别并确认。</p></div>
+          <section class="settings-feature" aria-labelledby="api-settings-title">
+            <h2 id="api-settings-title">同步服务地址</h2>
+            <form class="settings-panel" id="api-form"><div class="field"><label for="api-base-url">服务地址</label><input id="api-base-url" type="url" required inputmode="url" autocomplete="off" spellcheck="false" /><small>只用于个人菜谱与照片。地址切换后，旧地址的登录状态不会沿用。</small></div><button class="secondary-button" type="submit">保存地址</button></form>
+            <div class="settings-panel" id="offline-note" hidden><p>当前无法连接同步服务。健康记录、每日目标与采购进度仍保存在此浏览器。</p></div>
+          </section>
+          <section class="settings-feature" id="life-health-settings" aria-label="健康来源文件导入"></section>
+          <section class="settings-feature" id="life-transfer-settings" aria-label="设备间迁移"></section>
+        </section>
+
+        <section class="settings-view" id="settings-page-about" data-settings-page="about" aria-labelledby="settings-about-title" hidden>
+          <div class="settings-page-heading"><button class="settings-back" type="button" data-settings-back>‹ 设置</button><h1 id="settings-about-title">隐私与使用规则</h1></div>
+          <div class="settings-card settings-about-copy">
+            <h2>本机记录</h2><p>健康数据、每日目标、餐食记录、收藏、生活计划、状态短记、提醒和主题保存在当前浏览器。清理浏览器站点数据会移除这些记录；请先导出备份。</p>
+            <h2>账号同步</h2><p>账号服务用于个人菜谱与照片。服务地址、口令和会话令牌不会写入本机备份；健康数据不会上传。</p>
+            <h2>备份与迁移</h2><p>完整备份恢复会整体替换本机资料。跨设备迁移可选类别并预览合并结果；含个人菜谱的采购仅保留菜谱 ID 与份数。</p>
+          </div>
+        </section>
+
+        <dialog class="settings-dialog" id="goal-reset-dialog" aria-labelledby="goal-reset-title" aria-describedby="goal-reset-copy">
+          <div class="settings-dialog-content"><h2 id="goal-reset-title">恢复默认目标？</h2><p id="goal-reset-copy">将饮水、睡眠和运动目标恢复为 2 L、8 小时和 30 分钟，健康记录不会改变。</p><p class="status-line" id="goal-reset-status" role="status" aria-live="polite"></p><div class="inline-actions"><button class="danger-button" id="confirm-goal-reset" type="button">恢复默认目标</button><button class="text-button" id="cancel-goal-reset" type="button" autofocus>取消</button></div></div>
+        </dialog>
+        <dialog class="settings-dialog restore-dialog" id="restore-dialog" aria-labelledby="restore-title" aria-describedby="restore-summary">
+          <div class="settings-dialog-content"><h2 id="restore-title">覆盖本机资料？</h2><p class="restore-warning">恢复后不可撤销，请先核对备份与本机内容。</p><div class="restore-facts pre-line" id="restore-summary"></div><label class="restore-consent"><input id="restore-confirm-check" type="checkbox" /> 我已了解恢复后不可撤销</label><div class="restore-actions"><button class="secondary-button" id="restore-export-current" type="button">先导出当前本机备份</button><div class="inline-actions"><button class="danger-button" id="confirm-restore" type="button" disabled>覆盖并恢复</button><button class="text-button" id="cancel-restore" type="button" autofocus>取消恢复</button></div><p class="status-line" id="restore-export-status" role="status" aria-live="polite"></p></div></div>
+        </dialog>
         <p class="status-line" id="settings-status" role="status" aria-live="polite"></p>
       </section>
     </main>

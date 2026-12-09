@@ -10,7 +10,7 @@ import { MAX_RECIPE_PHOTO_BYTES, RecipePhotoFile, cleanRecipePhotoBytes, detectR
 export interface PrivateRecipeShoppingSelection { recipe: PrivateRecipeRecord; servings: number; }
 
 interface AuthResponse { user: AccountIdentity; token: string; expiresAt: string; }
-interface AccountAuthRequestBody { username: string; password: string; }
+interface AccountAuthRequestBody { username: string; password: string; inviteCode?: string; }
 interface AccountRecipeImportRequestBody { url: string; }
 interface AccountPrivateShoppingSelectionBody { recipeId: string; servings: number; }
 interface AccountPublicShoppingListRequestBody { selections: RecipeSelection[]; }
@@ -191,7 +191,7 @@ export class AccountRepository {
     return raw;
   }
 
-  private async authRequest(path: string, username: string, password: string, expectedStatus: number): Promise<AccountIdentity> {
+  private async authRequest(path: string, username: string, password: string, expectedStatus: number, inviteCode: string = ''): Promise<AccountIdentity> {
     this.serviceGeneration = this.sessions.bindServiceAddress(this.baseUrl);
     this.controllerRevision = this.sessions.revisionNumber();
     this.repositoryRevision += 1;
@@ -205,6 +205,7 @@ export class AccountRepository {
     this.pendingAuthControllerRevision = this.controllerRevision;
     try {
       const body: AccountAuthRequestBody = { username: username, password: password };
+      if (path === '/auth/register' && inviteCode.trim()) { body.inviteCode = inviteCode.trim(); }
       const raw = await this.responseText(path, http.RequestMethod.POST, body,
         undefined, undefined, 'application/json', expectedStatus);
       if (this.repositoryRevision !== requestRevision || this.sessions.revisionNumber() !== this.controllerRevision ||
@@ -241,8 +242,8 @@ export class AccountRepository {
     }
   }
 
-  register(username: string, password: string): Promise<AccountIdentity> {
-    return this.authRequest('/auth/register', username, password, 201);
+  register(username: string, password: string, inviteCode: string = ''): Promise<AccountIdentity> {
+    return this.authRequest('/auth/register', username, password, 201, inviteCode);
   }
 
   login(username: string, password: string): Promise<AccountIdentity> {

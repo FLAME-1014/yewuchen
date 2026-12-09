@@ -403,11 +403,12 @@ function parsePrivateRecipe(value: unknown): PrivateRecipe {
   return { ...recipe, id: value.id, photo, createdAt: value.createdAt, updatedAt: value.updatedAt }
 }
 
-export async function registerAccount(username: string, password: string): Promise<AccountUser> {
+export async function registerAccount(username: string, password: string, inviteCode = ''): Promise<AccountUser> {
   const attempt = beginAuthAttempt()
   validateCredentials(username, password)
+  const code = inviteCode.trim()
   const response = await requestJson('/auth/register', {
-    method: 'POST', json: { username: username.trim(), password }, baseUrl: attempt.apiBaseUrl,
+    method: 'POST', json: { username: username.trim(), password, ...(code ? { inviteCode: code } : {}) }, baseUrl: attempt.apiBaseUrl,
   })
   return storeAuthResponse(response, attempt)
 }

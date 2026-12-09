@@ -1,9 +1,10 @@
-import { common } from '@kit.AbilityKit';
+import { bundleManager, common } from '@kit.AbilityKit';
+import { notificationManager } from '@kit.NotificationKit';
 import { image } from '@kit.ImageKit';
 import { accountRepository } from '../data/AccountService';
 import { PrivateRecipeShoppingSelection } from '../data/AccountRepository';
 import { readAppPreferences, writeAppPreferences, AppPreferenceValues } from '../data/AppPreferences';
-import { chooseJournal, exportJournal, loadJournal, saveJournal } from '../data/JournalFile';
+import { chooseJournal, exportJournal, loadJournal, restoreComparison, restorePreviewIsCurrent, saveJournal } from '../data/JournalFile';
 import { LifeTransferCategories, LifeTransferDocument, LifeTransferPreview, chooseLifeTransfer, exportLifeTransfer,
   makeLifeTransfer, previewLifeTransfer } from '../data/LifeTransfer';
 import { reconcileReminders, requestReminderPermission } from '../data/LifeReminderService';
@@ -14,10 +15,12 @@ import { chooseRecipePhoto, RecipePhotoFile, removeRecipePhotoFile, savePrivateP
 import { CatalogRecipe, RecipeIngredient, RecipeSelection } from '../data/Recipes';
 import { ImportedRecipeDraft, ImportedRecipeIngredient, PrivateRecipeRecord, PrivateRecipeIngredient, PrivateRecipeStep,
   PrivateRecipePatch, RecipeImportEdits } from '../model/RecipeImportDraft';
-import { Journal, MealPlan, backupSummary, localData, newJournal, dayKey } from '../model/Journal';
+import { Journal, MealPlan, localData, newJournal, dayKey } from '../model/Journal';
 import { HabitEntry, LifeReminder, emptyLife, uniqueId } from '../model/Journal';
 import { GroceryItem } from '../model/ShoppingList';
 import { PageBack } from '../components/PageBack';
+
+interface SettingsRoute { section?: string; }
 
 @Entry
 @Component
@@ -34,6 +37,13 @@ struct Settings {
   @State noticeText: string = '';
   @State busy: boolean = false;
   @State pendingJournal: Journal | undefined = undefined;
+  @State restoreChecked: boolean = false;
+  @State restoreSheet: boolean = false;
+  @State restoreFacts: string = '';
+  @State restoreNotice: string = '';
+  @State restorePageSeen: boolean = false;
+  @State appVersion: string = '—';
+  @State notificationState: string = '读取中';
   @State privateRecipes: PrivateRecipeRecord[] = [];
   @State draft: ImportedRecipeDraft | undefined = undefined;
   @State importUrl: string = '';
@@ -259,12 +269,14 @@ struct Settings {
     this.reminderBusy = true;
     const journal = this.journal;
     const id = this.reminderEditing || uniqueId();
+    const previous = journal.life?.reminders.find((row: LifeReminder): boolean => row.id === id);
     const reminder: LifeReminder = { id: id, title: title, kind: this.reminderKind, hour: hour,
-      minute: minute, weekdays: this.reminderDays.slice(), enabled: true };
+      minute: minute, weekdays: this.reminderDays.slice(), enabled: previous?.enabled ?? true };
     try {
-      reminder.preferSystem = await requestReminderPermission(this.appContext);
+      reminder.preferSystem = reminder.enabled && await requestReminderPermission(this.appContext);
       await this.saveRule(journal, reminder);
       this.reminderEditing = ''; this.reminderTitle = '';
+      this.activeSection = 'reminders'; this.refreshPermission();
     } catch (error) {
       this.reminderNotice = error instanceof Error ? error.message : '保存提醒失败';
     } finally { this.reminderBusy = false; }
@@ -294,6 +306,7 @@ struct Settings {
         hour: reminder.hour, minute: reminder.minute, weekdays: reminder.weekdays, enabled: enabled };
       updatedReminder.preferSystem = enabled && await requestReminderPermission(this.appContext);
       await this.saveRule(journal, updatedReminder);
+      this.refreshPermission();
     } catch (error) {
       this.reminderNotice = error instanceof Error ? error.message : '系统提醒状态更新失败';
     } finally { this.reminderBusy = false; }
@@ -308,6 +321,9 @@ struct Settings {
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
     this.appContext = context;
     this.folderPath = context.filesDir;
+    const route = this.getUIContext().getRouter().getParams() as SettingsRoute;
+    if (route?.section === 'backup') { this.activeSection = 'backup'; }
+    try { this.appVersion = bundleManager.getBundleInfoForSelfSync(bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT).versionName; } catch {}
     this.reloadLocal();
     const prefs: AppPreferenceValues = readAppPreferences(this.folderPath);
     this.serviceAddressText = prefs.serviceUrl;
@@ -328,9 +344,39 @@ struct Settings {
   }
 
   onPageShow(): void {
+    if (this.activeSection !== 'backup' && this.restorePageSeen) { this.clearRestore(); }
+    this.restorePageSeen = this.activeSection === 'backup';
+    if (this.pendingJournal) {
+      try { if (!restorePreviewIsCurrent(this.folderPath, this.pendingJournal)) { this.clearRestore(); } }
+      catch { this.clearRestore(); this.noticeText = '无法核对本机资料，请重新选择备份'; }
+    }
     this.reloadLocal();
+    this.refreshPermission();
     this.refreshAccount();
     if (this.activeSection === 'recipes' && this.signedIn) { this.loadPrivateRecipes(); }
+  }
+
+  private async refreshPermission(): Promise<void> {
+    try {
+      if (this.appContext) {
+        await reconcileReminders(this.appContext);
+        this.journal = loadJournal(this.folderPath);
+        if (this.pendingJournal && !restorePreviewIsCurrent(this.folderPath, this.pendingJournal)) { this.clearRestore(); }
+      }
+      this.notificationState = canIUse('SystemCapability.Notification.ReminderAgent') ?
+        (await notificationManager.isNotificationEnabled() ? '已开启' : '已关闭') : '设备不支持';
+    } catch { this.notificationState = '无法读取'; }
+  }
+
+  onPageHide(): void {
+    this.clearRestore();
+  }
+
+  private async notificationSettings(): Promise<void> {
+    if (!this.appContext) { return; }
+    try { await notificationManager.openNotificationSettings(this.appContext); }
+    catch { this.reminderNotice = '可在系统设置的通知管理中选择本应用'; }
+    await this.refreshPermission();
   }
 
   aboutToDisappear(): void {
@@ -409,6 +455,7 @@ struct Settings {
       this.workoutGoal = localData(this.journal).workoutGoalMinutes ?? 30;
       this.noticeText = '每日目标已保存';
     } catch {
+      this.reloadLocal();
       this.noticeText = '目标保存失败';
     }
   }
@@ -428,6 +475,7 @@ struct Settings {
       this.workoutGoal = localData(this.journal).workoutGoalMinutes ?? 30;
       this.noticeText = '已恢复默认目标';
     } catch {
+      this.reloadLocal();
       this.noticeText = '目标保存失败';
     }
   }
@@ -449,38 +497,57 @@ struct Settings {
 
   private async exportBackup(): Promise<void> {
     if (!this.appContext) { return; }
+    this.restoreChecked = false;
     try {
       const saved = await exportJournal(this.appContext, this.journal, '贪狼化忌备份.json');
       this.noticeText = saved ? '已导出备份' : '已取消导出';
     } catch {
       this.noticeText = '未能导出备份';
     }
+    if (this.restoreSheet) { this.restoreNotice = this.noticeText; }
   }
 
   private async selectBackup(): Promise<void> {
     if (!this.appContext) { return; }
-    this.pendingJournal = undefined;
+    this.clearRestore();
     try {
-      this.pendingJournal = await chooseJournal(this.appContext);
-      this.noticeText = this.pendingJournal ? '已读取备份，请核对摘要后确认恢复' : '';
+      const preview = await chooseJournal(this.appContext);
+      if (!preview || this.activeSection !== 'backup') { return; }
+      this.restoreFacts = restoreComparison(preview); this.pendingJournal = preview;
+      this.restoreChecked = false; this.restoreNotice = ''; this.restoreSheet = true;
     } catch {
       this.noticeText = '无法读取备份，原数据已保留';
     }
   }
 
+  private clearRestore(): void {
+    this.restoreChecked = false; this.restoreSheet = false; this.pendingJournal = undefined;
+    this.restoreFacts = ''; this.restoreNotice = '';
+  }
+
   private confirmRestore(): void {
-    if (!this.pendingJournal) { return; }
+    if (!this.pendingJournal || !this.restoreSheet || !this.restoreChecked || this.activeSection !== 'backup') { return; }
+    this.restoreChecked = false;
     try {
-      saveJournal(this.folderPath, this.pendingJournal);
+      if (!restorePreviewIsCurrent(this.folderPath, this.pendingJournal)) {
+        this.clearRestore(); this.noticeText = '本机资料在预览后有变化，请重新选择备份'; return;
+      }
+      const restored = this.pendingJournal;
+      const local = localData(restored);
+      local.waterGoalMl = local.waterGoalMl || 2000;
+      local.sleepGoalMinutes = local.sleepGoalMinutes ?? 480;
+      local.workoutGoalMinutes = local.workoutGoalMinutes ?? 30;
+      saveJournal(this.folderPath, restored);
       this.journal = loadJournal(this.folderPath);
       localData(this.journal).waterGoalMl = localData(this.journal).waterGoalMl || 2000;
       this.waterGoal = localData(this.journal).waterGoalMl;
       this.sleepGoal = localData(this.journal).sleepGoalMinutes ?? 480;
       this.workoutGoal = localData(this.journal).workoutGoalMinutes ?? 30;
-      this.pendingJournal = undefined;
+      this.clearRestore();
       this.noticeText = '已恢复备份';
       if (this.appContext) { reconcileReminders(this.appContext).catch((): void => { this.noticeText = '已恢复，请重新核对系统提醒'; }); }
     } catch (error) {
+      this.clearRestore();
       this.noticeText = error instanceof Error ? error.message : '恢复失败，原数据已保留';
     }
   }
@@ -959,8 +1026,8 @@ struct Settings {
   }
 
   @Builder
-  remindersSettings() {
-    Text('生活提醒').fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.v3_ink'))
+  reminderForm() {
+    this.sectionHeading(this.reminderEditing ? '编辑提醒' : '新增提醒', '选择本地时间和重复日')
     TextInput({ text: $$this.reminderTitle, placeholder: '提醒名称，如喝水或准备睡觉' }).height(44)
       .backgroundColor($r('app.color.v3_surface')).borderRadius(10).onChange((value: string): void => { this.reminderTitle = value; })
     Row({ space: 8 }) {
@@ -980,20 +1047,47 @@ struct Settings {
     }.width('100%')
     Button(this.reminderEditing ? '保存修改并更新排程' : '新增提醒').enabled(!this.reminderBusy).width('100%').height(42).backgroundColor($r('app.color.v3_surface'))
       .fontColor($r('app.color.v3_brand')).onClick((): void => { this.addReminder(); })
+    Text(this.reminderNotice).fontSize(13).fontColor($r('app.color.v3_muted'))
+  }
+
+  private openReminderForm(rule?: LifeReminder): void {
+    this.reminderEditing = rule?.id ?? ''; this.reminderTitle = rule?.title ?? '';
+    this.reminderKind = rule?.kind ?? 'water'; this.reminderDays = rule?.weekdays.slice() ?? [1, 2, 3, 4, 5, 6, 7];
+    this.reminderTime = rule ? `${String(rule.hour).padStart(2, '0')}:${String(rule.minute).padStart(2, '0')}` : '09:00';
+    this.reminderNotice = ''; this.activeSection = 'reminder-form';
+  }
+
+  @Builder
+  remindersSettings() {
+    Row() {
+      Text('提醒').fontSize(30).fontWeight(FontWeight.Bold).layoutWeight(1).fontColor($r('app.color.v3_ink'))
+      Button('新增').height(44).backgroundColor(Color.Transparent).fontColor($r('app.color.v3_brand')).onClick((): void => { this.openReminderForm(); })
+    }.width('100%')
     ForEach(this.journal.life?.reminders ?? [], (reminder: LifeReminder) => {
       Row({ space: 8 }) {
-        Column({ space: 3 }) {
-          Text(reminder.title).fontSize(14).fontColor($r('app.color.v3_ink'))
-          Text(`${String(reminder.hour).padStart(2, '0')}:${String(reminder.minute).padStart(2, '0')} · ${reminder.weekdays.join('、')} · ${!reminder.enabled ? '已暂停' : reminder.systemReminderId !== undefined ? '系统提醒' : '今日页提醒'}`)
-            .fontSize(11).fontColor($r('app.color.v3_muted'))
-        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-        Button('修改').enabled(!this.reminderBusy).onClick((): void => { this.reminderEditing = reminder.id; this.reminderTitle = reminder.title;
-          this.reminderKind = reminder.kind; this.reminderDays = reminder.weekdays.slice(); this.reminderTime = `${String(reminder.hour).padStart(2, '0')}:${String(reminder.minute).padStart(2, '0')}`; })
-        Button(reminder.enabled ? '暂停' : '启用').enabled(!this.reminderBusy).height(36).onClick((): void => { this.toggleReminder(reminder); })
+        Button({ type: ButtonType.Normal }) {
+          Row({ space: 8 }) {
+            Column({ space: 3 }) {
+              Text(reminder.title).fontSize(14).fontColor($r('app.color.v3_ink'))
+              Text(`${String(reminder.hour).padStart(2, '0')}:${String(reminder.minute).padStart(2, '0')} · ${reminder.weekdays.length === 7 ? '每天' : '周' + reminder.weekdays.map((n: number): string => '一二三四五六日'.charAt(n - 1)).join('、')} · ${!reminder.enabled ? '已暂停' : this.notificationState === '已开启' && reminder.systemReminderId !== undefined ? '系统提醒' : '今日页提醒'}`)
+                .fontSize(11).fontColor($r('app.color.v3_muted'))
+            }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+            Text('›').fontSize(22).fontColor($r('app.color.v3_muted'))
+          }.width('100%')
+        }.layoutWeight(1).constraintSize({ minHeight: 44 }).padding({ top: 8, bottom: 8 }).backgroundColor(Color.Transparent).enabled(!this.reminderBusy)
+          .accessibilityText(`编辑${reminder.title}`).onClick((): void => { this.openReminderForm(reminder); })
+        Row() {
+          Toggle({ type: ToggleType.Switch, isOn: reminder.enabled }).width(44).height(26).enabled(!this.reminderBusy)
+            .responseRegion({ x: 0, y: -9, width: 44, height: 44 })
+            .accessibilityText(`${reminder.title}提醒`).onChange((on: boolean): void => { if (on !== reminder.enabled) { this.toggleReminder(reminder); } })
+        }.width(44).height(44).justifyContent(FlexAlign.Center)
       }.width('100%').padding(10).backgroundColor($r('app.color.v3_surface')).borderRadius(12)
     }, (reminder: LifeReminder): string => JSON.stringify(reminder))
-    Text('支持“稍后 10 分钟”和忽略本次。无通知授权时生活记录仍可使用；系统提醒需要本机通知权限及提醒发布权限。')
+    Text(`系统通知${this.notificationState}。${this.notificationState === '已开启' ? '到达后可稍后 10 分钟或忽略本次。' : '可在今日页处理到期提醒。'}`)
       .fontSize(12).lineHeight(18).fontColor($r('app.color.v3_muted'))
+    if (this.notificationState !== '设备不支持') {
+      Button('系统通知设置').onClick((): void => { this.notificationSettings(); })
+    }
     Text(this.reminderNotice).fontSize(12).fontColor($r('app.color.v3_muted'))
   }
 
@@ -1037,27 +1131,92 @@ struct Settings {
   }
 
   @Builder
+  systemRow(title: string, detail: string, action: () => void) {
+    Button({ type: ButtonType.Normal }) {
+      Row({ space: 8 }) {
+        Text(title).layoutWeight(1).fontSize(16).fontColor($r('app.color.v3_ink'))
+        Text(detail).fontSize(14).fontColor($r('app.color.v3_muted')).maxLines(1)
+        Image($r('app.media.chevron_right')).width(16).height(16).fillColor($r('app.color.v3_muted'))
+      }.width('100%').padding({ left: 14, right: 10 })
+    }.height(50).width('100%').padding(0).backgroundColor($r('app.color.v3_surface')).onClick(action)
+  }
+
+  @Builder
+  groupTitle(label: string) {
+    Text(label).fontSize(13).fontColor($r('app.color.v3_muted')).margin({ left: 8, top: 4 })
+  }
+
+  @Builder
+  groupDivider() { Divider().color($r('app.color.v3_divider')).margin({ left: 14 }) }
+
+  private shoppingProgress(): string {
+    const meal = this.journal.meals.slice().reverse().find((item: MealPlan): boolean => item.items.length > 0);
+    return meal ? `${meal.bought.length}/${meal.items.length}` : '暂无清单';
+  }
+
+  private openSection(section: string): void {
+    if (section === 'backup' || this.activeSection === 'backup') { this.clearRestore(); }
+    this.activeSection = section;
+  }
+
+  @Builder
   mainSettings() {
-    this.sectionHeading('设置', '目标、账号与备份')
-    Text('账号').fontSize(13).fontWeight(FontWeight.Medium).fontColor($r('app.color.v3_muted')).width('100%')
-    this.cardRow('生活计划与状态', '重复事项、月历、心情、精力与短记', (): void => {
-      this.getUIContext().getRouter().pushUrl({ url: 'pages/Life' });
-    })
-    if (this.signedIn) {
-      this.cardRow('账号与登录', `${this.signedUser} · 登录后可以保存自己的菜谱`, (): void => { this.openAuth(); })
-      this.cardRow('我的菜谱', `${this.privateRecipes.length} 道 · 编辑、照片与分享`, (): void => {
+    Text('设置').fontSize(30).fontWeight(FontWeight.Bold).fontColor($r('app.color.v3_ink'))
+    this.groupTitle('账号')
+    Column() {
+      this.systemRow('账号与登录', this.signedIn ? this.signedUser : '未登录', (): void => { this.openAuth(); })
+      this.groupDivider()
+      this.systemRow('我的菜谱', this.signedIn ? '查看菜谱' : '登录后可用', (): void => {
+        if (!this.signedIn) { this.openAuth(); return; }
         this.activeSection = 'recipes'; this.loadPrivateRecipes();
       })
-      Button(this.busy ? '退出中…' : '退出登录', { type: ButtonType.Normal }).width('100%').height(44)
-        .backgroundColor(Color.Transparent).fontColor($r('app.color.v3_danger')).onClick((): void => { this.signOut(); })
-    } else {
-      this.cardRow('账号与登录', '未登录 · 登录后可以保存自己的菜谱', (): void => { this.openAuth(); })
-      this.cardRow('我的菜谱', '登录后查看、导入与管理账号菜谱', (): void => { this.openAuth(); })
-    }
-    this.cardRow('购物清单', '选择公共或个人菜谱，按份数生成清单', (): void => {
-      this.activeSection = 'shopping';
-      if (this.signedIn) { this.loadPrivateRecipes(); }
-    })
+      if (this.signedIn) {
+        this.groupDivider()
+        this.systemRow(this.busy ? '正在退出…' : '退出登录', '本机记录仍保留', (): void => { this.signOut(); })
+      }
+    }.borderRadius(14).clip(true)
+    Text('登录用于保存个人菜谱和照片。健康与生活记录只存本机。').fontSize(12).fontColor($r('app.color.v3_muted'))
+    this.groupTitle('每日目标')
+    Column() {
+      this.stepperRow('饮水', `${this.waterGoal / 1000} L`, 'water', 250, '0.5–5 L · 250 mL/步')
+      this.groupDivider()
+      this.stepperRow('睡眠', `${this.sleepGoal / 60} 小时`, 'sleep', 30, '4–12 h · 30 min/步')
+      this.groupDivider()
+      this.stepperRow('运动', `${this.workoutGoal} 分钟`, 'workout', 5, '10–120 min · 5 min/步')
+    }.borderRadius(14).clip(true).backgroundColor($r('app.color.v3_surface'))
+    this.groupTitle('记录与计划')
+    Column() {
+      this.systemRow('生活计划', `${this.journal.plans.length + (this.journal.life?.series.length ?? 0)} 项`, (): void => {
+        this.getUIContext().getRouter().pushUrl({ url: 'pages/Life' }); })
+      this.groupDivider()
+      this.systemRow('购物清单', this.shoppingProgress(), (): void => { this.activeSection = 'shopping'; if (this.signedIn) { this.loadPrivateRecipes(); } })
+      this.groupDivider()
+      this.systemRow('提醒', `${this.journal.life?.reminders.length ?? 0} 条`, (): void => { this.openSection('reminders'); this.refreshPermission(); })
+      this.groupDivider()
+      this.systemRow('健康数据', `${this.journal.entries.length} 条记录`, (): void => { this.openSection('health'); })
+    }.borderRadius(14).clip(true)
+    this.groupTitle('数据')
+    Column() {
+      this.systemRow('备份与迁移', '', (): void => { this.openSection('backup'); })
+      this.groupDivider()
+      this.systemRow('数据与同步', '记录仅本机', (): void => { this.openSection('sync'); })
+    }.borderRadius(14).clip(true)
+    this.groupTitle('关于')
+    Column() {
+      this.systemRow('隐私与数据', '', (): void => { this.openSection('privacy'); })
+      this.groupDivider()
+      this.systemRow('使用规则', '', (): void => { this.openSection('rules'); })
+      this.groupDivider()
+      Row() {
+        Text('版本').layoutWeight(1).fontSize(16).fontColor($r('app.color.v3_ink'))
+        Text(this.appVersion).fontSize(14).fontColor($r('app.color.v3_muted'))
+      }.width('100%').height(50).padding({ left: 14, right: 14 }).backgroundColor($r('app.color.v3_surface'))
+    }.borderRadius(14).clip(true)
+  }
+
+  @Builder
+  syncPage() {
+    this.sectionHeading('数据与同步', '健康与生活记录仅保存在本机')
     this.cardRow('同步服务地址', this.serviceAddressText, (): void => { this.servicePanelOpen = !this.servicePanelOpen; })
     if (this.servicePanelOpen) {
       TextInput({ text: $$this.serviceAddressText, placeholder: 'http://192.168.1.10:3001' })
@@ -1070,36 +1229,39 @@ struct Settings {
         .borderRadius(21).backgroundColor($r('app.color.v3_brand')).fontColor($r('app.color.v3_on_brand'))
         .onClick((): void => { this.saveServiceAddress(); })
     }
-    Text('每日目标').fontSize(13).fontWeight(FontWeight.Medium).fontColor($r('app.color.v3_muted')).width('100%')
-    this.stepperRow('饮水目标', `${this.waterGoal / 1000} L`, 'water', 250, '0.5–5 L · 每步 250 mL')
-    this.stepperRow('睡眠目标', `${this.sleepGoal / 60} 小时`, 'sleep', 30, '4–12 小时 · 每步 30 分钟')
-    this.stepperRow('运动目标', `${this.workoutGoal} 分钟`, 'workout', 5, '10–120 分钟 · 每步 5 分钟')
-    Button('恢复默认目标', { type: ButtonType.Normal }).height(40).backgroundColor(Color.Transparent)
-      .fontColor($r('app.color.v3_brand')).onClick((): void => { this.resetGoals(); })
-    Text('备份与恢复').fontSize(13).fontWeight(FontWeight.Medium).fontColor($r('app.color.v3_muted')).width('100%')
+    this.cardRow('恢复默认目标…', '仅调整每日目标', (): void => {
+      this.getUIContext().showAlertDialog({ title: '恢复默认目标？', message: '饮水 2000 mL、睡眠 480 分钟、运动 30 分钟。已有记录保留。', autoCancel: true,
+        primaryButton: { value: '取消', action: (): void => {} }, secondaryButton: { value: '恢复默认目标', action: (): void => { this.resetGoals(); } } });
+    })
+  }
+
+  @Builder
+  backupPage() {
+    this.sectionHeading('备份与迁移', '备份本机资料，或按类别迁移至另一台设备')
     this.cardRow('导出备份文件', '贪狼化忌备份.json · 包含本机记录、菜谱和目标', (): void => { this.exportBackup(); })
     this.cardRow('从备份恢复', '选择 JSON 文件，核对摘要并确认整体替换', (): void => { this.selectBackup(); })
-    if (this.pendingJournal) {
-      Text('将整体替换本机资料').fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.v3_danger'))
-      Text(`${backupSummary(this.pendingJournal)}\n饮水 ${this.pendingJournal.local?.waterGoalMl || 2000} mL · 睡眠 ${(this.pendingJournal.local?.sleepGoalMinutes ?? 480) / 60} 小时 · 运动 ${this.pendingJournal.local?.workoutGoalMinutes ?? 30} 分钟`)
-        .fontSize(13).lineHeight(20).fontColor($r('app.color.v3_muted'))
-      Button('确认整体恢复', { type: ButtonType.Normal }).width('100%').height(44).borderRadius(22)
-        .backgroundColor($r('app.color.v3_danger')).fontColor(Color.White).onClick((): void => { this.confirmRestore(); })
-      Button('取消恢复', { type: ButtonType.Normal }).width('100%').height(40)
-        .backgroundColor(Color.Transparent).fontColor($r('app.color.v3_muted'))
-        .onClick((): void => { this.pendingJournal = undefined; })
-    }
     this.cardRow('迁移到另一台设备', '按类别导出与预览合并 life-v1.json', (): void => {
-      this.activeSection = 'transfer'; this.pendingTransfer = undefined; this.transferPreview = undefined;
+      this.openSection('transfer'); this.pendingTransfer = undefined; this.transferPreview = undefined;
     })
-    this.remindersSettings()
-    this.healthSettings()
-    Text('规则').fontSize(13).fontWeight(FontWeight.Medium).fontColor($r('app.color.v3_muted')).width('100%')
-    Text('自炊按早/午/晚去重，一天最多三格。\n连续天数按当天至少一餐自炊累计。\n睡眠保存会覆盖昨晚记录，差异超过 30 分钟需二次确认。')
-      .padding(14).width('100%').fontSize(13).lineHeight(22).fontColor($r('app.color.v3_ink'))
-      .backgroundColor($r('app.color.v3_surface')).borderRadius(14)
-    Text('记录只存本机；登录只同步自建菜谱与照片，退出不影响本机数据。')
-      .width('100%').textAlign(TextAlign.Center).fontSize(12).lineHeight(18).fontColor($r('app.color.v3_muted'))
+  }
+
+  @Builder
+  restorePanel() {
+    Column({ space: 8 }) {
+      Text('覆盖并恢复本机资料？').fontSize(22).fontWeight(FontWeight.Bold).fontColor($r('app.color.v3_ink'))
+      Scroll() { Text(this.restoreFacts).fontSize(14).lineHeight(22).width('100%').fontColor($r('app.color.v3_ink')) }.layoutWeight(1)
+      Button('先导出当前本机备份').height(44).backgroundColor(Color.Transparent).fontColor($r('app.color.v3_brand'))
+        .onClick((): void => { this.exportBackup(); })
+      if (this.restoreNotice) { Text(this.restoreNotice).fontSize(13).fontColor($r('app.color.v3_muted')) }
+      Row() {
+        Checkbox().select(this.restoreChecked).accessibilityText('我已了解恢复后不可撤销').onChange((checked: boolean): void => { this.restoreChecked = checked; })
+        Text('我已了解恢复后不可撤销').fontColor($r('app.color.v3_ink'))
+      }
+      Button('覆盖并恢复').enabled(this.restoreChecked && !!this.pendingJournal).height(44).width('100%')
+        .backgroundColor($r('app.color.v3_danger')).fontColor($r('app.color.v3_on_brand')).opacity(this.restoreChecked ? 1 : 0.4)
+        .onClick((): void => { this.confirmRestore(); })
+      Button('取消').height(44).width('100%').backgroundColor(Color.Transparent).fontColor($r('app.color.v3_muted')).onClick((): void => { this.clearRestore(); })
+    }.padding(16).height('100%').width('100%').backgroundColor($r('app.color.v3_surface'))
   }
 
   @Builder
@@ -1266,8 +1428,16 @@ struct Settings {
       this.getUIContext().getRouter().back();
       return;
     }
-    this.activeSection = this.activeSection === 'recipe-detail' ? 'recipes' : 'settings';
+    this.clearRestore();
+    this.restorePageSeen = false;
+    this.activeSection = this.activeSection === 'recipe-detail' ? 'recipes' : this.activeSection === 'reminder-form' ? 'reminders' : this.activeSection === 'transfer' ? 'backup' : 'settings';
     this.noticeText = '';
+  }
+
+  onBackPress(): boolean {
+    if (this.restoreSheet) { this.clearRestore(); return true; }
+    if (this.activeSection === 'settings') { return false; }
+    this.goBack(); return true;
   }
 
   build() {
@@ -1287,6 +1457,21 @@ struct Settings {
         Column({ space: 12 }) {
           if (this.activeSection === 'settings') {
             this.mainSettings()
+          } else if (this.activeSection === 'backup') {
+            this.backupPage()
+          } else if (this.activeSection === 'sync') {
+            this.syncPage()
+          } else if (this.activeSection === 'health') {
+            this.sectionHeading('健康数据', '本机数据源与授权')
+            this.healthSettings()
+          } else if (this.activeSection === 'reminders') {
+            this.remindersSettings()
+          } else if (this.activeSection === 'reminder-form') {
+            this.reminderForm()
+          } else if (this.activeSection === 'privacy') {
+            this.sectionHeading('隐私与数据', '健康、计划与短记保存在本机。个人菜谱与照片保存在你配置的账号服务。导出的备份可能包含私人资料，请妥善保存。')
+          } else if (this.activeSection === 'rules') {
+            this.sectionHeading('使用规则', '睡眠归入起床日。周回顾从周一开始。完成生活计划与习惯打卡后，可在对应日期撤销。')
           } else if (this.activeSection === 'recipes') {
             this.privateRecipeList()
           } else if (this.activeSection === 'import') {
@@ -1312,5 +1497,7 @@ struct Settings {
         }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 24 }).alignItems(HorizontalAlign.Start)
       }.layoutWeight(1).scrollBar(BarState.Off)
     }.width('100%').height('100%').backgroundColor($r('app.color.v3_bg'))
+      .bindSheet($$this.restoreSheet, this.restorePanel(), { height: SheetSize.LARGE, dragBar: true,
+        onDisappear: (): void => { this.clearRestore(); } })
   }
 }

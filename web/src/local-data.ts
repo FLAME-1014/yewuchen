@@ -55,6 +55,7 @@ export interface LocalBackup {
   kind: 'yirenshi-web-local-backup'
   version: 4
   exportedAt: string
+  sourceVersion?: number
   data: LocalAppData
   shopping: ShoppingState
 }
@@ -288,22 +289,131 @@ export function parseLocalBackup(text: string): LocalBackup {
   if (!data) throw new Error('备份里的本地资料格式无效。')
   const shopping = Number(value.version) >= 3 ? parseShoppingStateSnapshot(value.shopping) : emptyShoppingState()
   if (!shopping) throw new Error('备份里的采购工作状态格式无效。')
-  return { kind: 'yirenshi-web-local-backup', version: 4, exportedAt: value.exportedAt, data, shopping: privateShoppingBackup(shopping) }
+  return { kind: 'yirenshi-web-local-backup', version: 4, sourceVersion: Number(value.version), exportedAt: value.exportedAt, data, shopping: privateShoppingBackup(shopping) }
 }
 
-export function localBackupSummary(backup: LocalBackup): string {
-  const { waterMl, sleepMinutes, workoutMinutes } = backup.data.goals
-  return [
-    `导出时间：${new Date(backup.exportedAt).toLocaleString('zh-CN')}`,
-    `每日目标：饮水 ${waterMl / 1000} L · 睡眠 ${sleepMinutes / 60} 小时 · 运动 ${workoutMinutes} 分钟`,
-    `本机健康记录：饮水 ${backup.data.entries.filter((entry) => entry.kind === 'water').length} 条 · 睡眠 ${backup.data.entries.filter((entry) => entry.kind === 'sleep').length} 条 · 运动 ${backup.data.entries.filter((entry) => entry.kind === 'workout').length} 条`,
-    `本机餐食：${backup.data.cookedMeals.length} 条 · 收藏菜谱：${backup.data.favoriteRecipeIds.length} 道 · 公开菜谱采购项：${backup.shopping.items.length} 项`,
-    `采购选择：公开菜谱 ${backup.shopping.publicSelections.length} 道 · 个人菜谱引用 ${backup.shopping.privateSelections.length} 道`,
-    backup.shopping.privateSelections.length
-      ? '采购清单含个人菜谱：只备份菜谱 ID 与份数，不包含清单配料或已买勾选；恢复后请登录对应账号重新生成并核对。'
-      : '采购清单与已买状态可在恢复后继续使用。',
-    `生活资料：单次计划 ${backup.data.life.plans.length} 项 · 重复系列 ${backup.data.life.series.length} 项 · 完成/跳过 ${backup.data.life.occurrences.length} 项 · 状态短记 ${backup.data.life.states.length} 天 · 提醒 ${backup.data.life.reminders.length} 项 · 续做 ${backup.data.life.cooking ? '有' : '无'}`,
-    `本地偏好：${backup.data.theme === 'system' ? '跟随系统' : backup.data.theme === 'dark' ? '深色' : '浅色'}主题`,
-    '整体替换上述本机资料。采购工作单写入当前账号或游客空间；如需恢复账号采购单，请在该账号登录后执行恢复。个人菜谱引用仅保留 ID，需登录对应账号重新生成并核对；提醒需在本设备重新确认浏览器授权。',
-  ].join('\n')
+function themeLabel(theme: LocalAppData['theme']): string {
+  return theme === 'system' ? '跟随系统' : theme === 'dark' ? '深色' : '浅色'
+}
+
+function cookingLabel(data: LocalAppData): string {
+  const cooking = data.life.cooking
+  if (!cooking) return '无续做'
+  const phase = cooking.phase === 'cooking' ? `进行中第 ${cooking.step + 1} 步` :
+    cooking.phase === 'complete' ? '步骤完成待记餐' : '已记录'
+  return `${phase} · ${cooking.recipeIds.length} 道菜`
+}
+
+function comparisonLine(
+  label: string,
+  sourceVersion: number,
+  introducedIn: number,
+  backupValue: string,
+  currentValue: string | undefined,
+  restoredValue: string,
+): string {
+  const includedBackupValue = sourceVersion < introducedIn ? `v${sourceVersion} 未包含` : backupValue
+  const result = sourceVersion < introducedIn ? '清空（旧版未包含）' : restoredValue
+  return `${label}：备份 ${includedBackupValue} → 本机当前 ${currentValue ?? '未读取'} → 恢复后 ${result}`
+}
+
+function countValue(value: number, unit: string): string {
+  return `${value} ${unit}`
+}
+
+function shoppingListValue(shopping: ShoppingState): string {
+  return `${shopping.items.length} 项`
+}
+
+function shoppingBoughtValue(shopping: ShoppingState): string {
+  return `${shopping.boughtKeys.length} 项`
+}
+
+function shoppingRefreshValue(shopping: ShoppingState): string {
+  return shopping.dirty ? '待重新生成' : '可直接使用'
+}
+
+export function localBackupSummary(
+  backup: LocalBackup,
+  currentData?: LocalAppData,
+  currentShopping?: ShoppingState,
+  fileName?: string,
+): string {
+  const version = backup.sourceVersion ?? backup.version
+  const backupData = backup.data
+  const backupShopping = backup.shopping
+  const entries = (data: LocalAppData, kind: HealthEntry['kind']): number => data.entries.filter((entry) => entry.kind === kind).length
+  const plans = (data: LocalAppData): string => {
+    const completed = data.life.plans.filter((plan) => plan.done).length
+    return `${data.life.plans.length} 项（已完成 ${completed}）`
+  }
+  const seriesCount = (data: LocalAppData, kind: 'plan' | 'habit'): number => data.life.series.filter((series) => series.kind === kind).length
+  const occurrenceValue = (data: LocalAppData): string => {
+    const completed = data.life.occurrences.filter((item) => item.status === 'done').length
+    const skipped = data.life.occurrences.filter((item) => item.status === 'skipped').length
+    return `完成 ${completed} 次 · 跳过 ${skipped} 次`
+  }
+  const responseValue = (data: LocalAppData): string => {
+    const responses = data.life.reminderResponses
+    return `${responses.length} 次（稍后 ${responses.filter((item) => item.status === 'snoozed').length}、忽略 ${responses.filter((item) => item.status === 'dismissed').length}、打开 ${responses.filter((item) => item.status === 'opened').length}）`
+  }
+  const currentDataValue = currentData
+  const currentShoppingValue = currentShopping
+  const dataCategory = (
+    label: string,
+    introducedIn: number,
+    backupValue: string,
+    currentValue: string | undefined,
+  ): string => comparisonLine(label, version, introducedIn, backupValue, currentValue, backupValue)
+  const shoppingCategory = (
+    label: string,
+    backupValue: string,
+    currentValue: string | undefined,
+    restoredValue = backupValue,
+  ): string => comparisonLine(label, version, 3, backupValue, currentValue, restoredValue)
+  const lifeCategory = (
+    label: string,
+    backupValue: string,
+    currentValue: string | undefined,
+  ): string => comparisonLine(label, version, 4, backupValue, currentValue, backupValue)
+  const comparisonLines = [
+    ...(fileName ? [`备份文件：${fileName}`] : []),
+    `备份创建时间：${new Date(backup.exportedAt).toLocaleString('zh-CN')} · 格式 v${version}`,
+    '逐类对照：备份值 → 本机当前值 → 确认后的恢复结果',
+    dataCategory('每日目标', 1,
+      `${backupData.goals.waterMl} ml · 睡眠 ${backupData.goals.sleepMinutes} 分钟 · 运动 ${backupData.goals.workoutMinutes} 分钟`,
+      currentDataValue ? `${currentDataValue.goals.waterMl} ml · 睡眠 ${currentDataValue.goals.sleepMinutes} 分钟 · 运动 ${currentDataValue.goals.workoutMinutes} 分钟` : undefined),
+    ...(['water', 'sleep', 'workout'] as const).map((kind) => {
+      const label = kind === 'water' ? '饮水记录' : kind === 'sleep' ? '睡眠记录' : '运动记录'
+      return dataCategory(label, 2, countValue(entries(backupData, kind), '条'), currentDataValue ? countValue(entries(currentDataValue, kind), '条') : undefined)
+    }),
+    dataCategory('自炊餐次', 3, countValue(backupData.cookedMeals.length, '餐'), currentDataValue ? countValue(currentDataValue.cookedMeals.length, '餐') : undefined),
+    dataCategory('菜谱收藏', 3, countValue(backupData.favoriteRecipeIds.length, '道'), currentDataValue ? countValue(currentDataValue.favoriteRecipeIds.length, '道') : undefined),
+    lifeCategory('单次计划', plans(backupData), currentDataValue ? plans(currentDataValue) : undefined),
+    lifeCategory('重复计划', countValue(seriesCount(backupData, 'plan'), '项'), currentDataValue ? countValue(seriesCount(currentDataValue, 'plan'), '项') : undefined),
+    lifeCategory('自定义习惯', countValue(seriesCount(backupData, 'habit'), '项'), currentDataValue ? countValue(seriesCount(currentDataValue, 'habit'), '项') : undefined),
+    lifeCategory('重复计划/习惯执行', occurrenceValue(backupData), currentDataValue ? occurrenceValue(currentDataValue) : undefined),
+    lifeCategory('心情与精力短记', countValue(backupData.life.states.length, '天'), currentDataValue ? countValue(currentDataValue.life.states.length, '天') : undefined),
+    lifeCategory('提醒规则', `${backupData.life.reminders.filter((rule) => rule.enabled).length} 条启用 · 共 ${backupData.life.reminders.length} 条`, currentDataValue ? `${currentDataValue.life.reminders.filter((rule) => rule.enabled).length} 条启用 · 共 ${currentDataValue.life.reminders.length} 条` : undefined),
+    lifeCategory('提醒处理记录', responseValue(backupData), currentDataValue ? responseValue(currentDataValue) : undefined),
+    lifeCategory('烹饪续做', cookingLabel(backupData), currentDataValue ? cookingLabel(currentDataValue) : undefined),
+    dataCategory('主题偏好', 1, themeLabel(backupData.theme), currentDataValue ? themeLabel(currentDataValue.theme) : undefined),
+    dataCategory('首次使用引导', 1, backupData.welcomeSeen ? '已完成' : '未完成', currentDataValue ? (currentDataValue.welcomeSeen ? '已完成' : '未完成') : undefined),
+    shoppingCategory('公开菜谱选菜', countValue(backupShopping.publicSelections.length, '道'), currentShoppingValue ? countValue(currentShoppingValue.publicSelections.length, '道') : undefined),
+    shoppingCategory('个人菜谱引用', countValue(backupShopping.privateSelections.length, '道'), currentShoppingValue ? countValue(currentShoppingValue.privateSelections.length, '道') : undefined),
+    shoppingCategory('采购清单', shoppingListValue(backupShopping), currentShoppingValue ? shoppingListValue(currentShoppingValue) : undefined,
+      backupShopping.privateSelections.length ? '清空（含个人菜谱，需重新生成）' : shoppingListValue(backupShopping)),
+    shoppingCategory('已买标记', shoppingBoughtValue(backupShopping), currentShoppingValue ? shoppingBoughtValue(currentShoppingValue) : undefined,
+      backupShopping.privateSelections.length ? '清空（需重新生成清单后再核对）' : shoppingBoughtValue(backupShopping)),
+    shoppingCategory('采购生成状态', shoppingRefreshValue(backupShopping), currentShoppingValue ? shoppingRefreshValue(currentShoppingValue) : undefined),
+    '浏览器通知权限：备份未包含 → 本机浏览器管理 → 恢复后系统权限保留，系统通知需重新启用。',
+  ]
+  const lines = [
+    ...comparisonLines,
+    backupShopping.privateSelections.length
+      ? '个人菜谱采购仅保留菜谱 ID 与份数，不含私有配料或已买标记；恢复后请登录对应账号重新生成并核对。'
+      : '公开菜谱采购清单与已买状态可随备份恢复。',
+    '采购工作单会写入当前账号或游客空间；如需恢复账号采购单，请在该账号登录后执行恢复。',
+  ]
+  return lines.join('\n')
 }

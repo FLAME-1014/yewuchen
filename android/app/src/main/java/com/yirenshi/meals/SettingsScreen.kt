@@ -4,35 +4,45 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import java.io.IOException
-import java.io.ByteArrayOutputStream
-import java.io.InputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 internal fun SettingsScreen(
@@ -40,116 +50,371 @@ internal fun SettingsScreen(
     onBack: () -> Unit,
     onSignIn: () -> Unit,
     onLogout: () -> Unit,
+    onOpenPage: (AppPage) -> Unit,
+    onOpenRecipes: () -> Unit,
+    onOpenShopping: () -> Unit,
 ) {
-    var serviceAddress by rememberSaveable(viewModel.serviceAddress.value) { mutableStateOf(viewModel.serviceAddress.value) }
-    val restorePreview = viewModel.confirmedBackup.value
+    var pendingHealthImport by remember { mutableStateOf<List<HealthEntry>?>(null) }
+    when (viewModel.page.value) {
+        AppPage.SETTINGS_REMINDERS -> SettingsSubpage("提醒", { onOpenPage(AppPage.SETTINGS) }) { ReminderSettings() }
+        AppPage.SETTINGS_HEALTH -> SettingsSubpage("健康数据", { onOpenPage(AppPage.SETTINGS) }) {
+            DeviceHealthSettings { entries ->
+                pendingHealthImport = entries
+                viewModel.page.value = AppPage.SETTINGS_BACKUP
+            }
+        }
+        AppPage.SETTINGS_BACKUP -> BackupSettingsScreen(
+            viewModel,
+            pendingHealthImport,
+            onInitialHealthConsumed = { pendingHealthImport = null },
+            onBack = { onOpenPage(AppPage.SETTINGS) },
+        )
+        AppPage.SETTINGS_DATA -> SettingsSubpage("数据与同步", { onOpenPage(AppPage.SETTINGS) }) {
+            DataSyncSettings(viewModel)
+        }
+        AppPage.SETTINGS_PRIVACY -> SettingsSubpage("隐私与数据", { onOpenPage(AppPage.SETTINGS) }) {
+            PrivacySettings()
+        }
+        AppPage.SETTINGS_RULES -> SettingsSubpage("使用规则", { onOpenPage(AppPage.SETTINGS) }) {
+            UsageRules()
+        }
+        else -> SettingsRoot(viewModel, onBack, onSignIn, onLogout, onOpenPage, onOpenRecipes, onOpenShopping)
+    }
+}
+
+@Composable
+private fun SettingsRoot(
+    viewModel: MealsViewModel,
+    onBack: () -> Unit,
+    onSignIn: () -> Unit,
+    onLogout: () -> Unit,
+    onOpenPage: (AppPage) -> Unit,
+    onOpenRecipes: () -> Unit,
+    onOpenShopping: () -> Unit,
+) {
+    var logoutConfirm by rememberSaveable { mutableStateOf(false) }
+    val user = viewModel.authUser.value
+
+    SettingsSubpageScaffold(title = "设置", onBack = onBack) {
+        item { FeedbackBanner(viewModel.notice.value) { viewModel.notice.value = null } }
+        item { SettingsSection("账号") {
+            SettingsRow("账号与登录", user?.username ?: "未登录") {
+                if (user == null) onSignIn() else logoutConfirm = true
+            }
+            SettingsRow("我的菜谱", if (user == null) "登录后可用" else "${viewModel.privateRecipes.value.size} 道") {
+                if (user == null) onSignIn() else onOpenRecipes()
+            }
+        } }
+        item {
+            Text("记录只存本机；登录只同步自建菜谱与照片。", modifier = Modifier.padding(horizontal = 4.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item { SettingsSection("每日目标") {
+            GoalRow("饮水", "${viewModel.goals.value.waterMl / 1000.0} L", "0.5–5 L · 250 mL/步",
+                { viewModel.changeGoal("water", -250) }, { viewModel.changeGoal("water", 250) },
+                viewModel.goals.value.waterMl > 500, viewModel.goals.value.waterMl < 5_000)
+            GoalRow("睡眠", "${formatDuration(viewModel.goals.value.sleepMinutes)}", "4–12 小时 · 30 分钟/步",
+                { viewModel.changeGoal("sleep", -30) }, { viewModel.changeGoal("sleep", 30) },
+                viewModel.goals.value.sleepMinutes > 240, viewModel.goals.value.sleepMinutes < 720)
+            GoalRow("运动", "${viewModel.goals.value.workoutMinutes} 分钟", "10–120 分钟 · 5 分钟/步",
+                { viewModel.changeGoal("workout", -5) }, { viewModel.changeGoal("workout", 5) },
+                viewModel.goals.value.workoutMinutes > 10, viewModel.goals.value.workoutMinutes < 120)
+            Text("修改即保存到本机。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } }
+        item { SettingsSection("记录与计划") {
+            SettingsRow("生活计划", "${viewModel.life.value.plans.size + viewModel.life.value.series.size} 项") { onOpenPage(AppPage.TODAY) }
+            SettingsRow("购物清单", if (viewModel.life.value.basket.rows.isEmpty()) "查看" else "${viewModel.life.value.basket.rows.count { it.complete }}/${viewModel.life.value.basket.rows.size}") { onOpenShopping() }
+            SettingsRow("提醒", "管理时间与重复") { onOpenPage(AppPage.SETTINGS_REMINDERS) }
+            SettingsRow("健康数据", deviceHealthAccessSummary()) { onOpenPage(AppPage.SETTINGS_HEALTH) }
+        } }
+        item { SettingsSection("数据") {
+            SettingsRow("备份与迁移", "导出或恢复本机资料") { onOpenPage(AppPage.SETTINGS_BACKUP) }
+            SettingsRow("数据与同步", "仅本机") { onOpenPage(AppPage.SETTINGS_DATA) }
+        } }
+        item { SettingsSection("关于") {
+            SettingsRow("隐私与数据", "") { onOpenPage(AppPage.SETTINGS_PRIVACY) }
+            SettingsRow("使用规则", "") { onOpenPage(AppPage.SETTINGS_RULES) }
+            SettingsRow("版本", "1.0", enabled = false) {}
+        } }
+        item { androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = 8.dp)) }
+    }
+
+    if (logoutConfirm) ConfirmDialog(
+        title = "退出登录",
+        message = "退出只清除账号会话。每日目标仍保存在本机，私有菜谱保留在服务端。",
+        confirmText = "确认退出",
+        onConfirm = { logoutConfirm = false; onLogout() },
+        onDismiss = { logoutConfirm = false },
+        destructive = true,
+    )
+}
+
+@Composable
+private fun BackupSettingsScreen(
+    viewModel: MealsViewModel,
+    initialHealthEntries: List<HealthEntry>?,
+    onInitialHealthConsumed: () -> Unit,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var pendingExport by rememberSaveable { mutableStateOf<String?>(null) }
+    var fileDisplayName by rememberSaveable { mutableStateOf("") }
+    var fileModifiedAt by rememberSaveable { mutableStateOf<Long?>(null) }
+    var currentSnapshot by remember { mutableStateOf<HealthData?>(null) }
+    var reminderRulesSnapshot by remember { mutableStateOf<String?>(null) }
+    var currentReminderSnapshot by remember { mutableStateOf<String?>(null) }
+    var acknowledged by remember { mutableStateOf(false) }
+    var loading by rememberSaveable { mutableStateOf(false) }
+    val backup = viewModel.confirmedBackup.value
+    LaunchedEffect(initialHealthEntries) {
+        if (!initialHealthEntries.isNullOrEmpty()) viewModel.notice.value = AppNotice("已读取 ${initialHealthEntries.size} 条设备记录，请在下方迁移预览中确认导入。")
+    }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
             try {
-                val raw = viewModel.backupJson()
+                val raw = pendingExport ?: viewModel.backupJson()
                 withContext(Dispatchers.IO) {
                     val stream = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("无法创建备份文件")
                     stream.bufferedWriter(Charsets.UTF_8).use { it.write(raw) }
                 }
                 viewModel.notice.value = AppNotice("已导出贪狼化忌备份.json")
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                viewModel.notice.value = AppNotice("未能导出备份。${error.message.orEmpty()}", true)
-            }
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) { viewModel.notice.value = AppNotice("未能导出备份。${error.message.orEmpty()}", true) }
+            finally { pendingExport = null }
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            scope.launch {
-                try {
-                    val raw = withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(uri)?.use(::readHealthBackup)
-                            ?: throw IOException("无法读取所选文件")
-                    }
-                    viewModel.inspectBackup(raw)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    viewModel.notice.value = AppNotice("无法读取备份。${error.message.orEmpty()}", true)
+        if (uri != null) scope.launch {
+            loading = true
+            try {
+                val raw = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use(::readHealthBackup) ?: throw IOException("无法读取所选文件")
+                }
+                val inspected = viewModel.inspectBackup(raw)
+                if (inspected) {
+                    val metadata = backupMetadata(context, uri)
+                    fileDisplayName = metadata.first
+                    fileModifiedAt = metadata.second
+                    currentSnapshot = viewModel.snapshot()
+                    reminderRulesSnapshot = ReminderEngine.restoreStateSnapshot(context)
+                    currentReminderSnapshot = reminderRulesSnapshot
+                    acknowledged = false
+                }
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) { viewModel.notice.value = AppNotice("无法读取备份。${error.message.orEmpty()}", true) }
+            finally { loading = false }
+        }
+    }
+
+    SettingsSubpageScaffold(title = "备份与恢复", onBack = onBack) {
+        item { FeedbackBanner(viewModel.notice.value) { viewModel.notice.value = null } }
+        item { SettingsSection("本机备份") {
+            Text("完整备份包含每日目标、健康与生活记录、计划、收藏、采购进度和提醒。个人账号菜谱仍保存在服务端。",
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SettingsAction("导出备份文件", "保存一份当前本机资料") {
+                scope.launch {
+                    try {
+                        pendingExport = viewModel.backupJson()
+                        exportLauncher.launch("贪狼化忌备份.json")
+                    } catch (error: CancellationException) { throw error }
+                    catch (error: Exception) { viewModel.notice.value = AppNotice("无法创建备份。${error.message.orEmpty()}", true) }
                 }
             }
+            SettingsAction("从备份恢复", "选择文件并先查看覆盖范围", enabled = !loading) {
+                viewModel.confirmedBackup.value = null
+                currentSnapshot = null
+                reminderRulesSnapshot = null
+                currentReminderSnapshot = null
+                acknowledged = false
+                importLauncher.launch(arrayOf("application/json", "text/json", "application/octet-stream"))
+            }
+        } }
+        item { TransferSettings(viewModel, initialHealthEntries, onInitialHealthConsumed) }
+        item {
+            if (loading) LoadingOrMessage(true, "正在读取备份…")
         }
     }
 
+    LaunchedEffect(currentSnapshot, viewModel.snapshot()) {
+        if (currentSnapshot != null && currentSnapshot != viewModel.snapshot()) acknowledged = false
+    }
+
+    LaunchedEffect(backup, reminderRulesSnapshot) {
+        while (backup != null && reminderRulesSnapshot != null) {
+            currentReminderSnapshot = runCatching { ReminderEngine.restoreStateSnapshot(context) }.getOrNull()
+            if (currentReminderSnapshot != reminderRulesSnapshot) acknowledged = false
+            delay(1_000)
+        }
+    }
+
+    if (backup != null) {
+        val current = viewModel.snapshot()
+        val unchangedSincePreview = currentSnapshot == current && reminderRulesSnapshot != null && reminderRulesSnapshot == currentReminderSnapshot
+        val currentReminderCount = runCatching { ReminderEngine.validateBackup(ReminderEngine.exportRules(context)) }.getOrDefault(0)
+        val currentReminderSummary = runCatching { ReminderEngine.stateSummary(context) }.getOrNull()
+        val analysis = restoreAnalysis(backup, current, currentReminderCount, currentReminderSummary)
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelRestore(); acknowledged = false; currentSnapshot = null; reminderRulesSnapshot = null; currentReminderSnapshot = null },
+            title = { Text("覆盖本机资料？") },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("恢复会覆盖适用类别中的当前资料，且不可撤销。先导出本机资料可保留退路。")
+                    SettingsFactRow("备份文件", fileDisplayName.ifBlank { "所选备份" })
+                    SettingsFactRow("文件时间", fileModifiedAt?.let(::formatTimestamp) ?: "文件系统未提供时间")
+                    SettingsFactRow("备份内容", analysis.backupSummary)
+                    SettingsFactRow("当前本机", analysis.currentSummary)
+                    Text("恢复变化", style = MaterialTheme.typography.labelLarge)
+                    analysis.differenceSummary.lines().forEach { difference ->
+                        Text(difference, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(analysis.versionNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = acknowledged, onCheckedChange = { acknowledged = it })
+                        Text("我已了解恢复后不可撤销", modifier = Modifier.weight(1f))
+                    }
+                    if (!unchangedSincePreview) Text("预览后本机资料或提醒实例已变化，请重新选择备份并核对。", color = MaterialTheme.colorScheme.error)
+                    TextAction("先导出当前数据", {
+                        scope.launch {
+                            try {
+                                pendingExport = viewModel.backupJson()
+                                exportLauncher.launch("贪狼化忌备份-恢复前.json")
+                            } catch (error: CancellationException) { throw error }
+                            catch (error: Exception) { viewModel.notice.value = AppNotice("无法导出当前数据。${error.message.orEmpty()}", true) }
+                        }
+                    })
+                }
+            },
+            confirmButton = {
+                TextAction("覆盖并恢复", {
+                    if (acknowledged && unchangedSincePreview) {
+                        viewModel.confirmRestore(
+                            acknowledgedIrreversible = true,
+                            previewSnapshot = currentSnapshot,
+                            reminderRulesSnapshot = reminderRulesSnapshot,
+                        )
+                        acknowledged = false
+                        currentSnapshot = null
+                        reminderRulesSnapshot = null
+                        currentReminderSnapshot = null
+                    }
+                }, enabled = acknowledged && unchangedSincePreview && !loading)
+            },
+            dismissButton = {
+                TextAction("取消", {
+                    viewModel.cancelRestore()
+                    acknowledged = false
+                    currentSnapshot = null
+                    reminderRulesSnapshot = null
+                    currentReminderSnapshot = null
+                })
+            },
+        )
+    }
+}
+
+@Composable
+private fun DataSyncSettings(viewModel: MealsViewModel) {
+    var serviceAddress by rememberSaveable(viewModel.serviceAddress.value) { mutableStateOf(viewModel.serviceAddress.value) }
+    var resetGoals by rememberSaveable { mutableStateOf(false) }
+    SettingsSection("数据与同步") {
+        Text("每日目标、健康记录、生活计划与状态保存在本机。登录只同步自建菜谱和照片。",
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(serviceAddress, { serviceAddress = it }, modifier = Modifier.fillMaxWidth(),
+            label = { Text("服务地址") }, placeholder = { Text("http://192.168.1.10:3001") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), singleLine = true)
+        PrimaryAction("保存服务地址", {
+            if (viewModel.saveServiceAddress(serviceAddress)) serviceAddress = viewModel.serviceAddress.value
+        })
+        SettingsRow("恢复默认目标", "2 L / 8 h / 30 min") { resetGoals = true }
+        Text("服务地址变更会清除当前账号会话；请使用局域网地址连接开发机。",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (resetGoals) AlertDialog(
+        onDismissRequest = { resetGoals = false },
+        title = { Text("恢复默认目标？") },
+        text = { Text("饮水将设为 2 L，睡眠设为 8 小时，运动设为 30 分钟。") },
+        confirmButton = { TextAction("恢复默认", { resetGoals = false; viewModel.resetGoals() }) },
+        dismissButton = { TextAction("取消", { resetGoals = false }) },
+    )
+}
+
+@Composable
+private fun PrivacySettings() {
+    SettingsSection("隐私与数据") {
+        Text("健康记录、生活计划、每日目标、心情和短记只保存在这台设备。")
+        Text("登录后仅个人菜谱与照片保存在账号中。退出登录不会删除本机记录或服务端菜谱。")
+        Text("设备健康数据只在用户授权后读取，并在导入前展示预览。")
+    }
+}
+
+@Composable
+private fun UsageRules() {
+    SettingsSection("使用规则") {
+        Text("饮水和运动按日累计。每个起床日期保留一条睡眠记录，时长相差超过 30 分钟时需确认覆盖。")
+        Text("重复计划按星期生成单次安排。完成、跳过和改期只影响对应日期，已有历史会保留。")
+        Text("恢复备份会覆盖文件中包含的本机类别，确认后不能撤销。")
+    }
+}
+
+@Composable
+private fun SettingsSubpage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    SettingsSubpageScaffold(title, onBack) { item { content() } }
+}
+
+@Composable
+private fun SettingsSubpageScaffold(title: String, onBack: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().imePadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { AppHeader("设置", "目标、账号与本机备份") }
-        item { FeedbackBanner(viewModel.notice.value) { viewModel.notice.value = null } }
         item {
-            SectionTitle("账号")
-            ContentCard {
-                val user = viewModel.authUser.value
-                Text(if (user == null) "未登录" else "账号 ${user.username}", style = MaterialTheme.typography.titleMedium)
-                Text("${if (user == null) "登录后" else "已登录"}可保存自己的菜谱与照片。健康目标始终只存本机。", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (user == null) SecondaryAction("登录或注册", onSignIn)
-                else SecondaryAction("退出登录", onLogout)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextAction("返回", onBack)
+                Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 8.dp))
             }
         }
-        item {
-            SectionTitle("同步服务地址")
-            ContentCard {
-                Text("登录和个人菜谱使用此地址；离线公共菜谱无需联网。", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(
-                    serviceAddress,
-                    { serviceAddress = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("后端地址") },
-                    placeholder = { Text("http://192.168.1.10:3001") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    singleLine = true,
-                )
-                PrimaryAction("保存服务地址", { if (viewModel.saveServiceAddress(serviceAddress)) serviceAddress = viewModel.serviceAddress.value })
-            }
-        }
-        item {
-            SectionTitle("每日目标")
-            ContentCard {
-                GoalRow("饮水目标", "${viewModel.goals.value.waterMl} mL", "500–5000 mL · 每次 250 mL", onDecrease = { viewModel.changeGoal("water", -250) }, onIncrease = { viewModel.changeGoal("water", 250) }, decreaseEnabled = viewModel.goals.value.waterMl > 500, increaseEnabled = viewModel.goals.value.waterMl < 5_000)
-                GoalRow("睡眠目标", formatDuration(viewModel.goals.value.sleepMinutes), "240–720 分钟 · 每次 30 分钟", onDecrease = { viewModel.changeGoal("sleep", -30) }, onIncrease = { viewModel.changeGoal("sleep", 30) }, decreaseEnabled = viewModel.goals.value.sleepMinutes > 240, increaseEnabled = viewModel.goals.value.sleepMinutes < 720)
-                GoalRow("运动目标", "${viewModel.goals.value.workoutMinutes} 分钟", "10–120 分钟 · 每次 5 分钟", onDecrease = { viewModel.changeGoal("workout", -5) }, onIncrease = { viewModel.changeGoal("workout", 5) }, decreaseEnabled = viewModel.goals.value.workoutMinutes > 10, increaseEnabled = viewModel.goals.value.workoutMinutes < 120)
-                TextAction("恢复默认目标", viewModel::resetGoals)
-                Text("修改即保存到本机。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        item {
-            SectionTitle("备份与恢复")
-            ContentCard {
-                Text("包含目标、健康与生活记录、计划、收藏、采购和做菜进度。", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                PrimaryAction("导出备份文件", { exportLauncher.launch("贪狼化忌备份.json") })
-                SecondaryAction("从备份恢复", { importLauncher.launch(arrayOf("application/json", "text/json", "application/octet-stream")) })
-            }
-        }
-        item { TransferSettings(viewModel) }
-        item { ReminderSettings() }
-        item {
-            SectionTitle("规则")
-            ContentCard {
-                Text("饮水和运动按日累计。每个起床日期保留一条睡眠记录，时长相差超过 30 分钟时需确认覆盖。")
-            }
-        }
-        item { SecondaryAction("返回", onBack, modifier = Modifier.fillMaxWidth()) }
+        content()
     }
+}
 
-    restorePreview?.let { preview ->
-        ConfirmDialog(
-            title = "确认整体恢复",
-            message = preview.summary,
-            confirmText = "确认恢复",
-            onConfirm = viewModel::confirmRestore,
-            onDismiss = viewModel::cancelRestore,
-            destructive = true,
-        )
+@Composable
+private fun SettingsSection(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, modifier = Modifier.padding(start = 2.dp, top = 4.dp),
+            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ContentCard(content)
+    }
+}
+
+@Composable
+private fun SettingsFactRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, modifier = Modifier.weight(0.8f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, modifier = Modifier.weight(1.2f))
+    }
+}
+
+@Composable
+private fun SettingsRow(title: String, value: String = "", enabled: Boolean = true, onClick: () -> Unit) {
+    TextAction(
+        if (value.isBlank()) title else "$title　$value　›",
+        onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun SettingsAction(title: String, detail: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Column {
+        SettingsRow(title, "›", enabled, onClick)
+        Text(detail, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -164,7 +429,7 @@ private fun GoalRow(
     increaseEnabled: Boolean,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.bodyLarge)
                 Text(range, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -176,7 +441,128 @@ private fun GoalRow(
     }
 }
 
+private data class RestoreAnalysis(val backupSummary: String, val currentSummary: String, val differenceSummary: String, val versionNote: String)
+
+private fun restoreAnalysis(
+    backup: HealthBackup,
+    current: HealthData,
+    currentReminderCount: Int,
+    currentReminderSummary: ReminderStateSummary?,
+): RestoreAnalysis {
+    val backedEntries = backup.entries
+    val backupLife = backup.life
+    val backupEntryCount = backedEntries?.size
+    val currentEntryCount = current.entries.size
+    val backupPlanCount = backupLife?.plans?.size
+    val currentPlanCount = current.life.plans.size
+    val backupSeriesCount = backupLife?.series?.size
+    val currentSeriesCount = current.life.series.size
+    val backupStateCount = backupLife?.states?.size
+    val currentStateCount = current.life.states.size
+    val backupMealCount = backupLife?.meals?.size
+    val currentMealCount = current.life.meals.size
+    val backupFavorites = backupLife?.favorites?.size
+    val currentFavorites = current.life.favorites.size
+    val backupGroceryRows = backupLife?.basket?.rows?.size
+    val currentGroceryRows = current.life.basket.rows.size
+    val backupReminders = backup.reminderRules?.let(ReminderEngine::validateBackup)
+    val facts = listOfNotNull(
+        "饮水 ${backup.goals.waterMl} mL",
+        "睡眠 ${backup.goals.sleepMinutes} 分钟（${formatDuration(backup.goals.sleepMinutes)}）",
+        "运动 ${backup.goals.workoutMinutes} 分钟",
+        backupEntryCount?.let { "健康记录 $it 条" },
+        backupPlanCount?.let { "计划 $it 项" },
+        backupSeriesCount?.let { "重复事项 $it 个 · 完成/跳过 ${backupLife?.occurrences?.size ?: 0} 次" },
+        backupStateCount?.let { "状态短记 $it 天" },
+        backupMealCount?.let { "自炊 $it 餐" },
+        backupFavorites?.let { "收藏 $it 道" },
+        backupGroceryRows?.let { "采购食材 $it 种" },
+        backup.reminderRules?.let {
+            val rules = currentReminderSummary
+            val reminderState = if (rules == null) "提醒状态不可读" else
+                "${rules.enabledRules} 条启用，${rules.pendingInstances} 个待触发，${rules.snoozedInstances} 个稍后，${rules.postedNotifications} 条通知"
+            "提醒规则 $backupReminders 条（恢复后全部暂停） · 本机 $reminderState"
+        },
+    )
+    val currentFacts = listOfNotNull(
+        "饮水 ${current.goals.waterMl} mL",
+        "睡眠 ${current.goals.sleepMinutes} 分钟（${formatDuration(current.goals.sleepMinutes)}）",
+        "运动 ${current.goals.workoutMinutes} 分钟",
+        "$currentEntryCount 条健康记录",
+        "$currentPlanCount 项计划",
+        "$currentSeriesCount 个重复事项 · ${current.life.occurrences.size} 次完成/跳过",
+        "${currentStateCount} 天状态短记",
+        "$currentMealCount 餐",
+        "$currentFavorites 道收藏",
+        "${currentGroceryRows} 种采购食材",
+        currentReminderSummary?.let {
+            "提醒规则 ${it.rules} 条（${it.enabledRules} 条启用），${it.pendingInstances} 个待触发，${it.snoozedInstances} 个稍后，${it.postedNotifications} 条通知"
+        } ?: "$currentReminderCount 条提醒，实例状态不可读",
+    )
+    val differences = listOf(
+        "饮水 ${backup.goals.waterMl} mL → ${current.goals.waterMl} mL；恢复后 ${backup.goals.waterMl} mL",
+        "睡眠 ${backup.goals.sleepMinutes} 分钟 → ${current.goals.sleepMinutes} 分钟；恢复后 ${backup.goals.sleepMinutes} 分钟",
+        "运动 ${backup.goals.workoutMinutes} 分钟 → ${current.goals.workoutMinutes} 分钟；恢复后 ${backup.goals.workoutMinutes} 分钟",
+        "健康记录 ${backupEntryCount?.toString() ?: "未包含"} → $currentEntryCount；恢复后 ${backupEntryCount?.toString() ?: "保留本机 $currentEntryCount 条"}",
+        "单次计划 ${backupPlanCount?.toString() ?: "未包含"} → $currentPlanCount；恢复后 ${backupPlanCount?.toString() ?: "保留本机 $currentPlanCount 项"}",
+        "重复计划 ${backupSeriesCount?.toString() ?: "未包含"} → $currentSeriesCount；恢复后 ${backupSeriesCount?.toString() ?: "保留本机 $currentSeriesCount 项"}",
+        "发生记录 ${backupLife?.occurrences?.size?.toString() ?: "未包含"} → ${current.life.occurrences.size}；恢复后 ${backupLife?.occurrences?.size?.toString() ?: "保留本机 ${current.life.occurrences.size} 项"}",
+        "状态短记 ${backupStateCount?.toString() ?: "未包含"} → $currentStateCount；恢复后 ${backupStateCount?.toString() ?: "保留本机 $currentStateCount 天"}",
+        "自炊餐次 ${backupMealCount?.toString() ?: "未包含"} → $currentMealCount；恢复后 ${backupMealCount?.toString() ?: "保留本机 $currentMealCount 餐"}",
+        "收藏 ${backupFavorites?.toString() ?: "未包含"} → $currentFavorites；恢复后 ${backupFavorites?.toString() ?: "保留本机 $currentFavorites 道"}",
+        "采购食材 ${backupGroceryRows?.toString() ?: "未包含"} → $currentGroceryRows；恢复后 ${backupGroceryRows?.toString() ?: "保留本机 $currentGroceryRows 项"}",
+        "提醒 ${backupReminders?.let { "备份 $it 条规则" } ?: "备份未包含"} → 本机 ${currentReminderSummary?.rules ?: currentReminderCount} 条规则；恢复后 ${backupReminders?.let { "$it 条全部暂停并清除稍后/通知实例" } ?: "保留本机规则及实例"}",
+        if (backup.life == null) "公开/个人菜份数及做菜进度未包含 → 保留本机现值；旧版恢复后保留本机"
+        else "公开菜份数 ${backupLife?.basket?.publicPicks?.values?.sum() ?: 0} → ${current.life.basket.publicPicks.values.sum()}；恢复后 ${backupLife?.basket?.publicPicks?.values?.sum() ?: 0} · 个人菜份数 ${backupLife?.basket?.privatePicks?.values?.sum() ?: 0} → ${current.life.basket.privatePicks.values.sum()}；恢复后 ${backupLife?.basket?.privatePicks?.values?.sum() ?: 0} · 做菜进度 ${if (backupLife?.kitchen == null) "无" else "有"} → ${if (current.life.kitchen == null) "无" else "有"}；恢复后 ${if (backupLife?.kitchen == null) "清除" else "按备份"}",
+    )
+    val notes = buildList {
+        if (backup.entries == null) add("旧版目标备份只恢复目标，其余健康记录保留本机。")
+        if (backup.life == null) add("文件未包含的计划、收藏、采购和做菜进度保留本机。")
+        if (backup.reminderRules == null) add("文件未包含的提醒保留本机。")
+        add("个人账号菜谱与照片不包含在本机备份中。")
+    }.joinToString(" ")
+    return RestoreAnalysis(
+        backupSummary = facts.joinToString(" · "),
+        currentSummary = currentFacts.joinToString(" · "),
+        differenceSummary = differences.joinToString("\n"),
+        versionNote = notes,
+    )
+}
+
+@Composable
+private fun deviceHealthAccessSummary(): String {
+    val context = LocalContext.current
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return "仅文件导入"
+    val granted = DEVICE_HEALTH_PERMISSIONS.count {
+        androidx.core.content.ContextCompat.checkSelfPermission(context, it) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
+    return when {
+        granted == DEVICE_HEALTH_PERMISSIONS.size -> "已授权读取"
+        granted > 0 -> "部分授权"
+        else -> "未授权"
+    }
+}
+
 private fun formatDuration(minutes: Int): String = "${minutes / 60} 小时 ${minutes % 60} 分钟"
+
+private fun backupMetadata(context: android.content.Context, uri: android.net.Uri): Pair<String, Long?> {
+    val result = runCatching {
+        context.contentResolver.query(uri,
+            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { cursor ->
+            if (!cursor.moveToFirst()) null else {
+                val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                val modifiedIndex = cursor.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                (if (nameIndex >= 0) cursor.getString(nameIndex) else null) to
+                    (if (modifiedIndex >= 0 && !cursor.isNull(modifiedIndex)) cursor.getLong(modifiedIndex) else null)
+            }
+        }
+    }.getOrNull()
+    return (result?.first?.takeIf(String::isNotBlank) ?: "所选备份") to result?.second
+}
+
+private fun formatTimestamp(epochMillis: Long): String = runCatching {
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(epochMillis))
+}.getOrDefault("文件时间未知")
 
 internal fun readHealthBackup(input: InputStream): String {
     val bytes = ByteArrayOutputStream()

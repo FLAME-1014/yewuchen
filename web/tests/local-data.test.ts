@@ -113,6 +113,68 @@ test('keeps only private recipe references in a backup and marks shopping for re
   assert.match(localBackupSummary(parsed), /重新生成并核对/)
 })
 
+test('shows each current backup category as backup to local value to restore result', () => {
+  const backupData = {
+    ...defaultLocalData(),
+    entries: [{ id: 'water-backup', kind: 'water' as const, day: '2026-12-09', amount: 250, start: '', end: '', label: '' }],
+    cookedMeals: [{ id: 'meal-backup', day: '2026-12-09', mealSlot: 'dinner' as const, recipeId: 'tomato-egg', recipeName: '番茄炒蛋', completedAt: '2026-12-09T12:00:00.000Z' }],
+    favoriteRecipeIds: ['tomato-egg'],
+  }
+  const backup = createLocalBackup(backupData)
+  const current = { ...defaultLocalData(), goals: { waterMl: 2250, sleepMinutes: 510, workoutMinutes: 35 } }
+  const summary = localBackupSummary(backup, current, emptyShoppingState())
+
+  assert.match(summary, /每日目标：备份 2000 ml · 睡眠 480 分钟 · 运动 30 分钟 → 本机当前 2250 ml · 睡眠 510 分钟 · 运动 35 分钟 → 恢复后 2000 ml · 睡眠 480 分钟 · 运动 30 分钟/)
+  assert.match(summary, /饮水记录：备份 1 条 → 本机当前 0 条 → 恢复后 1 条/)
+  assert.match(summary, /睡眠记录：备份 0 条 → 本机当前 0 条 → 恢复后 0 条/)
+  assert.match(summary, /运动记录：备份 0 条 → 本机当前 0 条 → 恢复后 0 条/)
+  assert.match(summary, /自炊餐次：备份 1 餐 → 本机当前 0 餐 → 恢复后 1 餐/)
+  assert.match(summary, /菜谱收藏：备份 1 道 → 本机当前 0 道 → 恢复后 1 道/)
+  assert.match(summary, /单次计划：备份 0 项（已完成 0） → 本机当前 0 项（已完成 0） → 恢复后 0 项（已完成 0）/)
+  assert.match(summary, /重复计划：备份 0 项 → 本机当前 0 项 → 恢复后 0 项/)
+  assert.match(summary, /自定义习惯：备份 0 项 → 本机当前 0 项 → 恢复后 0 项/)
+  assert.match(summary, /重复计划\/习惯执行：备份 完成 0 次 · 跳过 0 次 → 本机当前 完成 0 次 · 跳过 0 次 → 恢复后 完成 0 次 · 跳过 0 次/)
+  assert.match(summary, /心情与精力短记：备份 0 天 → 本机当前 0 天 → 恢复后 0 天/)
+  assert.match(summary, /提醒规则：备份 0 条启用 · 共 0 条 → 本机当前 0 条启用 · 共 0 条 → 恢复后 0 条启用 · 共 0 条/)
+  assert.match(summary, /提醒处理记录：备份 0 次（稍后 0、忽略 0、打开 0） → 本机当前 0 次（稍后 0、忽略 0、打开 0） → 恢复后 0 次（稍后 0、忽略 0、打开 0）/)
+  assert.match(summary, /烹饪续做：备份 无续做 → 本机当前 无续做 → 恢复后 无续做/)
+  assert.match(summary, /公开菜谱选菜：备份 0 道 → 本机当前 0 道 → 恢复后 0 道/)
+  assert.match(summary, /个人菜谱引用：备份 0 道 → 本机当前 0 道 → 恢复后 0 道/)
+  assert.match(summary, /采购清单：备份 0 项 → 本机当前 0 项 → 恢复后 0 项/)
+  assert.match(summary, /已买标记：备份 0 项 → 本机当前 0 项 → 恢复后 0 项/)
+  assert.match(summary, /采购生成状态：备份 可直接使用 → 本机当前 可直接使用 → 恢复后 可直接使用/)
+  assert.match(summary, /主题偏好：备份 跟随系统 → 本机当前 跟随系统 → 恢复后 跟随系统/)
+  assert.match(summary, /首次使用引导：备份 未完成 → 本机当前 未完成 → 恢复后 未完成/)
+  assert.match(summary, /浏览器通知权限：备份未包含 → 本机浏览器管理 → 恢复后系统权限保留，系统通知需重新启用/)
+})
+
+test('states legacy categories were absent and will be restored empty', () => {
+  const backup = parseLocalBackup(JSON.stringify({
+    kind: 'yirenshi-web-local-backup',
+    version: 1,
+    exportedAt: '2026-12-09T12:00:00.000Z',
+    data: {
+      version: 1,
+      welcomeSeen: true,
+      theme: 'light',
+      goals: { waterMl: 2000, sleepMinutes: 480, workoutMinutes: 30 },
+    },
+  }))
+  const current = {
+    ...defaultLocalData(),
+    entries: [{ id: 'water-current', kind: 'water' as const, day: '2026-12-09', amount: 250, start: '', end: '', label: '' }],
+    cookedMeals: [{ id: 'meal-current', day: '2026-12-09', mealSlot: 'dinner' as const, recipeId: 'tomato-egg', recipeName: '番茄炒蛋', completedAt: '2026-12-09T12:00:00.000Z' }],
+    favoriteRecipeIds: ['tomato-egg'],
+  }
+  const summary = localBackupSummary(backup, current, emptyShoppingState())
+
+  assert.match(summary, /饮水记录：备份 v1 未包含 → 本机当前 1 条 → 恢复后清空（旧版未包含）/)
+  assert.match(summary, /自炊餐次：备份 v1 未包含 → 本机当前 1 餐 → 恢复后清空（旧版未包含）/)
+  assert.match(summary, /菜谱收藏：备份 v1 未包含 → 本机当前 1 道 → 恢复后清空（旧版未包含）/)
+  assert.match(summary, /提醒规则：备份 v1 未包含 → 本机当前 0 条 → 恢复后清空（旧版未包含）/)
+  assert.match(summary, /公开菜谱选菜：备份 v1 未包含 → 本机当前 0 道 → 恢复后清空（旧版未包含）/)
+})
+
 test('reads version 1 backups and initializes their health journal empty', () => {
   const backup = {
     kind: 'yirenshi-web-local-backup',

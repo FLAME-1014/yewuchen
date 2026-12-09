@@ -25,7 +25,7 @@ class PrivateRecipeRepository(
             transport.request("GET", "/my/recipes", requiresBearer = true, expectedSessionRevision = revision),
         )
         val rows = JSONObject(response.body).getJSONArray("recipes")
-        List(rows.length()) { index -> parsePrivateRecipe(rows.getJSONObject(index)) }
+        return List(rows.length()) { index -> parsePrivateRecipe(rows.getJSONObject(index)) }
     }
 
     suspend fun get(recipeId: String): PrivateRecipe = withCapturedSession { revision ->

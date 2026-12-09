@@ -57,6 +57,22 @@ internal data class ReminderRow(
 
 @Serializable private data class ReminderDisk(val rows: List<ReminderRow>)
 @Serializable private data class ReminderBackup(val version: Int, val rules: List<ReminderRule>)
+@Serializable private data class ReminderRestoreRow(
+    val rule: ReminderRule,
+    val next: Long,
+    val occurrenceDay: String,
+    val token: String,
+    val snooze: Long,
+    val posted: Boolean,
+)
+@Serializable private data class ReminderRestoreSnapshot(val rows: List<ReminderRestoreRow>)
+internal data class ReminderStateSummary(
+    val rules: Int,
+    val enabledRules: Int,
+    val pendingInstances: Int,
+    val snoozedInstances: Int,
+    val postedNotifications: Int,
+)
 
 internal object ReminderEngine {
     const val EXTRA_KIND = "com.yirenshi.meals.reminder.KIND"
@@ -168,6 +184,24 @@ internal object ReminderEngine {
     fun exportRules(context: Context): String = journalJson.encodeToString(ReminderBackup.serializer(),
         ReminderBackup(1, rows(context).map { it.rule }))
 
+    @Synchronized fun restoreStateSnapshot(context: Context): String = journalJson.encodeToString(
+        ReminderRestoreSnapshot.serializer(),
+        ReminderRestoreSnapshot(rows(context).map {
+            ReminderRestoreRow(it.rule, it.next, it.occurrenceDay, it.token, it.snooze, it.posted)
+        }),
+    )
+
+    @Synchronized fun stateSummary(context: Context): ReminderStateSummary {
+        val current = rows(context)
+        return ReminderStateSummary(
+            rules = current.size,
+            enabledRules = current.count { it.rule.enabled },
+            pendingInstances = current.count { it.token.isNotEmpty() },
+            snoozedInstances = current.count { it.snooze > 0 },
+            postedNotifications = current.count { it.posted },
+        )
+    }
+
     private fun decodeBackup(raw: String): List<ReminderRule> {
         require(raw.length <= 128 * 1024) { "提醒备份过大" }
         val backup = journalJson.decodeFromString(ReminderBackup.serializer(), raw)
@@ -178,14 +212,21 @@ internal object ReminderEngine {
 
     fun validateBackup(raw: String): Int = decodeBackup(raw).size
 
-    @Synchronized fun restoreWithJournal(context: Context, raw: String, saveJournal: () -> Unit) {
-        val restored = decodeBackup(raw).map { fresh(it.copy(enabled = false)) }
+    @Synchronized fun restoreWithJournal(
+        context: Context,
+        raw: String?,
+        expectedRulesSnapshot: String,
+        saveJournal: () -> Unit,
+    ) {
+        check(restoreStateSnapshot(context) == expectedRulesSnapshot) { "提醒规则或待处理提醒在预览后已变化，请重新选择备份并核对" }
         val old = rows(context)
+        val restored = raw?.let { encoded -> decodeBackup(encoded).map { fresh(it.copy(enabled = false)) } } ?: old
         write(context, restored)
         try { saveJournal() } catch (failure: Exception) {
             write(context, old)
             throw failure
         }
+        if (raw == null) return
         old.forEach { runCatching { ReminderPlatform.cancel(context, it.rule.id) } }
     }
 }

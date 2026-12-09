@@ -2,10 +2,9 @@ import { Warm } from '../data/WarmTheme';
 import { PageBack } from '../components/PageBack';
 import { bundledRecipes, MealDetail } from '../data/Catalog';
 import { common } from '@kit.AbilityKit';
-import { chooseJournal, exportJournal, loadJournal, saveJournal } from '../data/JournalFile';
-import { Journal, HabitEntry, MealPlan, CookingCard, WeekPlan, backupSummary, newJournal, dayKey, shiftDay, validDay, validEntry, sleepMinutes, uniqueId } from '../model/Journal';
+import { loadJournal, saveJournal } from '../data/JournalFile';
+import { Journal, HabitEntry, MealPlan, CookingCard, WeekPlan, newJournal, dayKey, shiftDay, validDay, validEntry, sleepMinutes, uniqueId } from '../model/Journal';
 
-import { reconcileReminders } from '../data/LifeReminderService';
 
 interface DayHistoryRoute { historyDay?: string; reminderKind?: string; }
 
@@ -24,7 +23,6 @@ struct Today {
   @State startClock: string = '23:00';
   @State endClock: string = '07:00';
   @State formDay: string = '';
-  @State pending: Journal | undefined = undefined;
   @State cup: number = 250;
   private catalog: MealDetail[] = [];
   private previousPage: string = 'today';
@@ -93,20 +91,12 @@ struct Today {
       meals: this.data.meals, favorites: this.data.favorites, plans: this.data.plans };
     if (this.write(next)) { this.page = this.previousPage; this.message = '已删除'; }
   }
-  private async documents(restore: boolean): Promise<void> {
-    this.message = ''; this.pending = undefined;
-    try {
-      if (restore) { this.pending = await chooseJournal(this.context()); }
-      else if (await exportJournal(this.context(),this.data)) { this.message = '已导出备份'; }
-    } catch { this.message = restore ? '无法读取备份，原数据已保留' : '未能导出备份'; }
-  }
-  private go(target: string): void { this.page = target; this.message = ''; this.pending = undefined; }
+  private go(target: string): void { this.page = target; this.message = ''; }
   private meal(id: string, intent: string = ''): void {
     this.getUIContext().getRouter().pushUrl({ url: 'pages/Index', params: { mealId: id, intent: intent } });
   }
   private back(): void {
     if (this.page === 'form' || this.page === 'delete') { this.go(this.previousPage); }
-    else if (this.page === 'backup') { this.go('history'); }
     else if (this.page === 'history' && this.fromRecap) { this.getUIContext().getRouter().back(); }
     else { this.go('today'); this.day = dayKey(new Date()); }
   }
@@ -262,21 +252,6 @@ struct Today {
     Button('保存记录',{type:ButtonType.Normal}).backgroundColor(Warm.action).fontColor(Warm.onAction).borderRadius(14).width('100%').id('save-entry').onClick(() => { this.saveForm(); })
     if (this.editing.length > 0) { Button('删除记录',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).onClick(() => { this.go('delete'); }) }
   }
-  @Builder
-  backupPage() {
-    Text(backupSummary(this.data))
-    Button('导出备份文件',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).width('100%').onClick(() => { this.documents(false); })
-    Button('选择备份文件',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).width('100%').onClick(() => { this.documents(true); })
-    if (this.pending) {
-      Text('将整体替换本机资料').fontSize(20)
-      Text(backupSummary(this.pending))
-      Button('确认整体恢复',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).onClick(() => {
-        if (this.pending && this.write(this.pending)) { this.pending = undefined; this.message = '已恢复备份';
-          reconcileReminders(this.context()).catch((): void => { this.message = '已恢复，系统提醒请在设置中重新核对'; }); }
-      })
-      Button('取消恢复',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).onClick(() => { this.pending = undefined; })
-    }
-  }
   build() {
     Column({space:12}) {
       if (this.page === 'today') { Text(this.dateCaption()).fontSize(14).fontColor(Warm.muted) }
@@ -291,7 +266,7 @@ struct Today {
         }
         .width('100%')
       }
-      Text(this.page === 'today' ? '今天' : this.page === 'water' ? '喝水快记' : this.page === 'history' ? '历史记录' : this.page === 'backup' ? '备份与恢复' :
+      Text(this.page === 'today' ? '今天' : this.page === 'water' ? '喝水快记' : this.page === 'history' ? '历史记录' :
         this.page === 'delete' ? '删除这条记录？' : this.entryKind === 'water' ? '饮水记录' : this.entryKind === 'sport' ? '运动记录' : '睡眠记录')
         .fontWeight(FontWeight.Bold).fontSize(this.page === 'today' ? 44 : 31).fontColor(Warm.ink)
       Scroll() {
@@ -308,9 +283,9 @@ struct Today {
             }
             Text(this.day)
             this.diaryRows()
-            Button('备份与恢复',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).onClick(() => { this.go('backup'); })
+            Button('备份与恢复',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).onClick(() => {
+              this.getUIContext().getRouter().pushUrl({ url: 'pages/Settings', params: { section: 'backup' } }); })
           } else if (this.page === 'form') { this.entryForm() }
-          else if (this.page === 'backup') { this.backupPage() }
           else if (this.page === 'delete') {
             Button('确认删除',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).onClick(() => { this.deleteEntry(); })
             Button('取消',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).onClick(() => { this.go('form'); })

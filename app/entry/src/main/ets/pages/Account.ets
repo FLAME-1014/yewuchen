@@ -7,6 +7,7 @@ struct Account {
   @State accountMode: string = 'login';
   @State username: string = '';
   @State password: string = '';
+  @State inviteCode: string = '';
   @State confirmPassword: string = '';
   @State notice: string = '';
   @State focusKey: string = '';
@@ -80,6 +81,7 @@ struct Account {
   private switchMode(): void {
     if (this.submitBusy) { return; }
     this.accountMode = this.accountMode === 'register' ? 'login' : 'register';
+    this.inviteCode = '';
     this.password = '';
     this.confirmPassword = '';
     this.focusKey = '';
@@ -150,11 +152,12 @@ struct Account {
     const name: string = this.username.trim();
     try {
       if (this.accountMode === 'register') {
-        await accountRepository.register(name, this.password);
+        await accountRepository.register(name, this.password, this.inviteCode);
       } else {
         await accountRepository.login(name, this.password);
       }
       this.username = '';
+      this.inviteCode = '';
       this.password = '';
       this.confirmPassword = '';
       this.focusKey = '';
@@ -166,6 +169,7 @@ struct Account {
       const message: string = this.readableError(raw);
       let field: string = '';
       if (message === '用户名已被占用') { field = 'username'; }
+      if (message.includes('邀请码')) { field = 'invite'; }
       if (message === '用户名或密码不正确') {
         field = 'password';
         this.password = '';
@@ -372,6 +376,11 @@ struct Account {
       this.passwordField()
       if (this.accountMode === 'register') {
         this.confirmField()
+        Text('邀请码（如需）').width('100%').fontSize(14).fontColor($r('app.color.v3_ink'))
+        TextInput({ text: this.inviteCode, placeholder: '邀请制服务请填写邀请码' }).height(46).width('100%')
+          .backgroundColor($r('app.color.v3_surface')).fontColor($r('app.color.v3_ink'))
+          .border({ width: this.fieldBorderWidth('invite'), color: this.fieldBorderColor('invite') })
+          .onChange((value: string): void => { this.inviteCode = value; this.clearNotice(); })
       }
       this.noticeSlot()
       this.primaryButton()

@@ -329,40 +329,64 @@ export class LifeUI {
   private renderReminderSettings(): void {
     const container = root('life-reminder-settings')
     const permission = el('p', '', 'privacy-note')
-    permission.textContent = !('Notification' in window) ? '此浏览器不支持通知，使用页内提醒。' :
-      `浏览器通知：${Notification.permission === 'granted' ? '已授权' : Notification.permission === 'denied' ? '已拒绝，可在浏览器设置中修改' : '尚未授权'}。当前${this.permissionReady && Notification.permission === 'granted' ? '页内与浏览器通知' : '页内提醒'}生效。`
-    const list = el('div', '', 'life-agenda-list')
+    const supported = 'Notification' in window
+    const permissionState: NotificationPermission | 'unsupported' = supported ? Notification.permission : 'unsupported'
+    permission.textContent = permissionState === 'unsupported' ? '此浏览器不支持浏览器通知，页内提醒仍可用。' :
+      permissionState === 'denied' ? '浏览器通知权限已拒绝；如需开启，请在浏览器站点设置中允许。页内提醒仍可用。' :
+        permissionState === 'granted' ? `浏览器通知权限已允许；本页系统通知${this.permissionReady ? '已开启' : '当前关闭'}，页内提醒继续生效。` :
+          '浏览器通知权限尚未请求；启用后浏览器会询问。页内提醒仍可用。'
+    permission.setAttribute('role', 'status')
+    const list = el('div', '', 'reminder-settings-list')
     for (const rule of this.host.get().life.reminders) {
-      const row = el('div', '', 'life-agenda-row')
-      row.append(el('strong', `${this.reminderLabel(rule)} · ${rule.time} · 周${rule.weekdays.map((day) => '一二三四五六日'[day - 1]).join('、')}`),
-        button(rule.enabled ? '停用' : '启用', () => {
-          this.closeRuleNotifications(rule.id)
-          this.change((life) => ({ ...life, reminders: life.reminders.map((row) => row.id === rule.id ? { ...row, enabled: !row.enabled, revision: uid() } : row),
-            reminderResponses: life.reminderResponses.filter((row) => row.ruleId !== rule.id) }))
-          this.renderSettings(); this.checkReminders()
-        }, 'text-button'), button('编辑', () => this.reminderForm(rule), 'text-button'), button('删除', () => {
-          this.closeRuleNotifications(rule.id)
-          this.change((life) => ({ ...life, reminders: life.reminders.filter((row) => row.id !== rule.id), reminderResponses: life.reminderResponses.filter((row) => row.ruleId !== rule.id) }))
-          this.renderSettings(); this.checkReminders()
-        }, 'text-button danger-text'))
+      const row = el('div', '', 'reminder-settings-row')
+      const edit = button('', () => this.reminderForm(rule), 'reminder-edit-trigger')
+      edit.setAttribute('aria-label', `编辑${this.reminderLabel(rule)}提醒时间与重复`)
+      const copy = el('span', '', 'reminder-edit-copy')
+      copy.append(el('strong', this.reminderLabel(rule)), el('small', `${rule.time} · ${rule.weekdays.map((day) => `周${'一二三四五六日'[day - 1]}`).join('、')} · ${rule.enabled ? '已启用' : '已暂停'}`))
+      edit.append(copy, el('span', '›', 'reminder-row-chevron'))
+      const toggle = button('', () => {
+        this.closeRuleNotifications(rule.id)
+        const changed = this.change((life) => ({ ...life,
+          reminders: life.reminders.map((item) => item.id === rule.id ? { ...item, enabled: !item.enabled, revision: uid() } : item),
+          reminderResponses: life.reminderResponses.filter((response) => response.ruleId !== rule.id),
+        }))
+        if (changed) { this.renderReminderSettings(); this.checkReminders() }
+        else this.renderReminderSettings()
+      }, 'reminder-switch')
+      toggle.setAttribute('role', 'switch')
+      toggle.setAttribute('aria-checked', String(rule.enabled))
+      toggle.setAttribute('aria-label', `${this.reminderLabel(rule)}提醒`)
+      toggle.append(el('span', '', `reminder-switch-track${rule.enabled ? ' is-on' : ''}`))
+      row.append(edit, toggle)
       list.append(row)
     }
+    const permissionAction = button(
+      permissionState === 'unsupported' ? '浏览器不支持' : permissionState === 'denied' ? '浏览器已拒绝' :
+        permissionState === 'granted' && this.permissionReady ? '关闭系统通知' :
+          permissionState === 'granted' ? '启用已授权通知' : '启用浏览器通知',
+      () => {
+        if (!supported || permissionState === 'denied') return
+        if (this.permissionReady && permissionState === 'granted') {
+          this.permissionReady = false
+          for (const notification of this.activeNotifications.values()) notification.close()
+          this.activeNotifications.clear()
+          this.renderReminderSettings()
+          return
+        }
+        void Notification.requestPermission().then((result) => {
+          this.permissionReady = result === 'granted'
+          this.visibleReminders.clear(); this.renderReminderSettings(); this.checkReminders()
+        }).catch(() => { this.permissionReady = false; this.renderReminderSettings() })
+      }, 'secondary-button')
+    permissionAction.disabled = !supported || permissionState === 'denied'
+    permissionAction.setAttribute('aria-pressed', String(this.permissionReady && permissionState === 'granted'))
+    const editor = el('div'); editor.id = 'life-reminder-editor'
     container.replaceChildren(el('h2', '提醒时间与频率'),
-      el('p', '页面打开时检查提醒。关闭页面、浏览器暂停或设备休眠后不能保证送达；重新打开只补今天未处理的提醒。稍后为 10 分钟。', 'privacy-note'),
-      permission, button('启用本设备浏览器通知', () => {
-        if (!('Notification' in window)) { this.message = '此浏览器仅支持页内提醒。'; return }
-        void Notification.requestPermission().then((result) => { this.permissionReady = result === 'granted'; this.visibleReminders.clear(); this.renderReminderSettings(); this.checkReminders() })
-          .catch(() => { this.permissionReady = false; this.renderReminderSettings() })
-      }), button('仅使用页内提醒', () => {
-        this.permissionReady = false
-        for (const notification of this.activeNotifications.values()) notification.close()
-        this.activeNotifications.clear(); this.renderReminderSettings()
-      }, 'text-button'), list, button('新增提醒', () => this.reminderForm(), 'primary-button'))
-    const editor = el('div'); editor.id = 'life-reminder-editor'; container.append(editor)
-    container.append(el('p', this.message, 'status-line'))
+      el('p', '点每条提醒编辑时间与重复；独立开关只暂停这一条。页面关闭、浏览器暂停或设备休眠时不能保证送达，重新打开只补今天未处理的提醒。稍后为 10 分钟。', 'privacy-note'),
+      permission, permissionAction, list, button('新增提醒', () => this.reminderForm(), 'primary-button'), editor, el('p', this.message, 'status-line'))
   }
   private reminderForm(rule?: ReminderRule): void {
-    const form = el('form', '', 'settings-panel')
+    const form = el('form', '', 'settings-panel reminder-editor')
     const kind = select([['water', '喝水'], ['workout', '活动'], ['sleep', '准备睡觉']], rule?.kind ?? 'water')
     const time = input('time', rule?.time ?? '09:00', true)
     const days = el('fieldset', '', 'choice-field'); days.append(el('legend', '重复日'))
@@ -372,18 +396,29 @@ export class LifeUI {
     })
     const status = el('p', '', 'status-line'); status.setAttribute('role', 'status')
     const save = el('button', '保存提醒', 'primary-button'); save.type = 'submit'
-    form.append(field('提醒内容', kind), field('当地时间', time), days, status, save, button('取消', () => root('life-reminder-editor').replaceChildren(), 'text-button'))
+    form.append(el('h3', rule ? `编辑${this.reminderLabel(rule)}提醒` : '新增提醒'), field('提醒内容', kind), field('当地时间', time), days, status, save,
+      button('取消', () => root('life-reminder-editor').replaceChildren(), 'text-button'))
+    if (rule) form.append(button('删除这条提醒', () => {
+      if (!window.confirm(`确认删除${this.reminderLabel(rule)}提醒吗？`)) return
+      this.closeRuleNotifications(rule.id)
+      if (this.change((life) => ({ ...life,
+        reminders: life.reminders.filter((item) => item.id !== rule.id),
+        reminderResponses: life.reminderResponses.filter((response) => response.ruleId !== rule.id),
+      }))) { this.message = '提醒已删除。'; this.renderReminderSettings(); this.checkReminders() }
+      else status.textContent = this.message
+    }, 'text-button danger-text'))
     form.addEventListener('submit', (event) => {
       event.preventDefault(); if (!form.reportValidity()) return
       const weekdays = checks.filter((check) => check.checked).map((check) => Number(check.value))
       if (!weekdays.length) { status.textContent = '请至少选择一天。'; return }
-      const next: ReminderRule = { id: rule?.id ?? uid(), kind: kind.value as ReminderRule['kind'], time: time.value, weekdays, enabled: true, revision: uid() }
-      if (this.change((life) => ({ ...life, reminders: [...life.reminders.filter((row) => row.id !== next.id), next],
-        reminderResponses: life.reminderResponses.filter((row) => row.ruleId !== next.id) }))) {
-        this.closeRuleNotifications(next.id); this.renderSettings(); this.checkReminders()
+      const next: ReminderRule = { id: rule?.id ?? uid(), kind: kind.value as ReminderRule['kind'], time: time.value, weekdays, enabled: rule?.enabled ?? true, revision: uid() }
+      if (this.change((life) => ({ ...life, reminders: [...life.reminders.filter((item) => item.id !== next.id), next],
+        reminderResponses: life.reminderResponses.filter((response) => response.ruleId !== next.id) }))) {
+        this.closeRuleNotifications(next.id); this.message = '提醒已保存。'; this.renderReminderSettings(); this.checkReminders()
       } else status.textContent = this.message
     })
     root('life-reminder-editor').replaceChildren(form)
+    kind.focus()
   }
   private reminderLabel(rule: ReminderRule): string { return rule.kind === 'water' ? '喝水' : rule.kind === 'workout' ? '活动一下' : '准备睡觉' }
   private closeRuleNotifications(id: string): void {

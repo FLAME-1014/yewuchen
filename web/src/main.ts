@@ -117,6 +117,10 @@ let shoppingRequestRevision = 0
 let editingRecipeId: string | null = null
 let editingSource: RecipeSource | null = null
 let selectedBackup: LocalBackup | null = null
+let selectedBackupName = ''
+let restorePreviewSnapshot = ''
+let backupReadEpoch = 0
+type SettingsPage = 'root' | 'account' | 'goals' | 'reminders' | 'backup' | 'data' | 'about'
 let healthEditorKind: HealthKind | null = null
 let healthEditorEntryId: string | null = null
 let pendingSleepConfirmation: HealthEntryDraft | null = null
@@ -135,9 +139,29 @@ const photoUrls = new Map<string, string>()
 const welcomePhoto = required<HTMLImageElement>('#welcome-photo')
 welcomePhoto.src = new URL('./assets/dish-tomato-egg.jpg', import.meta.url).href
 
+function settingsSnapshot(): string {
+  return JSON.stringify({ localData, shoppingOwner, shoppingState })
+}
+
+function clearRestorePreview(close = true): void {
+  backupReadEpoch += 1
+  selectedBackup = null
+  selectedBackupName = ''
+  restorePreviewSnapshot = ''
+  const check = required<HTMLInputElement>('#restore-confirm-check')
+  check.checked = false
+  required<HTMLButtonElement>('#confirm-restore').disabled = true
+  required<HTMLElement>('#restore-summary').textContent = ''
+  required<HTMLElement>('#restore-export-status').textContent = ''
+  if (close) {
+    const dialog = required<HTMLDialogElement>('#restore-dialog')
+    if (dialog.open) dialog.close()
+  }
+}
+
 const lifeUI = new LifeUI({
   get: () => localData,
-  commit: (next) => { saveLocalData(next); localData = next; renderGoals(); renderHealthToday(); renderHealthStats() },
+  commit: (next) => { saveLocalData(next); localData = next; renderGoals(); renderHealthToday(); renderHealthStats(); renderSettingsSummaries() },
   history: (day) => { selectedTodayDay = day; go('today') },
   record: (kind) => { selectedTodayDay = todayKey(); go('today', true); openHealthEditor(kind) },
   weekly: () => go('weekly'),
@@ -155,6 +179,10 @@ function applyTheme(): void {
   document.documentElement.dataset.theme = theme
   themeToggle.textContent = theme === 'dark' ? '浅色' : '深色'
   themeMeta.content = theme === 'dark' ? '#0c1016' : '#f1f3f5'
+  const summary = document.getElementById('settings-theme-summary')
+  if (summary) summary.textContent = `当前${theme === 'dark' ? '深色' : '浅色'} · 点击切换`
+  const settingsToggle = document.getElementById('settings-theme-action')
+  if (settingsToggle instanceof HTMLButtonElement) settingsToggle.setAttribute('aria-label', `切换为${theme === 'dark' ? '浅色' : '深色'}主题`)
 }
 
 function toast(message: string): void {
@@ -187,8 +215,10 @@ function updateAccountUi(): void {
   accountChip.textContent = session?.user.username ?? '未登录'
   const settingsCopy = required<HTMLElement>('#settings-account-copy')
   settingsCopy.textContent = session
-    ? `${session.user.username} · 会话有效至 ${new Date(session.expiresAt).toLocaleDateString('zh-CN')}`
+    ? `${session.user.username} · 登录有效至 ${new Date(session.expiresAt).toLocaleDateString('zh-CN')}`
     : '未登录 · 登录后可以保存自己的菜谱'
+  required<HTMLElement>('#settings-account-status').textContent = session
+    ? `${session.user.username} · 登录有效至 ${new Date(session.expiresAt).toLocaleDateString('zh-CN')}` : '未登录'
   required<HTMLElement>('#auth-server-value').textContent = getApiBaseUrl()
   required<HTMLInputElement>('#api-base-url').value = getApiBaseUrl()
   required<HTMLElement>('#offline-note').hidden = !authConnectionUnavailable
@@ -197,6 +227,11 @@ function updateAccountUi(): void {
 function renderRoute(route: Route): void {
   closeHealthEditor()
   for (const [name, screen] of screens) screen.hidden = name !== route
+  if (route !== 'settings') {
+    clearRestorePreview()
+    const goalDialog = document.getElementById('goal-reset-dialog')
+    if (goalDialog instanceof HTMLDialogElement && goalDialog.open) goalDialog.close()
+  }
   appHeader.hidden = route === 'welcome' || route === 'auth'
   document.querySelectorAll<HTMLButtonElement>('[data-route]').forEach((button) => {
     if (button.closest('.app-nav')) {
@@ -218,6 +253,66 @@ function renderRoute(route: Route): void {
   window.scrollTo({ top: 0, behavior: 'auto' })
 }
 
+const settingsPageIds: Record<SettingsPage, string> = {
+  root: 'settings-root', account: 'settings-page-account', goals: 'settings-page-goals',
+  reminders: 'settings-page-reminders', backup: 'settings-page-backup', data: 'settings-page-data', about: 'settings-page-about',
+}
+
+function renderSettingsSummaries(): void {
+  const session = currentSession()
+  const life = localData.life
+  required<HTMLElement>('#settings-my-recipes-summary').textContent = session ? '登录后可查看、编辑与分享' : '登录后可用 · 点按前往登录'
+  required<HTMLElement>('#settings-plans-summary').textContent = `单次 ${life.plans.length} 项 · 重复计划与习惯 ${life.series.length} 项`
+  const bought = shoppingState.items.filter((item) => shoppingState.boughtKeys.includes(shoppingItemKey(item))).length
+  required<HTMLElement>('#settings-shopping-summary').textContent = shoppingState.items.length
+    ? `已买 ${bought}/${shoppingState.items.length} 项` : '查看当前采购清单'
+  const enabledReminders = life.reminders.filter((rule) => rule.enabled).length
+  required<HTMLElement>('#settings-reminders-summary').textContent = `${enabledReminders} 条启用 · 共 ${life.reminders.length} 条`
+}
+
+function showSettingsPage(page: SettingsPage): void {
+  clearRestorePreview()
+  for (const [name, id] of Object.entries(settingsPageIds) as Array<[SettingsPage, string]>) {
+    required<HTMLElement>(`#${id}`).hidden = name !== page
+  }
+  if (page === 'account') updateAccountUi()
+  if (page === 'goals') renderGoals()
+  if (page === 'reminders' || page === 'data') lifeUI.renderSettings()
+  renderSettingsSummaries()
+  const heading = required<HTMLElement>(`#${settingsPageIds[page]} h1`)
+  heading.tabIndex = -1
+  heading.focus({ preventScroll: true })
+  window.scrollTo({ top: 0, behavior: 'auto' })
+}
+
+const settingsScreen = required<HTMLElement>('#screen-settings')
+settingsScreen.addEventListener('click', (event) => {
+  const target = event.target
+  if (!(target instanceof Element)) return
+  const open = target.closest<HTMLElement>('[data-settings-open]')
+  const requestedPage = open?.dataset.settingsOpen as SettingsPage | undefined
+  if (requestedPage && requestedPage in settingsPageIds) { showSettingsPage(requestedPage); return }
+  if (target.closest('[data-settings-back]')) { showSettingsPage('root'); return }
+  const destination = target.closest<HTMLElement>('[data-settings-destination]')?.dataset.settingsDestination
+  if (destination && routes.includes(destination as Route)) { go(destination as Route); return }
+})
+
+required<HTMLButtonElement>('#settings-my-recipes').addEventListener('click', () => {
+  if (!currentSession()) { go('auth'); return }
+  recipeTab = 'private'
+  go('recipes')
+})
+
+function toggleTheme(): void {
+  const previous = localData
+  localData = { ...localData, theme: resolvedTheme() === 'dark' ? 'light' : 'dark' }
+  try {
+    saveLocalData(localData)
+    applyTheme()
+    renderSettingsSummaries()
+  } catch (error) { localData = previous; required<HTMLElement>('#settings-status').textContent = errorMessage(error) }
+}
+
 document.addEventListener('click', (event) => {
   const target = event.target
   if (!(target instanceof Element)) return
@@ -237,18 +332,17 @@ required('#auth-skip').addEventListener('click', () => {
   saveLocalData(localData)
   go('today')
 })
-required('#auth-settings').addEventListener('click', () => go('settings'))
-required('#auth-offline-settings').addEventListener('click', () => {
-  go('settings')
+function openDataSettings(): void {
+  go('settings', true)
+  showSettingsPage('data')
   required<HTMLInputElement>('#api-base-url').focus()
-})
+}
+required('#auth-settings').addEventListener('click', openDataSettings)
+required('#auth-offline-settings').addEventListener('click', openDataSettings)
 required('#auth-enter').addEventListener('click', () => go('today'))
 accountChip.addEventListener('click', () => go('settings'))
-themeToggle.addEventListener('click', () => {
-  localData = { ...localData, theme: resolvedTheme() === 'dark' ? 'light' : 'dark' }
-  saveLocalData(localData)
-  applyTheme()
-})
+themeToggle.addEventListener('click', toggleTheme)
+required<HTMLButtonElement>('#settings-theme-action').addEventListener('click', toggleTheme)
 window.addEventListener('hashchange', () => renderRoute(routeFromHash() ?? 'today'))
 
 const authForm = required<HTMLFormElement>('#auth-form')
@@ -256,6 +350,8 @@ const authTitle = required<HTMLElement>('#auth-title')
 const authSubtitle = required<HTMLElement>('#auth-subtitle')
 const authUsername = required<HTMLInputElement>('#auth-username')
 const authPassword = required<HTMLInputElement>('#auth-password')
+const authInvite = required<HTMLInputElement>('#auth-invite')
+const authInviteField = required<HTMLElement>('#auth-invite-field')
 const authConfirm = required<HTMLInputElement>('#auth-confirm')
 const authConfirmField = required<HTMLElement>('#auth-confirm-field')
 const authError = required<HTMLElement>('#auth-error')
@@ -276,11 +372,13 @@ function setAuthMode(mode: AuthMode): void {
     : '登录后可以保存自己的菜谱和照片；每日目标仍只存本机。'
   authSubmitLabel.textContent = registering ? '注册并登录' : '登录'
   authConfirmField.hidden = !registering
+  authInviteField.hidden = !registering
   authConfirm.required = registering
   authPassword.autocomplete = registering ? 'new-password' : 'current-password'
   if (!registering) {
     authConfirm.value = ''
     authConfirm.setCustomValidity('')
+    authInvite.value = ''
   }
   authError.hidden = true
 }
@@ -298,6 +396,7 @@ function setAuthBusy(busy: boolean): void {
   authUsername.disabled = busy
   authPassword.disabled = busy
   authConfirm.disabled = busy
+  authInvite.disabled = busy
   required<HTMLButtonElement>('#auth-mode-login').disabled = busy
   required<HTMLButtonElement>('#auth-mode-register').disabled = busy
   const offlineSettings = document.querySelector<HTMLButtonElement>('#auth-offline-settings')
@@ -356,13 +455,14 @@ authForm.addEventListener('submit', async (event) => {
   authError.hidden = true
   renderAuth()
   try {
-    if (authMode === 'register') await registerAccount(authUsername.value, authPassword.value)
+    if (authMode === 'register') await registerAccount(authUsername.value, authPassword.value, authInvite.value.trim())
     else await loginAccount(authUsername.value, authPassword.value)
     localData = { ...localData, welcomeSeen: true }
     saveLocalData(localData)
     authExpired = false
     authConnectionUnavailable = false
     authPassword.value = ''
+    authInvite.value = ''
     authConfirm.value = ''
     activityEpoch += 1
     updateAccountUi()
@@ -397,6 +497,7 @@ async function signOut(statusTarget: HTMLElement): Promise<void> {
   renderAuth()
   renderPrivateRecipes()
   renderShoppingSelections()
+  renderSettingsSummaries()
   statusTarget.textContent = message
   if (statusTarget === authError) statusTarget.hidden = false
 }
@@ -812,35 +913,54 @@ document.querySelectorAll<HTMLButtonElement>('[data-goal-step]').forEach((button
     if (!config) return
     const current = localData.goals[config.key]
     const next = Math.min(config.max, Math.max(config.min, current + Number(button.dataset.delta)))
+    const previous = localData
     localData = { ...localData, goals: { ...localData.goals, [config.key]: next } }
     try {
       saveLocalData(localData)
       renderGoals()
+      renderSettingsSummaries()
       renderHealthToday()
       toast('目标已保存')
     } catch (error) {
+      localData = previous
       required<HTMLElement>('#settings-status').textContent = errorMessage(error)
     }
   })
 })
 
-required('#reset-goals').addEventListener('click', () => {
-  localData = resetGoals(localData)
+const goalResetDialog = required<HTMLDialogElement>('#goal-reset-dialog')
+required<HTMLButtonElement>('#reset-goals').addEventListener('click', () => {
+  required<HTMLElement>('#goal-reset-status').textContent = ''
+  goalResetDialog.showModal()
+})
+required<HTMLButtonElement>('#cancel-goal-reset').addEventListener('click', () => goalResetDialog.close())
+goalResetDialog.addEventListener('cancel', () => { /* Native Escape closes this confirmation. */ })
+required<HTMLButtonElement>('#confirm-goal-reset').addEventListener('click', () => {
+  const previous = localData
+  const next = resetGoals(localData)
   try {
-    saveLocalData(localData)
+    saveLocalData(next)
+    localData = next
     renderGoals()
+    renderSettingsSummaries()
     renderHealthToday()
-    toast('已恢复默认目标')
+    goalResetDialog.close()
+    required<HTMLElement>('#settings-status').textContent = '默认目标已恢复：饮水 2 L、睡眠 8 小时、运动 30 分钟。'
   } catch (error) {
-    required<HTMLElement>('#settings-status').textContent = errorMessage(error)
+    localData = previous
+    required<HTMLElement>('#goal-reset-status').textContent = errorMessage(error)
   }
+})
+goalResetDialog.addEventListener('close', () => {
+  if (!screens.get('settings')?.hidden && !required<HTMLElement>('#settings-page-goals').hidden) showSettingsPage('root')
 })
 
 function renderSettings(): void {
   updateAccountUi()
   renderGoals()
   required<HTMLElement>('#logout-panel').hidden = true
-  required<HTMLElement>('#restore-panel').hidden = selectedBackup === null
+  renderSettingsSummaries()
+  showSettingsPage('root')
 }
 
 required('#settings-account').addEventListener('click', () => {
@@ -872,6 +992,7 @@ required<HTMLFormElement>('#api-form').addEventListener('submit', (event) => {
     updateAccountUi()
     renderPrivateRecipes()
     renderShoppingSelections()
+    renderSettingsSummaries()
     status.textContent = before && !after
       ? `服务地址已更新为 ${saved}。旧地址的登录状态已清除。`
       : `服务地址已更新为 ${saved}。`
@@ -880,8 +1001,7 @@ required<HTMLFormElement>('#api-form').addEventListener('submit', (event) => {
   }
 })
 
-required('#export-backup').addEventListener('click', () => {
-  const status = required<HTMLElement>('#settings-status')
+function exportLocalBackup(status: HTMLElement): boolean {
   try {
     const backup = createLocalBackup(localData, shoppingState)
     const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
@@ -893,49 +1013,83 @@ required('#export-backup').addEventListener('click', () => {
     link.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 0)
     status.textContent = '已导出「贪狼化忌备份.json」。'
+    return true
   } catch (error) {
     status.textContent = errorMessage(error)
+    return false
   }
+}
+
+required('#export-backup').addEventListener('click', () => exportLocalBackup(required<HTMLElement>('#settings-status')))
+
+const restoreDialog = required<HTMLDialogElement>('#restore-dialog')
+const restoreConfirmCheck = required<HTMLInputElement>('#restore-confirm-check')
+const restoreConfirmButton = required<HTMLButtonElement>('#confirm-restore')
+const restoreSummary = required<HTMLElement>('#restore-summary')
+const backupInput = required<HTMLInputElement>('#backup-file')
+required('#pick-backup').addEventListener('click', () => {
+  clearRestorePreview()
+  backupInput.value = ''
+  backupInput.click()
+})
+restoreConfirmCheck.addEventListener('change', () => { restoreConfirmButton.disabled = !restoreConfirmCheck.checked })
+restoreDialog.addEventListener('cancel', () => clearRestorePreview(false))
+restoreDialog.addEventListener('close', () => {
+  if (!restoreDialog.open) clearRestorePreview(false)
 })
 
-required('#pick-backup').addEventListener('click', () => required<HTMLInputElement>('#backup-file').click())
+function refreshRestorePreview(message = ''): void {
+  if (!selectedBackup) return
+  restorePreviewSnapshot = settingsSnapshot()
+  restoreConfirmCheck.checked = false
+  restoreConfirmButton.disabled = true
+  restoreSummary.textContent = `${localBackupSummary(selectedBackup, localData, shoppingState, selectedBackupName)}${message ? `\n\n${message}` : ''}`
+}
+
 required<HTMLInputElement>('#backup-file').addEventListener('change', async (event) => {
   const input = event.currentTarget
   if (!(input instanceof HTMLInputElement) || !input.files?.[0]) return
+  clearRestorePreview()
+  const revision = backupReadEpoch
   const file = input.files[0]
   const status = required<HTMLElement>('#settings-status')
-  selectedBackup = null
-  required<HTMLElement>('#restore-panel').hidden = true
   try {
     if (file.size <= 0 || file.size > 2 * 1024 * 1024) throw new Error('备份文件须大于 0 且不超过 2 MiB。')
     const parsed = parseLocalBackup(await file.text())
+    if (revision !== backupReadEpoch || required<HTMLElement>('#screen-settings').hidden) return
     selectedBackup = parsed
-    required<HTMLElement>('#restore-summary').textContent = `已选择：${file.name}\n${localBackupSummary(parsed)}`
-    required<HTMLElement>('#restore-panel').hidden = false
-    status.textContent = '备份已校验，请核对摘要后确认恢复。'
+    selectedBackupName = file.name
+    refreshRestorePreview()
+    restoreDialog.showModal()
+    status.textContent = '备份已校验，请比较文件内容与本机当前资料。'
   } catch (error) {
-    status.textContent = errorMessage(error)
+    if (revision === backupReadEpoch) status.textContent = errorMessage(error)
   } finally {
     input.value = ''
   }
 })
 required('#cancel-restore').addEventListener('click', () => {
-  selectedBackup = null
-  required<HTMLElement>('#restore-panel').hidden = true
+  clearRestorePreview()
   required<HTMLElement>('#settings-status').textContent = '已取消恢复，本地资料没有改变。'
+})
+required<HTMLButtonElement>('#restore-export-current').addEventListener('click', () => {
+  exportLocalBackup(required<HTMLElement>('#restore-export-status'))
 })
 required('#confirm-restore').addEventListener('click', () => {
   const status = required<HTMLElement>('#settings-status')
-  if (!selectedBackup) return
+  if (!selectedBackup || !restoreConfirmCheck.checked) return
+  if (restorePreviewSnapshot !== settingsSnapshot()) {
+    refreshRestorePreview('预览后本机资料发生变化，摘要已更新。请再次核对并勾选确认。')
+    return
+  }
+  const confirmedBackup = selectedBackup
   const previousLocalData = localData
   const previousShoppingState = shoppingState
   try {
-    saveLocalData(selectedBackup.data)
-    saveShoppingState(shoppingOwner, selectedBackup.shopping)
-    localData = selectedBackup.data
-    shoppingState = selectedBackup.shopping
-    selectedBackup = null
-    required<HTMLElement>('#restore-panel').hidden = true
+    saveLocalData(confirmedBackup.data)
+    saveShoppingState(shoppingOwner, confirmedBackup.shopping)
+    localData = confirmedBackup.data
+    shoppingState = confirmedBackup.shopping
     applyTheme()
     renderGoals()
     renderHealthToday()
@@ -944,15 +1098,25 @@ required('#confirm-restore').addEventListener('click', () => {
     renderShoppingSelections()
     renderPublicRecipes()
     renderCookSession()
-    status.textContent = '已整体恢复本机目标、健康记录、自炊餐次、收藏、计划、习惯、状态短记、提醒、续做、采购工作状态与主题偏好。'
+    renderSettingsSummaries()
+    shoppingRequestRevision += 1
+    healthUndoEntries = null
+    toastNode.hidden = true
+    clearRestorePreview()
+    status.textContent = '已整体恢复备份中的目标、健康记录、自炊餐次、收藏、计划、习惯、状态短记、提醒、续做、采购工作状态和主题。'
   } catch (error) {
+    localData = previousLocalData
+    shoppingState = previousShoppingState
     try {
       saveLocalData(previousLocalData)
       saveShoppingState(shoppingOwner, previousShoppingState)
     } catch {
       // Keep the original failure visible; the in-memory state remains unchanged.
     }
+    restoreConfirmCheck.checked = false
+    restoreConfirmButton.disabled = true
     status.textContent = errorMessage(error)
+    required<HTMLElement>('#restore-export-status').textContent = errorMessage(error)
   }
 })
 

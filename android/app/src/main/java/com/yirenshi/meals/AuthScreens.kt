@@ -21,11 +21,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -41,7 +44,7 @@ internal fun AuthScreen(
     loading: Boolean,
     notice: AppNotice?,
     serviceAddress: String,
-    onAuthenticate: (String, String, Boolean) -> Unit,
+    onAuthenticate: (String, String, Boolean, String?) -> Unit,
     onSkip: () -> Unit,
     onDismissNotice: () -> Unit,
     onSettings: () -> Unit,
@@ -49,7 +52,9 @@ internal fun AuthScreen(
     var registering by rememberSaveable { mutableStateOf(false) }
     var username by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    var inviteCode by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
+    val inviteFocus = remember { FocusRequester() }
     val usernameValid = username.matches(Regex("^[A-Za-z0-9_.-]{3,32}$"))
     val passwordValid = password.length in 8..128
 
@@ -76,8 +81,8 @@ internal fun AuthScreen(
             )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (registering) SecondaryAction("登录", { registering = false; password = "" }, Modifier.weight(1f))
-            else PrimaryAction("登录", { registering = false }, modifier = Modifier.weight(1f))
+            if (registering) SecondaryAction("登录", { registering = false; password = ""; inviteCode = "" }, Modifier.weight(1f))
+            else PrimaryAction("登录", { registering = false; inviteCode = "" }, modifier = Modifier.weight(1f))
             if (registering) PrimaryAction("注册", { registering = true }, modifier = Modifier.weight(1f))
             else SecondaryAction("注册", { registering = true; password = "" }, Modifier.weight(1f))
         }
@@ -101,19 +106,30 @@ internal fun AuthScreen(
             singleLine = true,
             isError = password.isNotEmpty() && !passwordValid,
             visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = {
-                focus.clearFocus()
-                if (usernameValid && passwordValid && serviceAddress.isNotBlank() && !loading) {
-                    onAuthenticate(username, password, registering)
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (registering) ImeAction.Next else ImeAction.Done),
+            keyboardActions = KeyboardActions(onNext = { inviteFocus.requestFocus() }, onDone = {
+                if (!registering) {
+                    focus.clearFocus()
+                    if (usernameValid && passwordValid && serviceAddress.isNotBlank() && !loading) onAuthenticate(username, password, false, null)
                 }
             }),
         )
+        if (registering) {
+            OutlinedTextField(
+                value = inviteCode,
+                onValueChange = { if (it.length <= 128) inviteCode = it },
+                modifier = Modifier.fillMaxWidth().focusRequester(inviteFocus),
+                label = { Text("邀请码（可选）") },
+                supportingText = { Text("开放注册时可留空；内测邀请码仅在注册时提交。") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
+            )
+        }
         PrimaryAction(
             if (loading) "正在${if (registering) "注册" else "登录"}…" else if (registering) "注册并登录" else "登录",
             onClick = {
                 focus.clearFocus()
-                onAuthenticate(username, password, registering)
+                onAuthenticate(username, password, registering, inviteCode.trim().takeIf { registering && it.isNotEmpty() })
             },
             enabled = !loading && usernameValid && passwordValid && serviceAddress.isNotBlank(),
         )

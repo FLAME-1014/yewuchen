@@ -101,7 +101,11 @@ internal fun MealsApp(viewModel: MealsViewModel) {
             AppPage.AUTH -> viewModel.enterApp()
             AppPage.STARTING -> viewModel.cancelSavedSessionCheck()
             AppPage.AUTH_DONE -> viewModel.enterAfterAuthentication()
-            AppPage.SETTINGS -> viewModel.page.value = if (showingSettingsFromAuth) AppPage.AUTH else AppPage.TODAY
+            AppPage.SETTINGS, AppPage.SETTINGS_REMINDERS, AppPage.SETTINGS_HEALTH, AppPage.SETTINGS_BACKUP,
+            AppPage.SETTINGS_DATA, AppPage.SETTINGS_PRIVACY, AppPage.SETTINGS_RULES ->
+                viewModel.page.value = if (viewModel.page.value == AppPage.SETTINGS) {
+                    if (showingSettingsFromAuth) AppPage.AUTH else AppPage.TODAY
+                } else AppPage.SETTINGS
             AppPage.RECIPE_EDITOR -> viewModel.closeRecipeEditor()
             AppPage.HEALTH_HISTORY -> viewModel.page.value = historyFrom
             else -> viewModel.page.value = AppPage.TODAY
@@ -131,7 +135,7 @@ internal fun MealsApp(viewModel: MealsViewModel) {
         )
         AppPage.HEALTH_HISTORY -> Column(Modifier.fillMaxSize()) {
             FeedbackBanner(viewModel.notice.value) { viewModel.notice.value = null }
-            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().weight(1f)) {
                 HealthHistory(viewModel, historyDay, { historyDay = it }, { viewModel.page.value = historyFrom })
             }
         }
@@ -139,11 +143,19 @@ internal fun MealsApp(viewModel: MealsViewModel) {
             val editor = viewModel.recipeEditor.value
             if (editor != null) RecipeEditorScreen(editor, viewModel::updateRecipeEditor, viewModel::saveRecipeEditor, viewModel::closeRecipeEditor)
         }
-        AppPage.SETTINGS -> SettingsScreen(
+        AppPage.SETTINGS, AppPage.SETTINGS_REMINDERS, AppPage.SETTINGS_HEALTH, AppPage.SETTINGS_BACKUP,
+        AppPage.SETTINGS_DATA, AppPage.SETTINGS_PRIVACY, AppPage.SETTINGS_RULES -> SettingsScreen(
             viewModel = viewModel,
-            onBack = { viewModel.page.value = if (showingSettingsFromAuth) AppPage.AUTH else AppPage.TODAY },
+            onBack = {
+                viewModel.page.value = if (viewModel.page.value == AppPage.SETTINGS) {
+                    if (showingSettingsFromAuth) AppPage.AUTH else AppPage.TODAY
+                } else AppPage.SETTINGS
+            },
             onSignIn = { showingSettingsFromAuth = true; viewModel.openAuth() },
             onLogout = { pendingLogout = true },
+            onOpenPage = { viewModel.page.value = it },
+            onOpenRecipes = { viewModel.page.value = AppPage.RECIPES; viewModel.loadPrivateRecipes() },
+            onOpenShopping = { viewModel.page.value = AppPage.SHOPPING },
         )
         else -> MainNavigation(
             page = viewModel.page.value,

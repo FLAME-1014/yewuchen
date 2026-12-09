@@ -14,7 +14,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun TransferSettings(vm: MealsViewModel) {
+internal fun TransferSettings(
+    vm: MealsViewModel,
+    initialHealthEntries: List<HealthEntry>? = null,
+    onInitialHealthConsumed: () -> Unit = {},
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var outgoing by remember { mutableStateOf(emptySet<TransferCategory>()) }
@@ -35,6 +39,12 @@ internal fun TransferSettings(vm: MealsViewModel) {
         separate = emptySet()
         overwriteGoals = false
         message = ""
+    }
+    LaunchedEffect(initialHealthEntries, vm.loadingHealth.value, vm.healthError.value) {
+        if (!initialHealthEntries.isNullOrEmpty() && !vm.loadingHealth.value && vm.healthError.value == null) {
+            showPreview(TransferContent(health = initialHealthEntries))
+            onInitialHealthConsumed()
+        }
     }
     fun perform(action: suspend () -> Unit) {
         if (busy) return

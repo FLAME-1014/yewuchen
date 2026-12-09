@@ -13,7 +13,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-internal enum class AppPage { STARTING, WELCOME, AUTH, AUTH_DONE, TODAY, RECIPES, SHOPPING, STATS, HEALTH_HISTORY, SETTINGS, RECIPE_EDITOR }
+internal enum class AppPage { STARTING, WELCOME, AUTH, AUTH_DONE, TODAY, RECIPES, SHOPPING, STATS, HEALTH_HISTORY, SETTINGS, SETTINGS_REMINDERS, SETTINGS_HEALTH, SETTINGS_BACKUP, SETTINGS_DATA, SETTINGS_PRIVACY, SETTINGS_RULES, PRIVATE_RECIPES, RECIPE_EDITOR }
 
 internal data class AppNotice(val text: String, val isError: Boolean = false)
 
@@ -198,13 +198,13 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
         page.value = AppPage.TODAY
     }
 
-    fun authenticate(username: String, password: String, register: Boolean) {
+    fun authenticate(username: String, password: String, register: Boolean, inviteCode: String? = null) {
         val operation = ++authAttemptRevision
         authInProgress.value = true
         notice.value = null
         workScope.launch {
             try {
-                val session = if (register) accountRepository.register(username, password)
+                val session = if (register) accountRepository.register(username, password, inviteCode?.trim()?.takeIf(String::isNotEmpty))
                     else accountRepository.login(username, password)
                 if (operation != authAttemptRevision) return@launch
                 authUser.value = session.user
@@ -432,23 +432,29 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
         confirmedBackup.value = null
     }
 
-    fun confirmRestore() {
+    fun confirmRestore(
+        acknowledgedIrreversible: Boolean = false,
+        previewSnapshot: HealthData? = null,
+        reminderRulesSnapshot: String? = null,
+    ) {
+        if (!acknowledgedIrreversible || previewSnapshot == null || reminderRulesSnapshot == null) return
         val backup = confirmedBackup.value ?: return
         confirmedBackup.value = null
         workScope.launch {
             healthAction(Unit, allowRecovery = backup.entries != null) {
+                check(snapshot() == previewSnapshot) { "预览后本机资料已变化，请重新选择备份并核对" }
                 shoppingRevision++
                 shoppingLoading.value = false
                 val data = HealthData(backup.goals, backup.entries ?: healthEntries.value, backup.life ?: life.value)
-                if (backup.reminderRules == null) persistHealth(data) else {
-                    withContext(Dispatchers.IO) {
-                        ReminderEngine.restoreWithJournal(getApplication(), backup.reminderRules) { healthStorage.write(data) }
+                withContext(Dispatchers.IO) {
+                    ReminderEngine.restoreWithJournal(getApplication(), backup.reminderRules, reminderRulesSnapshot) {
+                        healthStorage.write(data)
                     }
-                    goals.value = data.goals
-                    healthEntries.value = data.entries
-                    life.value = data.life
-                    healthError.value = null
                 }
+                goals.value = data.goals
+                healthEntries.value = data.entries
+                life.value = data.life
+                healthError.value = null
                 undoEntries = null
                 canUndoHealth.value = false
                 notice.value = AppNotice(when {
@@ -790,7 +796,7 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                if (operation == actionRevision) onFailure("$label失败：${error.message ?: "请检查服务连接"}")
+                if (operation == actionRevision) onFailure("${label}失败：${error.message ?: "请检查服务连接"}")
             }
         }
     }
