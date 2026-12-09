@@ -2,22 +2,33 @@ package com.yirenshi.meals
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,9 +40,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -40,6 +62,7 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.math.BigDecimal
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -97,46 +120,64 @@ private fun SettingsRoot(
 
     SettingsSubpageScaffold(title = "设置", onBack = onBack) {
         item { FeedbackBanner(viewModel.notice.value) { viewModel.notice.value = null } }
-        item { SettingsSection("账号") {
-            SettingsRow("账号与登录", user?.username ?: "未登录") {
-                if (user == null) onSignIn() else logoutConfirm = true
-            }
-            SettingsRow("我的菜谱", if (user == null) "登录后可用" else "${viewModel.privateRecipes.value.size} 道") {
-                if (user == null) onSignIn() else onOpenRecipes()
+        item { SettingsListSection("账号") {
+            Column {
+                SettingsRow("账号与登录", user?.username ?: "未登录") {
+                    if (user == null) onSignIn() else logoutConfirm = true
+                }
+                SettingsDivider()
+                SettingsRow("我的菜谱", if (user == null) "去登录" else "${viewModel.privateRecipes.value.size} 道") {
+                    if (user == null) onSignIn() else onOpenRecipes()
+                }
             }
         } }
         item {
             Text("记录只存本机；登录只同步自建菜谱与照片。", modifier = Modifier.padding(horizontal = 4.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        item { SettingsSection("每日目标") {
-            GoalRow("饮水", "${viewModel.goals.value.waterMl / 1000.0} L", "0.5–5 L · 250 mL/步",
-                { viewModel.changeGoal("water", -250) }, { viewModel.changeGoal("water", 250) },
-                viewModel.goals.value.waterMl > 500, viewModel.goals.value.waterMl < 5_000)
-            GoalRow("睡眠", "${formatDuration(viewModel.goals.value.sleepMinutes)}", "4–12 小时 · 30 分钟/步",
-                { viewModel.changeGoal("sleep", -30) }, { viewModel.changeGoal("sleep", 30) },
-                viewModel.goals.value.sleepMinutes > 240, viewModel.goals.value.sleepMinutes < 720)
-            GoalRow("运动", "${viewModel.goals.value.workoutMinutes} 分钟", "10–120 分钟 · 5 分钟/步",
-                { viewModel.changeGoal("workout", -5) }, { viewModel.changeGoal("workout", 5) },
-                viewModel.goals.value.workoutMinutes > 10, viewModel.goals.value.workoutMinutes < 120)
-            Text("修改即保存到本机。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        item { SettingsListSection("每日目标") {
+            Column {
+                GoalRow("饮水", formatWaterGoal(viewModel.goals.value.waterMl), "0.5–5 L · 250 mL/步",
+                    { viewModel.changeGoal("water", -250) }, { viewModel.changeGoal("water", 250) },
+                    viewModel.goals.value.waterMl > 500, viewModel.goals.value.waterMl < 5_000)
+                SettingsDivider()
+                GoalRow("睡眠", formatGoalDuration(viewModel.goals.value.sleepMinutes), "4–12 h · 30 min/步",
+                    { viewModel.changeGoal("sleep", -30) }, { viewModel.changeGoal("sleep", 30) },
+                    viewModel.goals.value.sleepMinutes > 240, viewModel.goals.value.sleepMinutes < 720)
+                SettingsDivider()
+                GoalRow("运动", "${viewModel.goals.value.workoutMinutes} 分钟", "10–120 min · 5 min/步",
+                    { viewModel.changeGoal("workout", -5) }, { viewModel.changeGoal("workout", 5) },
+                    viewModel.goals.value.workoutMinutes > 10, viewModel.goals.value.workoutMinutes < 120)
+            }
         } }
-        item { SettingsSection("记录与计划") {
-            SettingsRow("生活计划", "${viewModel.life.value.plans.size + viewModel.life.value.series.size} 项") { onOpenPage(AppPage.TODAY) }
-            SettingsRow("购物清单", if (viewModel.life.value.basket.rows.isEmpty()) "查看" else "${viewModel.life.value.basket.rows.count { it.complete }}/${viewModel.life.value.basket.rows.size}") { onOpenShopping() }
-            SettingsRow("提醒", "管理时间与重复") { onOpenPage(AppPage.SETTINGS_REMINDERS) }
-            SettingsRow("健康数据", deviceHealthAccessSummary()) { onOpenPage(AppPage.SETTINGS_HEALTH) }
+        item { SettingsListSection("记录与计划") {
+            Column {
+                SettingsRow("生活计划", "${viewModel.life.value.plans.size + viewModel.life.value.series.size} 项") { onOpenPage(AppPage.TODAY) }
+                SettingsDivider()
+                SettingsRow("购物清单", if (viewModel.life.value.basket.rows.isEmpty()) "查看" else "${viewModel.life.value.basket.rows.count { it.complete }}/${viewModel.life.value.basket.rows.size}") { onOpenShopping() }
+                SettingsDivider()
+                SettingsRow("提醒", "管理时间与重复") { onOpenPage(AppPage.SETTINGS_REMINDERS) }
+                SettingsDivider()
+                SettingsRow("健康数据", deviceHealthAccessSummary()) { onOpenPage(AppPage.SETTINGS_HEALTH) }
+            }
         } }
-        item { SettingsSection("数据") {
-            SettingsRow("备份与迁移", "导出或恢复本机资料") { onOpenPage(AppPage.SETTINGS_BACKUP) }
-            SettingsRow("数据与同步", "仅本机") { onOpenPage(AppPage.SETTINGS_DATA) }
+        item { SettingsListSection("数据") {
+            Column {
+                SettingsRow("备份与迁移", "导出或恢复本机资料") { onOpenPage(AppPage.SETTINGS_BACKUP) }
+                SettingsDivider()
+                SettingsRow("数据与同步", "仅本机") { onOpenPage(AppPage.SETTINGS_DATA) }
+            }
         } }
-        item { SettingsSection("关于") {
-            SettingsRow("隐私与数据", "") { onOpenPage(AppPage.SETTINGS_PRIVACY) }
-            SettingsRow("使用规则", "") { onOpenPage(AppPage.SETTINGS_RULES) }
-            SettingsRow("版本", "1.0", enabled = false) {}
+        item { SettingsListSection("关于") {
+            Column {
+                SettingsRow("隐私与数据") { onOpenPage(AppPage.SETTINGS_PRIVACY) }
+                SettingsDivider()
+                SettingsRow("使用规则") { onOpenPage(AppPage.SETTINGS_RULES) }
+                SettingsDivider()
+                SettingsRow("版本", "1.0", enabled = false) {}
+            }
         } }
-        item { androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = 8.dp)) }
+        item { Spacer(Modifier.size(8.dp)) }
     }
 
     if (logoutConfirm) ConfirmDialog(
@@ -367,18 +408,43 @@ private fun SettingsSubpage(title: String, onBack: () -> Unit, content: @Composa
 
 @Composable
 private fun SettingsSubpageScaffold(title: String, onBack: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().imePadding(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextAction("返回", onBack)
-                Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 8.dp))
-            }
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SettingsBackButton(onBack)
         }
-        content()
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f).imePadding(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Text(title, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingsBackButton(onBack: () -> Unit) {
+    val iconColor = MaterialTheme.colorScheme.onSurface
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface)
+            .clickable(onClick = onBack)
+            .semantics { contentDescription = "返回"; role = Role.Button },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(20.dp)) {
+            val stroke = 1.6.dp.toPx()
+            val start = Offset(size.width * 0.62f, size.height * 0.2f)
+            val middle = Offset(size.width * 0.32f, size.height * 0.5f)
+            val end = Offset(size.width * 0.62f, size.height * 0.8f)
+            drawLine(iconColor, start, middle, strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(iconColor, middle, end, strokeWidth = stroke, cap = StrokeCap.Round)
+        }
     }
 }
 
@@ -392,6 +458,33 @@ private fun SettingsSection(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
+private fun SettingsListSection(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            title,
+            modifier = Modifier.padding(start = 8.dp, top = 4.dp),
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingsDivider() {
+    androidx.compose.material3.HorizontalDivider(
+        modifier = Modifier.padding(start = 14.dp),
+        color = MaterialTheme.colorScheme.outline,
+    )
+}
+
+@Composable
 private fun SettingsFactRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(label, modifier = Modifier.weight(0.8f), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -401,18 +494,49 @@ private fun SettingsFactRow(label: String, value: String) {
 
 @Composable
 private fun SettingsRow(title: String, value: String = "", enabled: Boolean = true, onClick: () -> Unit) {
-    TextAction(
-        if (value.isBlank()) title else "$title　$value　›",
-        onClick,
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth(),
-    )
+    val chevronColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(RoundedCornerShape(4.dp))
+            .clickable(enabled = enabled, onClick = onClick, role = Role.Button)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            modifier = Modifier.weight(1f),
+            fontSize = 16.sp,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (value.isNotBlank()) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                value,
+                modifier = Modifier.widthIn(max = 132.dp),
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Canvas(Modifier.size(16.dp)) {
+            val stroke = 1.4.dp.toPx()
+            val start = Offset(size.width * 0.38f, size.height * 0.2f)
+            val middle = Offset(size.width * 0.66f, size.height * 0.5f)
+            val end = Offset(size.width * 0.38f, size.height * 0.8f)
+            drawLine(chevronColor, start, middle, strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(chevronColor, middle, end, strokeWidth = stroke, cap = StrokeCap.Round)
+        }
+    }
 }
 
 @Composable
 private fun SettingsAction(title: String, detail: String, enabled: Boolean = true, onClick: () -> Unit) {
     Column {
-        SettingsRow(title, "›", enabled, onClick)
+        SettingsRow(title, enabled = enabled, onClick = onClick)
         Text(detail, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -429,14 +553,43 @@ private fun GoalRow(
     increaseEnabled: Boolean,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge)
-                Text(range, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(title, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text(range, fontSize = 11.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextAction("−", onDecrease, enabled = decreaseEnabled)
-            Text(value, style = MaterialTheme.typography.bodyLarge)
-            TextAction("＋", onIncrease, enabled = increaseEnabled)
+            GoalStepperAction("减少$title", decreaseEnabled, onDecrease, drawPlus = false)
+            Text(value, modifier = Modifier.widthIn(min = 60.dp), fontSize = 14.sp, textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurface)
+            GoalStepperAction("增加$title", increaseEnabled, onIncrease, drawPlus = true)
+        }
+    }
+}
+
+@Composable
+private fun GoalStepperAction(label: String, enabled: Boolean, onClick: () -> Unit, drawPlus: Boolean) {
+    val iconColor = MaterialTheme.colorScheme.onSurface
+    val surfaceColor = MaterialTheme.colorScheme.surfaceVariant
+    Box(
+        Modifier.size(44.dp).clip(CircleShape)
+            .background(surfaceColor.copy(alpha = if (enabled) 1f else 0.4f))
+            .clickable(enabled = enabled, onClick = onClick, role = Role.Button)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(16.dp)) {
+            val stroke = 1.7.dp.toPx()
+            val centerX = size.width / 2f
+            val centerY = size.height / 2f
+            drawLine(iconColor, Offset(centerX - size.width * 0.32f, centerY),
+                Offset(centerX + size.width * 0.32f, centerY), strokeWidth = stroke, cap = StrokeCap.Round)
+            if (drawPlus) {
+                drawLine(iconColor, Offset(centerX, centerY - size.height * 0.32f),
+                    Offset(centerX, centerY + size.height * 0.32f), strokeWidth = stroke, cap = StrokeCap.Round)
+            }
         }
     }
 }
@@ -544,6 +697,13 @@ private fun deviceHealthAccessSummary(): String {
 }
 
 private fun formatDuration(minutes: Int): String = "${minutes / 60} 小时 ${minutes % 60} 分钟"
+
+private fun formatGoalDuration(minutes: Int): String = if (minutes % 60 == 0) {
+    "${minutes / 60} 小时"
+} else formatDuration(minutes)
+
+private fun formatWaterGoal(milliliters: Int): String =
+    "${BigDecimal.valueOf(milliliters.toLong(), 3).stripTrailingZeros().toPlainString()} L"
 
 private fun backupMetadata(context: android.content.Context, uri: android.net.Uri): Pair<String, Long?> {
     val result = runCatching {
