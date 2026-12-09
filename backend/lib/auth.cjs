@@ -12,6 +12,7 @@
 
 const crypto = require('node:crypto');
 const store = require('./store.cjs');
+const invites = require('./invites.cjs');
 
 const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64, maxmem: 64 * 1024 * 1024 };
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -75,16 +76,24 @@ function validateCredentials(username, password) {
   return null;
 }
 
-async function register(usernameInput, password) {
+async function register(usernameInput, password, inviteCode) {
   const username = typeof usernameInput === 'string' ? usernameInput.trim() : usernameInput;
   const invalid = validateCredentials(username, password);
   if (invalid) return invalid;
   const now = Date.now();
 
+  // 邀请制：有码就要求带码；码不认识直接拒，已用过的一律按无效处理。
+  const inviteRequired = invites.isRequired();
+  const found = inviteRequired ? invites.find(inviteCode) : null;
+  if (inviteRequired && !found) return fail(400, '邀请码无效或已使用');
+
   return store.withLock('users', async () => {
     const doc = store.readUsers();
     const key = username.toLowerCase();
+    // 先判重再判「码已使用」，这样同名重复注册仍然回 409，不会因为码被消耗变成邀请码错误。
     if (doc.users.some(user => user.usernameLower === key)) return fail(409, '用户名已被占用');
+    if (inviteRequired && invites.isUsed(found)) return fail(400, '邀请码无效或已使用');
+
     const salt = crypto.randomBytes(16).toString('hex');
     const user = {
       id: crypto.randomUUID(),
@@ -96,6 +105,7 @@ async function register(usernameInput, password) {
     };
     doc.users.push(user);
     store.writeJsonAtomic(store.usersFile, doc);
+    if (inviteRequired) await invites.consume(found, user.id);
 
     const { token, record } = createSessionRecord(user.id, now);
     return store.withLock('sessions', async () => {

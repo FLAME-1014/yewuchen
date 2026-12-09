@@ -79,7 +79,7 @@ const userMask = ['user.id', 'user.createdAt'];
 
 put('45-auth-register', {
   method: 'POST', path: '/auth/register', headers: jsonHeaders,
-  body: { username: '<username>', password: PASSWORD },
+  body: { username: '<username>', password: PASSWORD, inviteCode: '<invite-code>' },
 }, 201, {
   status: 201,
   body: { user: { id: '<masked>', username: '<username>', createdAt: '<masked>' }, token: '<masked>', expiresAt: '<masked>' },
@@ -300,6 +300,18 @@ put('73-shopping-list-private-too-many', {
   },
 }, 400, { status: 400, body: { error: 'privateSelections 最多 100 条' } },
 { note: '私有菜谱选择 101 条：400 privateSelections 最多 100 条', auth: true });
+
+put('75-auth-register-no-invite', {
+  method: 'POST', path: '/auth/register', headers: jsonHeaders,
+  body: { username: 'noinvite-sample', password: 'demo-pass-2026' },
+}, 400, { status: 400, body: { error: '邀请码无效或已使用' } },
+{ note: '内测期注册必须带 inviteCode；缺码 400' });
+
+put('76-auth-register-bad-invite', {
+  method: 'POST', path: '/auth/register', headers: jsonHeaders,
+  body: { username: 'badinvite-sample', password: 'demo-pass-2026', inviteCode: 'WRONG-CODE' },
+}, 400, { status: 400, body: { error: '邀请码无效或已使用' } },
+{ note: '邀请码不认识或已用过：400' });
 
 index.samples.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 fs.writeFileSync(indexPath, JSON.stringify(index, null, 2) + '\n', 'utf8');

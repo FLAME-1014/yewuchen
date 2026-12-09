@@ -21,10 +21,19 @@
 'use strict';
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
+
+// 自测用独立数据目录与固定邀请码：不碰本机真实账号，也让注册必须走邀请制。
+const TEST_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'yewuchen-test-'));
+const TEST_INVITE = 'TEST-INVITE-2026';
+process.env.MEAL_DATA_DIR = TEST_DATA_DIR;
+process.env.MEAL_INVITE_CODES = TEST_INVITE;
+
 const { extractDraft } = require('./lib/recipe-import.cjs');
+const invites = require('./lib/invites.cjs');
 
 const backendDir = __dirname;
 const argv = process.argv.slice(2);
@@ -169,9 +178,9 @@ async function setupVars(base) {
   const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const usernameB = 'demo' + suffix + 'b';
   const res = await request(base, 'POST', '/auth/register',
-    JSON.stringify({ username: usernameB, password: 'demo-pass-2026' }), { 'Content-Type': 'application/json' });
+    JSON.stringify({ username: usernameB, password: 'demo-pass-2026', inviteCode: TEST_INVITE }), { 'Content-Type': 'application/json' });
   if (res.status !== 201) throw new Error('建 B 账号失败：' + res.status + ' ' + res.text);
-  return { '<username>': 'demo' + suffix + 'a', '<username-b>': usernameB, '<token-b>': res.body.token };
+  return { '<username>': 'demo' + suffix + 'a', '<username-b>': usernameB, '<token-b>': res.body.token, '<invite-code>': TEST_INVITE };
 }
 
 /** 按样例 54 的请求底稿给 A 建一条菜谱，供后续详情/照片/跨账号用例使用。 */
@@ -757,8 +766,8 @@ async function checkPrivate(base) {
   const call = (method, urlPath, token) => request(base, method, urlPath, undefined,
     token ? { Authorization: 'Bearer ' + token } : {});
 
-  const regA = await jsonPost('/auth/register', { username: 'priv' + suffix + 'a', password: 'private-pass-1' });
-  const regB = await jsonPost('/auth/register', { username: 'priv' + suffix + 'b', password: 'private-pass-2' });
+  const regA = await jsonPost('/auth/register', { username: 'priv' + suffix + 'a', password: 'private-pass-1', inviteCode: TEST_INVITE });
+  const regB = await jsonPost('/auth/register', { username: 'priv' + suffix + 'b', password: 'private-pass-2', inviteCode: TEST_INVITE });
   if (regA.status !== 201 || regB.status !== 201) {
     bad('临时账号注册', regA.status + '/' + regB.status + ' ' + regA.text.slice(0, 80));
     return;
@@ -886,6 +895,27 @@ async function checkPrivate(base) {
   const gone = await call('GET', '/my/recipes/' + recipeId, tokenA);
   if (gone.status === 404) ok('删后读条目 404');
   else bad('删后读条目', String(gone.status));
+
+  // 邀请制：缺码/错码拒绝；文件里的码一次性，用掉后再注册失败。
+  const noInvite = await jsonPost('/auth/register', { username: 'noinv' + suffix, password: 'invite-pass-123' });
+  const badInvite = await jsonPost('/auth/register', { username: 'badinv' + suffix, password: 'invite-pass-123', inviteCode: 'WRONG-CODE' });
+  if (noInvite.status === 400 && badInvite.status === 400) ok('注册缺邀请码 / 错邀请码 -> 400');
+  else bad('邀请码校验', noInvite.status + '/' + badInvite.status);
+
+  const fileCode = invites.generate(1, 'selftest 一次性校验')[0];
+  const onceA = await jsonPost('/auth/register', { username: 'once' + suffix + 'a', password: 'invite-pass-123', inviteCode: fileCode });
+  const onceB = await jsonPost('/auth/register', { username: 'once' + suffix + 'b', password: 'invite-pass-123', inviteCode: fileCode });
+  if (onceA.status === 201 && onceB.status === 400) ok('邀请码一次性：第一次 201，复用 400');
+  else bad('邀请码一次性', onceA.status + '/' + onceB.status);
+
+  // 注册限流：同一 IP 每分钟够多条后必须 429，并带 Retry-After。
+  let limited = null;
+  for (let index = 0; index < 45 && !limited; index += 1) {
+    const res = await jsonPost('/auth/register', { username: 'rate' + suffix + index, password: 'invite-pass-123', inviteCode: TEST_INVITE });
+    if (res.status === 429) limited = res;
+  }
+  if (limited && limited.headers['retry-after']) ok('注册限流触发 429，带 Retry-After ' + limited.headers['retry-after'] + ' 秒');
+  else bad('注册限流', limited ? '缺 Retry-After' : '45 次内未触发 429');
 }
 
 /** 造一张带 GPS tEXt 块的 2×2 PNG，用来验证上传后元数据被清掉。 */

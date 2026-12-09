@@ -15,7 +15,13 @@
     "samples:import": "node scripts/import-samples.cjs",
     "content:check": "node scripts/content.cjs check",
     "content:archive": "node scripts/content.cjs archive",
-    "samples:auth": "node scripts/auth-samples.cjs"
+    "samples:auth": "node scripts/auth-samples.cjs",
+    "start:lan": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/serve-lan.ps1",
+    "start:tunnel": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/serve-tunnel.ps1",
+    "invite:new": "node scripts/invite.cjs new",
+    "invite:list": "node scripts/invite.cjs list",
+    "invite:status": "node scripts/invite.cjs status",
+    "invite:revoke": "node scripts/invite.cjs revoke"
   },
   "engines": {
     "node": ">=18"

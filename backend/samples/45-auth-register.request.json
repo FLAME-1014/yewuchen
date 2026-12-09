@@ -6,6 +6,7 @@
   },
   "body": {
     "username": "<username>",
-    "password": "demo-pass-2026"
+    "password": "demo-pass-2026",
+    "inviteCode": "<invite-code>"
   }
 }

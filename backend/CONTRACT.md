@@ -193,16 +193,18 @@ GET /recipes/discover?ingredient=番茄&ingredient=鸡蛋
 
 | 接口 | 方法 | 请求 | 成功响应 |
 | --- | --- | --- | --- |
-| `/auth/register` | `POST` | `{"username":"demo_a","password":"长度 8–128"}` | `201 {"user":{"id","username","createdAt"},"token":"<opaque>","expiresAt":"ISO"}` |
+| `/auth/register` | `POST` | `{"username":"demo_a","password":"长度 8–128","inviteCode":"内测邀请码（需要时）"}` | `201 {"user":{"id","username","createdAt"},"token":"<opaque>","expiresAt":"ISO"}`；缺码/错码 `400`，限流 `429` |
 | `/auth/login` | `POST` | 同上 | `200`，同上形状，新令牌 |
 | `/auth/logout` | `POST` | 无（带令牌） | `200 {"ok":true}`，当前令牌立即失效 |
 | `/auth/me` | `GET` | 无（带令牌） | `200 {"user":{"id","username","createdAt"}}` |
 
 - 用户名：3–32 位字母、数字、`_`、`.`、`-`，**大小写不敏感**唯一；重复注册 `409 用户名已被占用`。
+- 邀请制（内测期）：存在邀请码（文件 `data/private/invite-codes.json` 或环境变量 `MEAL_INVITE_CODES`）或设了 `MEAL_INVITE_REQUIRED=1` 时，注册必须带 `inviteCode`；缺码、错码、码已使用都回 `400 邀请码无效或已使用`。文件里的码一次性，环境变量的码可重复用；`npm run invite:new/list/revoke` 管理。
+- 注册限流：同一 IP 每小时 20 次，超出 `429 尝试过于频繁，请稍后再试` 并带 `Retry-After`；登录同一 IP+用户名 10 分钟 10 次，同样 `429`。进程内计数，重启清零。
 - 口令长度 8–128；登录失败与账号不存在都给 `401 用户名或密码不正确`，不探测用户名是否存在。
 - 所有受保护接口都要 `Authorization: Bearer <token>`；缺头 `401 缺少会话令牌`，令牌未知或过期 `401 会话无效或已过期`（同时带 `WWW-Authenticate: Bearer`）。
 - 响应里**不会**出现盐、哈希或明文口令。
-- 样例：`45-auth-register`、`46-auth-register-duplicate`、`47-auth-login`、`48-auth-login-wrong-password`、`49-auth-me`、`50-auth-me-no-token`、`51-auth-me-bad-token`。样例中的 `<token>`、`<username>` 由 `npm test` 在回放前换成真实的临时账号与令牌。
+- 样例：`45-auth-register`（带 `inviteCode`）、`46-auth-register-duplicate`、`47-auth-login`、`48-auth-login-wrong-password`、`49-auth-me`、`50-auth-me-no-token`、`51-auth-me-bad-token`、`75-auth-register-no-invite`（缺码 400）、`76-auth-register-bad-invite`（错码 400）。样例中的 `<token>`、`<username>`、`<invite-code>` 由 `npm test` 在回放前换成真实临时值。
 
 ## 私有菜谱
 

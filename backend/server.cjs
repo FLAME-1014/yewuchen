@@ -7,6 +7,7 @@ const { importRecipe } = require('./lib/recipe-import.cjs');
 const auth = require('./lib/auth.cjs');
 const privateRecipes = require('./lib/private-recipes.cjs');
 const photos = require('./lib/photos.cjs');
+const rateLimit = require('./lib/rate-limit.cjs');
 const { MAX_PHOTO_BYTES } = privateRecipes;
 
 // 内容源：data/recipes.json。详情、发现、采购计算都从它派生；改内容只改数据，再跑 npm run content:build。
@@ -264,11 +265,24 @@ async function handleShoppingList(req, res) {
   return json(res, 200, { items: buildItems(lookup, entries) });
 }
 
+function clientIp(req) {
+  return String(req.socket && req.socket.remoteAddress ? req.socket.remoteAddress : 'unknown');
+}
+
+/** 限流命中就回 429 并带 Retry-After，返回 true 表示已经响应、调用方直接结束。 */
+function limitExceeded(res, result) {
+  if (result.allowed) return false;
+  json(res, 429, { error: '尝试过于频繁，请稍后再试' }, { 'Retry-After': String(result.retryAfter) });
+  return true;
+}
+
 async function handleRegister(req, res) {
+  // 注册：每 IP 每小时 20 次；内测期还要邀请码。
+  if (limitExceeded(res, rateLimit.hit('register:' + clientIp(req), 20, 60 * 60 * 1000))) return;
   const body = await readJsonBody(req, res);
   if (body === undefined) return;
   try {
-    const result = await auth.register(body?.username, body?.password);
+    const result = await auth.register(body?.username, body?.password, body?.inviteCode);
     return json(res, result.status, result.body);
   } catch (error) {
     return fail(res, error);
@@ -278,6 +292,9 @@ async function handleRegister(req, res) {
 async function handleLogin(req, res) {
   const body = await readJsonBody(req, res);
   if (body === undefined) return;
+  // 登录：同一 IP + 用户名 10 分钟内最多 10 次，防口令爆破。
+  const who = String(body?.username || '').trim().toLowerCase();
+  if (limitExceeded(res, rateLimit.hit('login:' + clientIp(req) + ':' + who, 10, 10 * 60 * 1000))) return;
   try {
     const result = await auth.login(body?.username, body?.password);
     return json(res, result.status, result.body);

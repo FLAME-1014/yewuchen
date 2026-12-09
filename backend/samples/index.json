@@ -749,6 +749,24 @@
       "responseFile": "73-shopping-list-private-too-many.response.json",
       "note": "私有菜谱选择 101 条：400 privateSelections 最多 100 条",
       "auth": true
+    },
+    {
+      "id": "75-auth-register-no-invite",
+      "method": "POST",
+      "path": "/auth/register",
+      "status": 400,
+      "requestFile": "75-auth-register-no-invite.request.json",
+      "responseFile": "75-auth-register-no-invite.response.json",
+      "note": "内测期注册必须带 inviteCode；缺码 400"
+    },
+    {
+      "id": "76-auth-register-bad-invite",
+      "method": "POST",
+      "path": "/auth/register",
+      "status": 400,
+      "requestFile": "76-auth-register-bad-invite.request.json",
+      "responseFile": "76-auth-register-bad-invite.response.json",
+      "note": "邀请码不认识或已用过：400"
     }
   ],
   "contentVersion": "1.3.0"

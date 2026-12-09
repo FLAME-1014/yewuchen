@@ -53,7 +53,7 @@ node selftest.cjs --base http://127.0.0.1:3001 --qa ..\qa
 powershell -NoProfile -ExecutionPolicy Bypass -File ..\qa\api-runner.ps1 -BaseUrl http://127.0.0.1:3001 -QaRoot ..\qa
 ```
 
-`selftest.cjs` 默认跑三组：`samples/index.json` 的 74 条样例（状态码 + 响应体深比较；导入样例带本地 HTML 夹具，直接对夹具复算，不联网；账号样例回放前生成临时账号），内容与详情（离线包与 `data/recipes.json` 同步、15 道菜详情逐字一致且带 `difficulty`/`mealSlots`、取值枚举、首轮两道菜食材数量未变、列表字段仍是 `id/name/ingredients`），发现与筛选（按配方取 matched/差集 missing、排序、时间上限、难度与餐次筛选、零结果、参数校验、路由优先级），加采购清单份数缩放（旧双选 3/2/1、`selections` 按份数换算、重复 ID 相加、份数边界与两种口径冲突），加私有菜谱采购（公共+私有同名合并、私有重复 ID 相加、缺令牌 401、待确认/无份数/缺单位 400、他人 ID 404、份数 0 与 13 边界、超过 100 项），加导入的路由与访问限制（405、入参缺失、非 http(s)/带凭据/本机/内网地址抓取前 400、`/recipes/imports` 不当导入路由、草稿字段与详情对齐），加账号与私有数据（无令牌/无效令牌 401、用户名与口令规则 400、跨账号读改删取图 404、照片伪装 400、超 5 MiB 413、上传带 GPS 的 PNG 取回后无 `GPSLatitude`、删照片/删条目、登出后旧令牌 401、来源 url/site/title/via 往返、60 步上界内容可保存、超 128 KiB 413），加协议补充（OPTIONS/CORS、405 的 `Allow`、404、查询串忽略、`items` 无 `purchased`/`key`）。显式给 `--qa <目录>` 才会回放 `qa/expected-results.json` 的 TC-01…TC-07；`--qa` 指过去但目录里没有预期文件时退出码为 2，不会假装通过。退出码 0 为全过。
+`selftest.cjs` 默认跑三组：`samples/index.json` 的 76 条样例（状态码 + 响应体深比较；导入样例带本地 HTML 夹具，直接对夹具复算，不联网；账号样例回放前生成临时账号），内容与详情（离线包与 `data/recipes.json` 同步、15 道菜详情逐字一致且带 `difficulty`/`mealSlots`、取值枚举、首轮两道菜食材数量未变、列表字段仍是 `id/name/ingredients`），发现与筛选（按配方取 matched/差集 missing、排序、时间上限、难度与餐次筛选、零结果、参数校验、路由优先级），加采购清单份数缩放（旧双选 3/2/1、`selections` 按份数换算、重复 ID 相加、份数边界与两种口径冲突），加私有菜谱采购（公共+私有同名合并、私有重复 ID 相加、缺令牌 401、待确认/无份数/缺单位 400、他人 ID 404、份数 0 与 13 边界、超过 100 项），加导入的路由与访问限制（405、入参缺失、非 http(s)/带凭据/本机/内网地址抓取前 400、`/recipes/imports` 不当导入路由、草稿字段与详情对齐），加账号与私有数据（无令牌/无效令牌 401、用户名与口令规则 400、邀请码缺失/错误/一次性 400、注册限流 429、跨账号读改删取图 404、照片伪装 400、超 5 MiB 413、上传带 GPS 的 PNG 取回后无 `GPSLatitude`、删照片/删条目、登出后旧令牌 401、来源 url/site/title/via 往返、60 步上界内容可保存、超 128 KiB 413），加协议补充（OPTIONS/CORS、405 的 `Allow`、404、查询串忽略、`items` 无 `purchased`/`key`）。显式给 `--qa <目录>` 才会回放 `qa/expected-results.json` 的 TC-01…TC-07；`--qa` 指过去但目录里没有预期文件时退出码为 2，不会假装通过。退出码 0 为全过。
 
 `qa/` 只读复用：本目录不复制、不修改 `qa/` 下的任何文件；`qa/api-runner.ps1` 与 `qa/expected-results.json` 是独立推导的验收依据，数值以它为准。`verify.ps1` 找不到 `qa/` 时会把第二轮标成缺失（退出码 4），不会拿自测冒充独立验收。
 
@@ -66,7 +66,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ..\qa\api-runner.ps1 -BaseUr
 | `/recipes/{id}` | `GET` | 无 | `200 {"recipe":{"id","name","category","difficulty","mealSlots","servings","timeMinutes","ingredients":[...],"steps":[...],"source"}}`；未知 ID `404 {"error":"菜谱不存在"}` |
 | `/recipes/import` | `POST` | `{"url":"https://cook.example.com/tomato-egg"}` | `200 {"draft":{"name","category","difficulty","mealSlots","servings","servingsText","timeMinutes","ingredients":[{"raw","name","quantity","unit","pending"}],"steps":[{"text","section"}],"source":{...},"pendingFields":[...],"notes":[...]}}`；不支持 `422`、私有地址 `400`、抓取失败 `502`、超时 `504` |
 | `/shopping-list` | `POST` | `{"recipeIds":[...]}`（旧）或 `{"selections":[...],"privateSelections":[{"recipeId":"<私有 ID>","servings":2}]}`，`Content-Type: application/json`；带 `privateSelections` 时需 `Authorization: Bearer` | `200 {"items":[{"name","quantity","unit"}]}`；他人私有 ID `404`，私有菜谱待确认/缺份数/缺单位 `400` |
-| `/auth/register` | `POST` | `{"username":"demo_a","password":"8–128 位"}` | `201 {"user":{"id","username","createdAt"},"token","expiresAt"}`；重复 `409`，规则不符 `400` |
+| `/auth/register` | `POST` | `{"username":"demo_a","password":"8–128 位","inviteCode":"内测邀请码"}` | `201`，账号公开信息 + bearer 令牌；重复 `409`、规则不符或缺/错邀请码 `400`、限流 `429` |
 | `/auth/login` | `POST` | 同上 | `200`，同上形状；口令错 `401 用户名或密码不正确` |
 | `/auth/logout` | `POST` | 带令牌 | `200 {"ok":true}`，当前令牌立即失效 |
 | `/auth/me` | `GET` | 带令牌 | `200 {"user":{...}}`；缺令牌/无效 `401` |
@@ -81,6 +81,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ..\qa\api-runner.ps1 -BaseUr
 规则：
 
 - 受保护接口都要 `Authorization: Bearer <token>`（`/auth/logout`、`/auth/me`、全部 `/my/*`）；令牌 30 天过期，响应头带 `WWW-Authenticate: Bearer`。采购清单只要出现 `privateSelections` 字段（含空数组）也要令牌。
+- 内测期注册要邀请码：`npm run invite:new` 生成，注册时传 `inviteCode`；文件里的码一次性，`invite:list` 看状态、`invite:revoke` 撤销。注册每 IP 每小时 20 次、登录每 IP+用户名 10 分钟 10 次，超出 `429` 并带 `Retry-After`。
 - 跨账号访问一律 `404 菜谱不存在`，不区分「不存在」与「别人的」，避免探测。
 - 照片只按文件头认 JPEG/PNG/WebP，落盘前去掉 EXIF/GPS 等元数据，文件名随机；替换或删除菜谱会同时删旧图。
 - `recipeIds` 是首轮口径且独占：与 `selections` 同给回 `400 recipeIds 与 selections 只能给一个`，与 `privateSelections` 同给回 `400 recipeIds 与 privateSelections 只能给一个`。
@@ -170,10 +171,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ..\qa\api-runner.ps1 -BaseUr
 | `70-shopping-list-private-no-servings` | 无基准份数 | 私有菜谱 `servings:null` | `400`，`…没有基准份数` |
 | `71-shopping-list-private-no-unit` | 缺单位 | 配料 `unit:null` | `400`，`…配料缺少数量或单位` |
 | `72-shopping-list-recipeids-with-private` | 旧口径与私有混用 | `recipeIds` + `privateSelections` | `400`，`recipeIds 与 privateSelections 只能给一个` |
+| `73-shopping-list-private-too-many` | 私有选择超限 | 101 条私有选择 | `400`，`privateSelections 最多 100 条` |
+| `75-auth-register-no-invite` | 注册缺邀请码 | 无 `inviteCode` | `400`，`邀请码无效或已使用` |
+| `76-auth-register-bad-invite` | 注册错邀请码 | `inviteCode: WRONG-CODE` | `400`，`邀请码无效或已使用` |
 | `73-shopping-list-private-too-many` | 私有菜谱选择数量超限 | 101 个私有选择 | `400`，`privateSelections 最多 100 条` |
 | `58b-my-recipe-photo-delete-again` | 重复删照片 | 带 A 令牌 | `200`，`photo` 仍为 `null`（幂等） |
 
-每条样例都有一对同名文件：`NN-场景.request.json`（method/path/headers/body）与 `NN-场景.response.json`（status/body；二进制用 `contentType` + `bodyBase64`），共 73 组；35–41 与 44 另带 `samples/fixtures/` 下的 HTML 夹具（索引里是 `fixture` 字段），自测对夹具复算而不联网。账号样例里的 `<token>`、`<token-b>`、`<username>`、`<recipe-id>` 由 `npm test` 在回放前生成临时账号与菜谱再替换；易变字段在索引的 `mask` 里标出。旧双选的响应原文：
+每条样例都有一对同名文件：`NN-场景.request.json`（method/path/headers/body）与 `NN-场景.response.json`（status/body；二进制用 `contentType` + `bodyBase64`），共 76 组；35–41 与 44 另带 `samples/fixtures/` 下的 HTML 夹具（索引里是 `fixture` 字段），自测对夹具复算而不联网。账号样例里的 `<token>`、`<token-b>`、`<username>`、`<recipe-id>` 由 `npm test` 在回放前生成临时账号与菜谱再替换；易变字段在索引的 `mask` 里标出。旧双选的响应原文：
 
 ```json
 {"items":[{"name":"番茄","quantity":3,"unit":"个"},{"name":"鸡蛋","quantity":2,"unit":"个"},{"name":"豆腐","quantity":1,"unit":"块"}]}
@@ -202,7 +206,9 @@ App 侧最省事的用法：直接读 `samples/02-two-dishes.request.json` 的 `
 | `POST /recipes/import` 页面里没有可识别的菜谱或无配料表 | `422`，不编造菜谱 |
 | `POST /recipes/import` 上游非 2xx / DNS 或连接失败 / 跳转超过 3 次 | `502`（上游非 2xx 带 `upstreamStatus`） |
 | `POST /recipes/import` 超时（绝对计时：单跳 4 秒、整体 8 秒，含 DNS 等待） | `504` |
-| 私有采购字段缺令牌 / 私有 ID 不属于当前账号 / 私有菜谱不可采购 |  1 /  4 菜谱不存在 /  0 私有菜谱 <id> 不能用于采购：… |
+| 私有采购字段缺令牌 / 私有 ID 不属于当前账号 / 私有菜谱不可采购 | `401` / `404 菜谱不存在` / `400 私有菜谱 <id> 不能用于采购：…` |
+| 注册缺邀请码 / 邀请码不认识或已使用 | `400 邀请码无效或已使用` |
+| 注册或登录请求过于频繁 | `429 尝试过于频繁，请稍后再试`，带 `Retry-After` |
 | JSON 请求体 > 16 KiB（注册登录、采购清单、导入等小接口） | `413 请求体超过 16 KiB`，不落库、不部分执行 |
 | JSON 请求体 > 128 KiB（`POST /my/recipes`、`PATCH /my/recipes/{id}`） | `413 请求体超过 128 KiB`；128 KiB 足够 60 项配料 + 60 步 × 400 字 |
 | 受保护接口缺 `Authorization` / 令牌无效或过期 | `401`，分别 `缺少会话令牌` / `会话无效或已过期`，带 `WWW-Authenticate: Bearer` |
@@ -236,6 +242,9 @@ App 侧最省事的用法：直接读 `samples/02-two-dishes.request.json` 的 `
 | `lib/auth.cjs` | 注册登录：scrypt 口令、随机不透明 bearer 令牌（只存 sha256）、30 天过期、timingSafeEqual 校验 |
 | `lib/private-recipes.cjs` | 私有菜谱校验与增删改查、照片挂载与所有权检查；跨账号统一 404 |
 | `lib/photos.cjs` | 照片：5 MiB 上限、JPEG/PNG/WebP 签名识别、去 EXIF/GPS 元数据、随机文件名 |
+| `lib/invites.cjs` | 内测邀请码：文件一次性码与环境变量固定码、生成/查询/消费/撤销 |
+| `lib/rate-limit.cjs` | 登录/注册限流：进程内固定窗口，超限回 429 + Retry-After |
+| `scripts/invite.cjs` | 邀请码命令：`new`/`list`/`status`/`revoke`（`npm run invite:*`） |
 | `data/recipes.json` | 内容源：15 道一人食，含难度、餐次、份量、食材、有序步骤、来源与发现/筛选规则；详情、发现、采购与离线包都从它派生 |
 | `data/archive/` | 已发布内容快照，回退用（`npm run content:archive` 生成） |
 | `dist/recipes.offline.json` | App 可打包的离线内容：详情字段 + 规范食材词表 + 筛选词表 + 发现/筛选规则（`npm run content:build` 生成） |
@@ -247,7 +256,7 @@ App 侧最省事的用法：直接读 `samples/02-two-dishes.request.json` 的 `
 | `selftest.cjs` | 自测：样例回放 + 内容/详情一致性 + 发现与筛选规则 + 采购份数缩放 + 导入路由与访问限制 + 协议检查；`--qa <目录>` 时追加 qa 断言 |
 | `verify.ps1` | 一键验收：起服务（默认 39117）→ 自测 → `qa/api-runner.ps1` → 关服务，失败清进程 |
 | `package.json` | `npm start` / `test` / `test:qa` / `verify` / `content:*`，无依赖 |
-| `samples/` | 73 组请求响应样例与 `index.json`（含发现筛选、份数缩放、链接导入、账号与私有菜谱的固定样例） |
+| `samples/` | 76 组请求响应样例与 `index.json`（含发现筛选、份数缩放、链接导入、账号与私有菜谱的固定样例） |
 | `samples/fixtures/` | 导入样例用的 HTML 夹具（JSON-LD、`@graph`、微数据、无结构化数据、无配料表），自测直接对它们复算 |
 
 ## 七、内容维护、版本与离线包
@@ -292,3 +301,60 @@ npm run samples:auth        # 重建账号、私有菜谱与私有采购样例 4
 - 灰度：无日志、无限流、无 HTTPS；仅用于本地联调与自测。
 - 真机/模拟器联调、跨机器访问（需改监听地址）未验证，留待中控安排。
 - 把 `backend/` 单独拷出去时：`npm start`、`npm test`、`npm run content:*` 可直接用（只依赖本目录），`npm run test:qa` 会因缺少 `../qa` 退出 2，`npm run verify` 会标第二轮缺失并退出 4；这不是故障，是目录边界。
+
+## 九、零采购上线（本机 + 局域网 / 临时隧道）
+
+不买服务器和域名的两条可用路线，都基于同一份 `server.cjs`：
+
+### 1. 局域网（同一 Wi-Fi）
+
+```powershell
+npm run start:lan                                # = scripts/serve-lan.ps1，监听 0.0.0.0:3001
+npm run start:lan -- -Port 3001 -OpenFirewall    # 需要管理员时放行入站 TCP 3001（专用网络）
+```
+
+脚本会打印本机与局域网地址：
+
+- 本机：`http://127.0.0.1:3001`
+- 同一 Wi-Fi 的手机/真机：`http://<局域网IP>:3001`（本机当前是 `172.17.30.55`，换网络会变）
+- 安卓模拟器访问宿主机：`http://10.0.2.2:3001`；鸿蒙模拟器同理，不支持就用局域网 IP
+
+Windows 防火墙默认拦入站 3001，用管理员 PowerShell 执行一次：
+
+```powershell
+New-NetFirewallRule -DisplayName 'yewuchen backend' -Direction Inbound -Protocol TCP -LocalPort 3001 -Action Allow -Profile Private
+```
+
+### 2. 临时公网 HTTPS（Cloudflare Quick Tunnel）
+
+```powershell
+winget install --id Cloudflare.cloudflared
+npm run start:tunnel                             # 端口没服务就先起一个，再开隧道；Ctrl+C 一起停
+```
+
+打印出的 `https://xxx.trycloudflare.com` 直接填进各端 base URL。注意：
+
+- 地址每次重启都不同，电脑关机或关窗口就断，只适合联调与内测演示；
+- 走 HTTPS 后客户端不用再允许明文流量；
+- 暴露期间 CORS 仍是 `*`（当前契约如此），别在公共 Wi-Fi 下长期开着；
+- 账号隔离、照片鉴权、私有菜谱 404 在隧道下行为不变，数据仍只写本机 `data/private/`。
+
+### 3. 数据与备份
+
+两条路线都不改存储：账号、会话、私有菜谱、照片都在 `backend/data/private/`。演示前先复制一份该目录，坏了直接换回。
+
+### 4. 邀请码内测（当前注册方式）
+
+内测期注册要邀请码，公开注册等于关闭：
+
+```powershell
+npm run invite:new                  # 生成 1 个一次性邀请码
+npm run invite:new -- 5 --note 家人  # 批量生成并备注
+npm run invite:list                 # 看哪些未用、哪些已用
+npm run invite:revoke -- ABCD-EFGH-JK
+npm run invite:status               # 当前是否必须邀请码
+```
+
+把码单独发给测试者，App 注册页多一个「邀请码」输入框，提交时放进 `inviteCode`。用掉后该码失效。开发机想用固定码可设 `MEAL_INVITE_CODES=TEST-CODE`（可重复使用）；想连固定码也关掉就设 `MEAL_INVITE_REQUIRED=1`。
+
+注册每 IP 每小时 20 次、登录每 IP+用户名 10 分钟 10 次，超限 `429` 并带 `Retry-After`，客户端按提示稍后再试。
