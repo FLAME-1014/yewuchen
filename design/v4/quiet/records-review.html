@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>统计与记录评审</title>
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="review.css">
+  <link rel="stylesheet" href="records-flow.css">
+</head>
+<body class="review">
+<main id="records-review">
+  <header class="mast">
+    <div class="identity"><img src="assets/final-120.png" alt=""><h1>贪狼化忌</h1><span>统计与日常记录</span></div>
+    <span class="edition">V4.1　/　首轮</span>
+  </header>
+  <div class="workspace">
+    <aside class="controls" aria-label="评审工具">
+      <h2>交互预览</h2>
+      <div class="views" role="group" aria-label="查看页面"><button data-view="pair" aria-pressed="true">并排</button><button data-view="stats">统计</button><button data-view="records">记录</button></div>
+      <div class="tools">
+        <label for="record-scene">场景<select id="record-scene"><option value="week">本周与今日记录</option><option value="month">按月回看</option><option value="empty">空记录</option><option value="water">饮水快记</option><option value="sleep">跨夜睡眠</option><option value="sport">运动录入</option><option value="edit">编辑设备记录</option><option value="error">保存失败与重试</option></select></label>
+        <label for="record-width">屏宽<select id="record-width"><option>360</option><option selected>390</option><option>420</option></select></label>
+      </div>
+      <div class="options"><button id="record-theme" aria-pressed="false">深色</button><button id="record-reset">还原场景</button></div>
+      <div class="guide"><p id="record-tip">点左屏的某一天，在右屏查看当日记录；新增或修改后，统计同步更新。</p></div>
+      <details><summary>这批怎么体验</summary><p>统计可切周／月和不同指标。饮水、睡眠按有记录的天数计算日均，运动按期间累计，未来日期无法进入。</p><p>右屏可以切日期、记一杯水、录入睡眠或运动，也可编辑和删除已有记录。保存与删除后有 8 秒撤销。</p><p>两屏共用设计样例，日期固定为 12 月 12 日。样例保存到当前标签页，还原可重新体验。</p></details>
+      <details><summary>设计源稿</summary><a href="stats-records.svg" target="_blank" rel="noopener">统计与记录 · 可编辑 SVG</a><a href="recipe-review.html" target="_blank" rel="noopener">已确认的食谱与烹饪</a><p>本轮沿用 V4.1 已确认的色彩、列表与按钮，设计数据仅用于交互评审。</p></details>
+    </aside>
+    <div class="stage">
+      <article><div class="caption"><h2>统计</h2><button data-comment hidden>批注</button><a data-open="stats" href="stats.html" target="_blank" rel="noopener">单独打开</a></div><div class="phone record-phone" data-record="stats" role="region" aria-label="统计预览"></div></article>
+      <article><div class="caption"><h2>日常记录</h2><button data-comment hidden>批注</button><a data-open="records" href="records.html" target="_blank" rel="noopener">单独打开</a></div><div class="phone record-phone" data-record="records" role="region" aria-label="记录预览"></div></article>
+    </div>
+  </div>
+</main>
+<script src="records-flow.js"></script>
+</body>
+</html>

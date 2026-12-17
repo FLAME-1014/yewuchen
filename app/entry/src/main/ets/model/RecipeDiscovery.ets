@@ -5,7 +5,8 @@ import { Journal } from './Journal';
 export interface RecipeMatch { recipe: MealDetail; matched: string[]; missing: string[]; }
 
 function ingredientNames(recipe: MealDetail): string[] {
-  return Array.from(new Set<string>(recipe.ingredients.map((part: RecipeIngredient): string => part.name)));
+  return Array.from(new Set<string>(recipe.ingredients.map((part: RecipeIngredient): string => part.name)
+    .concat(recipe.extraIngredientNames ?? [])));
 }
 
 export function availableIngredients(catalog: MealDetail[]): string[] {
@@ -47,7 +48,9 @@ export function browseRecipes(catalog: MealDetail[], favorites: string[], filter
   const query = (filter.text ?? '').trim().toLowerCase();
   const levels = filter.difficulties ?? [];
   const slots = filter.mealSlots ?? [];
-  const candidates = catalog.filter((r: MealDetail): boolean => (!query || r.name.toLowerCase().includes(query)) &&
+  const candidates = catalog.filter((r: MealDetail): boolean => (!query || r.name.toLowerCase().includes(query) ||
+    r.ingredients.some((part: RecipeIngredient): boolean => part.name.toLowerCase().includes(query)) ||
+    (r.extraIngredientNames ?? []).some((name: string): boolean => name.toLowerCase().includes(query))) &&
     (!filter.category || r.category === filter.category) && (!levels.length || levels.includes(r.difficulty)) &&
     (!slots.length || r.mealSlots.some((slot: string): boolean => slots.includes(slot))) &&
     (!filter.favoriteOnly || favorites.includes(r.id)));

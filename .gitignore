@@ -1,2 +1,9 @@
 # HarmonyOS signing profile contains machine-specific certificate paths and credentials.
 /app/build-profile.json5
+/app/.sign/
+
+# Local build, IDE and design review state
+/.hvigor/
+/.impeccable/
+/app/.cache/
+/app/entry/.idea/

@@ -36,9 +36,10 @@ export function checkIn(journal: Journal, catalog: CatalogRecipe[], input: Check
   const mealId = planned?.id;
   let index = mealId === undefined ? -1 : records.findIndex((log: CookingLog): boolean => log.mealId === mealId);
   if (index < 0) {
-    index = records.findIndex((log: CookingLog): boolean => log.day === input.day && log.slot === input.slot && sameDishes(ids, log.recipeIds));
+    index = records.findIndex((log: CookingLog): boolean => log.mealId === undefined && log.day === input.day &&
+      log.slot === input.slot && sameDishes(ids, log.recipeIds));
   }
-  if (index < 0 && records.some((log: CookingLog): boolean => log.day === input.day && log.slot === input.slot)) {
+  if (mealId === undefined && index < 0 && records.some((log: CookingLog): boolean => log.day === input.day && log.slot === input.slot)) {
     throw new Error('这个餐次已有另一条做菜记录，请检查菜谱或指定餐食');
   }
   const previous = records[index];

@@ -44,7 +44,7 @@ function normalizeTerms(terms) {
 }
 
 function ingredientNames(recipe) {
-  return recipe.ingredients.map(ingredient => ingredient.name);
+  return [...new Set(recipe.ingredients.map(ingredient => ingredient.name).concat(recipe.extraIngredientNames || []))];
 }
 
 function compareRows(a, b) {
@@ -97,4 +97,4 @@ function discover(recipes, options) {
   };
 }
 
-module.exports = { discover, normalizeTerms, parseFilters, DIFFICULTIES, MEAL_SLOTS };
+module.exports = { discover, ingredientNames, normalizeTerms, parseFilters, DIFFICULTIES, MEAL_SLOTS };

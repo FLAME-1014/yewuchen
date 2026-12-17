@@ -1,0 +1,12 @@
+{
+  "method": "POST",
+  "path": "/shopping-list",
+  "body": {
+    "selections": [
+      {
+        "recipeId": "corn-ribs-soup",
+        "servings": 1
+      }
+    ]
+  }
+}

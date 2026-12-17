@@ -1,0 +1,85 @@
+/* 评审工具使用独立的中性底，避免把页面控件与评审操作混在一起。 */
+.review { --board-muted:#5f686a; --board-rule:#d5d9d6; color:#21303c; background:#ebeeeb; min-height:100vh }
+#review { max-width:1260px; margin:auto; padding:0 clamp(20px,3.6vw,56px) 48px }
+.mast,.identity,.caption,.caption a,.options,.options button,#bottom { display:flex; align-items:center }
+.mast { justify-content:space-between; min-height:76px; gap:14px; border-bottom:1px solid var(--board-rule) }
+.identity { gap:12px; flex-wrap:wrap }
+.identity img { width:34px; height:34px; border-radius:10px }
+.identity h1 { font-size:19px; font-weight:650; letter-spacing:.06em }
+.identity span { padding-left:18px; margin-left:6px; border-left:1px solid #c9cfcc; font-size:16px }
+.edition { font-size:13px; color:var(--board-muted); white-space:nowrap; font-variant-numeric:tabular-nums }
+.workspace { display:grid; grid-template-columns:236px minmax(0,1fr); align-items:start; gap:clamp(24px,3vw,44px); padding-top:14px }
+.controls { position:sticky; top:14px; padding-top:34px; font-size:14px }
+.controls h2 { margin:0 0 18px; font-size:23px; letter-spacing:-.02em }
+.views { display:flex; padding:3px; border-radius:12px; background:#dce1de }
+.views button { flex:1; color:#495657; border-radius:9px }
+.views [aria-pressed=true] { font-weight:600; color:#182e42; background:#fff; box-shadow:0 2px 4px #253b4810 }
+.tools { margin:20px 0 12px; display:grid; gap:10px }
+.controls label { display:flex; gap:12px; align-items:center; justify-content:space-between; color:var(--board-muted) }
+.controls select { appearance:auto; width:174px; background:#f9faf7; color:#203343; border-radius:9px; padding-inline:10px; border:1px solid var(--board-rule) }
+.options { gap:8px }
+.options button { flex:auto; gap:7px; background:transparent; border:1px solid #c3cac7; border-radius:10px; padding:0 8px }
+.options button[aria-pressed=true] { background:#233649; color:#f7f6f1; border-color:#233649 }
+.controls svg,.caption svg { width:17px; height:17px; stroke:currentColor; stroke-width:1.65; fill:none; stroke-linecap:round; stroke-linejoin:round }
+.controls button:hover,.caption button:hover,.caption a:hover,summary:hover { text-decoration:underline; text-underline-offset:4px }
+.guide { margin-top:26px; padding:20px 0 14px; border-top:1px solid var(--board-rule) }
+#live { font-weight:600; font-variant-numeric:tabular-nums }
+#tip,.controls details p { margin:8px 0; line-height:1.8; color:var(--board-muted) }
+#bottom,.controls a,.caption button,.caption a { color:#26516c; text-decoration:none }
+#bottom { gap:6px; justify-content:start }
+.controls details { border-top:1px solid var(--board-rule); font-size:13px; line-height:1.7 }
+.controls details a { display:block; padding-block:10px; text-decoration:underline; text-underline-offset:4px }
+.controls summary { padding:13px 0; cursor:pointer; font-weight:550; font-size:14px }
+.stage { display:flex; justify-content:center; align-items:flex-start; flex-wrap:wrap; gap:30px; min-width:0 }
+.stage > article { width:min(100%,var(--width,360px)); min-width:0 }
+.caption { min-height:48px; gap:14px; padding-inline:6px }
+.caption h2 { font-size:16px; font-weight:600; margin:0 auto 0 0 }
+.caption button,.caption a { font-size:13px; min-height:44px; gap:3px }
+.caption svg { width:14px; height:14px }
+.stage .phone { width:100%; height:var(--height,780px); border-radius:34px; box-shadow:0 14px 36px #26383212,0 2px 4px #2a353b10 }
+#review[data-dark=true] .stage .phone { box-shadow:0 16px 38px #00000028 }
+@media (max-width:1160px) {
+  .workspace { grid-template-columns:200px minmax(0,1fr); gap:24px }
+  .controls select { width:154px }
+  .stage { gap:20px }
+}
+@media (max-width:1040px) {
+  #review { padding-inline:16px }
+  .workspace { display:block }
+  .controls { position:static; display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; padding:0 0 4px }
+  .controls h2,.tools label { font-size:0 }
+  .controls h2 { display:none }
+  .tools { display:flex; margin:0; gap:8px }
+  .controls select { font-size:14px; width:auto; padding-inline:6px; max-width:100% }
+  .views { flex:1 0 168px }
+  .views button { padding:0 8px }
+  .options { flex:auto }
+  .guide { display:flex; flex-wrap:wrap; align-items:center; gap:0 18px; width:100%; margin:0; padding:0; border:0 }
+  #tip { margin:0; font-size:13px }
+  .controls details { border:0 }
+  .controls details[open] { flex-basis:100% }
+  .controls summary { padding:4px 0 }
+}
+@media (max-width:760px) {
+  #review { padding:0 10px 28px }
+  .mast { min-height:60px; gap:6px }
+  .identity { gap:7px }
+  .identity img { width:26px; height:26px; border-radius:7px }
+  .identity h1 { font-size:16px }
+  .identity span { padding:0; border:0; font-size:13px }
+  .edition { font-size:11px }
+  .workspace { padding-top:10px; display:flex; flex-direction:column; gap:0 }
+  .controls { display:contents }
+  .views { width:100%; flex:none; margin-bottom:8px }
+  .tools,.options { width:100%; flex:none; margin-bottom:6px }
+  .tools label { flex:auto; display:block }
+  .tools select { width:100% }
+  .stage { order:1; width:100%; gap:14px }
+  .guide,.controls details { order:2; width:100% }
+  .guide { margin-top:18px; display:block }
+  .controls details[open] { flex-basis:auto }
+  .controls summary { padding:10px 0 }
+  .stage .phone { border-radius:26px; height:min(var(--height),max(610px,92dvh)) }
+  .stage > article { scroll-margin:10px }
+}
+@media(max-width:360px) { .identity span { display:none } }

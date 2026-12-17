@@ -14,6 +14,7 @@ export function journalCsv(journal: Journal, builtIn: CatalogRecipe[] = []): str
   const names = new Map<string, string>();
   for (const recipe of recipes) { names.set(recipe.id, recipe.name); }
   for (const meal of journal.meals) {
+    for (const recipe of meal.recipeSnapshots ?? []) { if (!names.has(recipe.id)) { names.set(recipe.id, recipe.name); } }
     for (const card of meal.cards) { if (!names.has(card.id)) { names.set(card.id, card.name); } }
   }
   const rows: string[][] = [['日期', '类型', '项目', '数值', '单位', '餐次', '评分', '说明']];

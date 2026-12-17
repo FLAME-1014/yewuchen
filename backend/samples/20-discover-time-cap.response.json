@@ -8,24 +8,49 @@
     "maxMinutes": 10,
     "difficulties": [],
     "mealSlots": [],
-    "count": 1,
+    "count": 2,
     "recipes": [
       {
-        "id": "tomato-egg",
-        "name": "番茄炒蛋",
+        "id": "microwave-egg-custard",
+        "name": "微波炉鸡蛋羹",
+        "category": "蒸菜",
+        "difficulty": "easy",
+        "mealSlots": [
+          "breakfast",
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 10,
+        "matched": [
+          "鸡蛋"
+        ],
+        "missing": [
+          "水",
+          "盐"
+        ],
+        "ready": false
+      },
+      {
+        "id": "onion-egg",
+        "name": "洋葱炒鸡蛋",
         "category": "炒菜",
         "difficulty": "easy",
         "mealSlots": [
           "lunch",
           "dinner"
         ],
-        "timeMinutes": 10,
+        "timeMinutes": 5,
         "matched": [
-          "番茄",
           "鸡蛋"
         ],
-        "missing": [],
-        "ready": true
+        "missing": [
+          "洋葱",
+          "食用油",
+          "盐",
+          "葱",
+          "料酒"
+        ],
+        "ready": false
       }
     ]
   }

@@ -25,15 +25,21 @@ internal fun TransferSettings(
     var pendingExport by remember { mutableStateOf<String?>(null) }
     var file by remember { mutableStateOf<TransferContent?>(null) }
     var base by remember { mutableStateOf<HealthData?>(null) }
+    var previewStale by remember { mutableStateOf(false) }
+    var revision by remember { mutableLongStateOf(0L) }
     var selected by remember { mutableStateOf(emptySet<TransferCategory>()) }
     var separate by remember { mutableStateOf(emptySet<String>()) }
     var overwriteGoals by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    val ready = !vm.loadingHealth.value && vm.healthError.value == null && !busy
+    var checkingBase by remember { mutableStateOf(false) }
+    val ready = !vm.loadingHealth.value && vm.healthError.value == null && !busy && !checkingBase
 
     fun showPreview(content: TransferContent) {
         base = vm.snapshot()
+        previewStale = false
+        revision++
+        vm.notice.value = null
         file = content
         selected = content.categories()
         separate = emptySet()
@@ -96,16 +102,20 @@ internal fun TransferSettings(
             val categories = outgoing
             perform {
                 pendingExport = withContext(Dispatchers.Default) { LifeTransfer.export(snapshot, categories) }
-                saveFile.launch("一人食生活迁移-v1.json")
+                saveFile.launch("贪狼化忌生活迁移-v1.json")
             }
         }, enabled = ready && outgoing.isNotEmpty())
         SecondaryAction("选择迁移文件", { openFile.launch(arrayOf("application/json", "text/json", "application/octet-stream")) }, enabled = ready)
 
-        DeviceHealthSettings { entries ->
+        DeviceHealthSettings(onRead = { entries ->
             if (ready && entries.isNotEmpty()) showPreview(TransferContent(health = entries))
-        }
+        })
         val incoming = file
         val original = base
+        val changedAfterPreview = original != null && vm.snapshot() != original
+        LaunchedEffect(original, vm.snapshot(), revision) {
+            if (original != null && vm.snapshot() != original && file === incoming) previewStale = true
+        }
         if (incoming != null && original != null) {
             Text("导入预览", style = MaterialTheme.typography.titleMedium)
             for (category in incoming.categories()) {
@@ -118,6 +128,7 @@ internal fun TransferSettings(
             val preview = remember(original, incoming, selected, overwriteGoals, separate) {
                 runCatching { previewTransfer(original, incoming, selected, overwriteGoals, separate) }
             }
+            if (previewStale || changedAfterPreview) Text("本机资料在预览后发生变化。刷新预览后请重新核对；旧结果不会提交。", color = MaterialTheme.colorScheme.error)
             if (preview.isFailure) Text(preview.exceptionOrNull()?.localizedMessage ?: "资料无法合并")
             val merge = preview.getOrNull()
             if (merge != null) {
@@ -129,19 +140,29 @@ internal fun TransferSettings(
                         separate = if (it) separate + entry.id else separate - entry.id
                     }
                 }
-                PrimaryAction("确认合并所选资料", {
-                    perform {
+        PrimaryAction(if (previewStale || changedAfterPreview) "刷新预览" else "确认合并所选资料", {
+                    if (previewStale || changedAfterPreview) {
+                scope.launch {
+                    checkingBase = true
+                    val refreshed = vm.refreshHealthForTransfer()
+                    if (refreshed && file === incoming) {
+                        showPreview(incoming)
+                        message = "本机资料已变化，预览已刷新；请重新核对后确认。"
+                    } else message = vm.notice.value?.text ?: "未能刷新本机资料，请稍后重试。"
+                    checkingBase = false
+                }
+                    } else perform {
                         if (vm.acceptTransfer(merge.base, merge.result)) {
                             message = "已保存，新增 ${merge.added} 条，跳过 ${merge.duplicates + merge.conflicts.size} 条"
                             file = null; base = null
                         } else {
-                            showPreview(incoming)
-                            message = vm.notice.value?.text ?: "请重新核对预览后确认"
+                            previewStale = true
+                            message = vm.notice.value?.text ?: "本机资料在预览后发生变化，请刷新预览。"
                         }
                     }
-                }, enabled = ready && selected.isNotEmpty() && (TransferCategory.GOALS !in selected || overwriteGoals))
+                }, enabled = !preview.isFailure && !busy && !checkingBase && !vm.loadingHealth.value && selected.isNotEmpty() && (TransferCategory.GOALS !in selected || overwriteGoals))
             }
-            TextAction("取消本次导入", { file = null; base = null; message = "已取消" }, enabled = !busy)
+            TextAction("取消本次导入", { file = null; base = null; previewStale = false; message = "已取消"; vm.notice.value = null }, enabled = !busy)
         }
         if (message.isNotEmpty()) Text(message)
     }

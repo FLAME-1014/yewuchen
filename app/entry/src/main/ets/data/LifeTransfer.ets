@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { fileIo as fs, picker } from '@kit.CoreFileKit';
 import { util } from '@kit.ArkTS';
+import { LifeTransferCategoryFlags } from '../model/LifeTransferAction';
 import { DailyState, HabitOccurrence, HabitSeries, HabitEntry, LifeJournalData, Journal, WeekPlan, emptyLife, seriesIncludesDay, validDay } from '../model/Journal';
 
 interface TransferGoals { waterMl: number; sleepMinutes: number; workoutMinutes: number; }
@@ -27,6 +28,7 @@ export interface LifeTransferCategories {
   series: boolean;
   states: boolean;
 }
+export type { LifeTransferCategoryFlags } from '../model/LifeTransferAction';
 
 export interface LifeTransferPreview {
   journal: Journal;
@@ -34,6 +36,18 @@ export interface LifeTransferPreview {
   duplicates: number;
   conflicts: number;
   conflictDays: string[];
+  details: LifeTransferItemPreview[];
+}
+export interface LifeTransferItemPreview {
+  category: string;
+  id: string;
+  day: string;
+  title: string;
+  status: string;
+  reason: string;
+  source: string;
+  zoneId: string;
+  sourceId: string;
 }
 
 function isObject(value: Object): boolean { return value !== null && typeof value === 'object' && !Array.isArray(value); }
@@ -115,7 +129,7 @@ export function validateLifeTransfer(textValue: string): LifeTransferDocument {
   return parsed;
 }
 
-export function makeLifeTransfer(journal: Journal, selected: LifeTransferCategories): LifeTransferDocument {
+export function makeLifeTransfer(journal: Journal, selected: LifeTransferCategoryFlags): LifeTransferDocument {
   const data: LifeTransferData = {};
   if (selected.goals) {
     const local = journal.local;
@@ -165,17 +179,23 @@ function countMerge<T extends Object>(incoming: T[], current: T[], keyOf: (row: 
   return { rows: rows, added: added, duplicates: duplicates, conflicts: conflicts };
 }
 
-export function previewLifeTransfer(current: Journal, document: LifeTransferDocument, selected: LifeTransferCategories): LifeTransferPreview {
+export function previewLifeTransfer(current: Journal, document: LifeTransferDocument, selected: LifeTransferCategoryFlags): LifeTransferPreview {
   const data = document.data;
-  const next: Journal = { version: current.version, entries: current.entries, meals: current.meals, favorites: current.favorites,
-    plans: current.plans, local: current.local, life: current.life };
+  const next: Journal = JSON.parse(JSON.stringify(current)) as Journal;
   let added = 0;
   let duplicates = 0;
   let conflicts = 0;
   const conflictDays: string[] = [];
+  const details: LifeTransferItemPreview[] = [];
+  const detail = (category: string, id: string, day: string, title: string, status: string,
+    reason: string, source: string = '', zoneId: string = '', sourceId: string = ''): void => {
+    details.push({ category: category, id: id, day: day, title: title, status: status, reason: reason,
+      source: source, zoneId: zoneId, sourceId: sourceId });
+  };
   if (selected.goals && data.goals) {
-    next.local = { recipes: current.local?.recipes ?? [], cooking: current.local?.cooking ?? [], waterGoalMl: data.goals.waterMl,
+    next.local = { recipes: (current.local?.recipes ?? []).slice(), cooking: (current.local?.cooking ?? []).slice(), waterGoalMl: data.goals.waterMl,
       sleepGoalMinutes: data.goals.sleepMinutes, workoutGoalMinutes: data.goals.workoutMinutes };
+    detail('目标', 'goals', '', '每日目标', '覆盖', '需单独确认后替换本机目标');
   }
   if (selected.health && data.health) {
     const entries: HabitEntry[] = data.health.map((row: HabitEntry): HabitEntry => ({ id: row.id, kind: row.kind === 'workout' ? 'sport' : row.kind,
@@ -185,20 +205,29 @@ export function previewLifeTransfer(current: Journal, document: LifeTransferDocu
     for (const row of entries) {
       const prior = next.entries.find((item: HabitEntry): boolean => item.id === row.id);
       const source = next.entries.find((item: HabitEntry): boolean => row.source !== undefined && item.source === row.source && item.sourceId === row.sourceId);
-      if (prior) { if (sameRow(prior, row)) { duplicates++; } else { conflicts++; conflictDays.push(row.day); } }
-      else if (source) { duplicates++; }
+      const title = row.kind === 'water' ? `饮水 ${row.amount} mL` : row.kind === 'sleep' ? `睡眠 ${row.start}–${row.end} · ${row.amount} 分钟` : `${row.label} ${row.amount} 分钟`;
+      if (prior) {
+        if (sameRow(prior, row)) { duplicates++; detail('健康记录', row.id, row.day, title, '重复', '相同 ID 与内容已存在', row.source ?? '', row.zoneId ?? '', row.sourceId ?? ''); }
+        else { conflicts++; conflictDays.push(row.day); detail('健康记录', row.id, row.day, title, '冲突', '相同 ID 内容不同，保留本机', row.source ?? '', row.zoneId ?? '', row.sourceId ?? ''); }
+      }
+      else if (source) { duplicates++; detail('健康记录', row.id, row.day, title, '重复', '稳定来源 ID 已存在，跳过', row.source ?? '', row.zoneId ?? '', row.sourceId ?? ''); }
       else if (row.kind === 'sleep' && next.entries.some((item: HabitEntry): boolean => item.kind === 'sleep' && item.day === row.day)) {
-        conflicts++; conflictDays.push(row.day);
-      } else { next.entries.push(row); added++; }
+        conflicts++; conflictDays.push(row.day); detail('健康记录', row.id, row.day, title, '冲突', '同日起床日已有睡眠，保留本机并跳过', row.source ?? '', row.zoneId ?? '', row.sourceId ?? '');
+      } else { next.entries.push(row); added++; detail('健康记录', row.id, row.day, title, '新增', '来源标识保留后添加到本机', row.source ?? '', row.zoneId ?? '', row.sourceId ?? ''); }
     }
   }
   if (selected.plans && data.plans) {
     const result = countMerge(data.plans, current.plans, (row: WeekPlan): string => row.id);
+    for (const row of data.plans) {
+      const prior = current.plans.find((item: WeekPlan): boolean => item.id === row.id);
+      detail('单次计划', row.id, row.day, row.title, !prior ? '新增' : sameRow(prior, row) ? '重复' : '冲突',
+        !prior ? '添加到本机' : sameRow(prior, row) ? '相同 ID 与内容已存在，跳过' : '相同 ID 内容不同，保留本机');
+    }
     next.plans = result.rows;
     added += result.added; duplicates += result.duplicates; conflicts += result.conflicts;
   }
   const oldLife = current.life ?? emptyLife();
-  const life: LifeJournalData = { series: oldLife.series, occurrences: oldLife.occurrences, states: oldLife.states, reminders: oldLife.reminders };
+  const life: LifeJournalData = { series: oldLife.series.slice(), occurrences: oldLife.occurrences.slice(), states: oldLife.states.slice(), reminders: oldLife.reminders };
   if (selected.series && data.series && data.occurrences) {
     const seriesResult = countMerge(data.series, life.series, (row: HabitSeries): string => row.id);
     life.series = seriesResult.rows;
@@ -209,6 +238,21 @@ export function previewLifeTransfer(current: Journal, document: LifeTransferDocu
     const occurrenceRows: HabitOccurrence[] = accepted.map((row: TransferOccurrence): HabitOccurrence => ({ id: `${row.seriesId}:${row.day}`,
       seriesId: row.seriesId, day: row.day, status: row.status }));
     const occurrenceResult = countMerge(occurrenceRows, life.occurrences, (row: HabitOccurrence): string => row.id);
+    for (const row of data.series) {
+      const prior = oldLife.series.find((item: HabitSeries): boolean => item.id === row.id);
+      detail('重复规则', row.id, row.startDay, row.title, !prior ? '新增' : sameRow(prior, row) ? '重复' : '冲突',
+        !prior ? '规则添加到本机' : sameRow(prior, row) ? '相同 ID 与内容已存在，跳过' : '相同 ID 内容不同，保留本机');
+    }
+    for (const row of data.occurrences) {
+      const id = `${row.seriesId}:${row.day}`;
+      const prior = oldLife.occurrences.find((item: HabitOccurrence): boolean => item.id === id);
+      const rejectedRule = rejected.includes(row.seriesId);
+      const incomingOccurrence: HabitOccurrence = { id: id, seriesId: row.seriesId, day: row.day, status: row.status };
+      detail('发生记录', id, row.day, `${row.seriesId} · ${row.status === 'done' ? '已完成' : '已跳过'}`,
+        rejectedRule || prior && !sameRow(prior, incomingOccurrence) ? '冲突' :
+          prior ? '重复' : '新增', rejectedRule ? '所属系列冲突，保留本机' : !prior ? '添加到本机' :
+            sameRow(prior, incomingOccurrence) ? '相同 ID 与内容已存在，跳过' : '相同 ID 内容不同，保留本机');
+    }
     life.occurrences = occurrenceResult.rows;
     added += seriesResult.added + occurrenceResult.added;
     duplicates += seriesResult.duplicates + occurrenceResult.duplicates;
@@ -218,6 +262,11 @@ export function previewLifeTransfer(current: Journal, document: LifeTransferDocu
     const states: DailyState[] = data.states.map((row: LifeTransferState): DailyState => ({ id: row.day, day: row.day,
       mood: row.mood, energy: row.energy, note: row.note }));
     const result = countMerge(states, life.states, (row: DailyState): string => row.day);
+    for (const row of states) {
+      const prior = oldLife.states.find((item: DailyState): boolean => item.day === row.day);
+      detail('每日状态', row.day, row.day, '状态与短记', !prior ? '新增' : sameRow(prior, row) ? '重复' : '冲突',
+        !prior ? '添加到本机' : sameRow(prior, row) ? '相同日期与内容已存在，跳过' : '同日期内容不同，保留本机');
+    }
     life.states = result.rows;
     added += result.added; duplicates += result.duplicates; conflicts += result.conflicts;
     for (const row of states) {
@@ -226,7 +275,7 @@ export function previewLifeTransfer(current: Journal, document: LifeTransferDocu
     }
   }
   next.life = life;
-  return { journal: next, added: added, duplicates: duplicates, conflicts: conflicts, conflictDays: Array.from(new Set<string>(conflictDays)) };
+  return { journal: next, added: added, duplicates: duplicates, conflicts: conflicts, conflictDays: Array.from(new Set<string>(conflictDays)), details: details };
 }
 
 export async function exportLifeTransfer(context: common.UIAbilityContext, document: LifeTransferDocument): Promise<boolean> {

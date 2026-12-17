@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>生活与计划评审</title>
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="review.css">
+  <link rel="stylesheet" href="life-flow.css">
+</head>
+<body class="review">
+<main id="life-review">
+  <header class="mast">
+    <div class="identity"><img src="assets/final-120.png" alt=""><h1>贪狼化忌</h1><span>生活状态与计划</span></div>
+    <span class="edition">V4.1　/　首轮</span>
+  </header>
+  <div class="workspace">
+    <aside class="controls" aria-label="评审工具">
+      <h2>交互预览</h2>
+      <div class="views" role="group" aria-label="查看页面"><button data-view="pair" aria-pressed="true">并排</button><button data-view="life">生活</button><button data-view="plans">计划</button></div>
+      <div class="tools">
+        <label for="life-scene">场景<select id="life-scene"><option value="daily">今日状态与事项</option><option value="month">月历安排</option><option value="empty">还没有记录</option><option value="future">安排明天</option><option value="note">只写一段短记</option><option value="series">编辑重复系列</option><option value="move">这一次改期</option><option value="review">周／月生活回顾</option><option value="error">保存失败与重试</option><option value="long">长标题与长短记</option></select></label>
+        <label for="life-width">屏宽<select id="life-width"><option>360</option><option selected>390</option><option>420</option></select></label>
+      </div>
+      <div class="options"><button id="life-theme" aria-pressed="false">深色</button><button id="life-reset">还原场景</button></div>
+      <div class="guide"><p>两屏共用日期与样例。点计划圆圈完成一项，点标题查看、改期或管理系列。</p></div>
+      <details><summary>这批怎么体验</summary><p>生活页可以记心情、精力或短记，也可按周／月回顾。没有填的分数不计入平均值。</p><p>计划页合并单次和重复事项。重复事项的完成、跳过只影响选中日期；改期会跳过这次，并在新日期建立独立计划。</p><p>编辑整个系列会说明影响范围，规则需保留已有打卡；删除系列会明确包含的打卡数。保存、勾选、改期和删除均可在 8 秒内撤销。</p><p>样例日期固定为 2026 年 12 月 12 日，只用于设计评审。还原场景可清除本场景的体验修改。</p></details>
+      <details><summary>设计源稿</summary><a href="life-plans.svg" target="_blank" rel="noopener">生活与计划 · 可编辑 SVG</a><a href="records-review.html" target="_blank" rel="noopener">已确认的统计与记录</a><p>沿用 V4.1 视觉与表单规则，本批尚未进入 ArkUI 实施。</p></details>
+    </aside>
+    <div class="stage">
+      <article><div class="caption"><h2>生活状态</h2><button data-comment hidden>批注</button><a data-open="life" href="life.html" target="_blank" rel="noopener">单独打开</a></div><div class="phone life-phone" data-life="life" role="region" aria-label="生活预览"></div></article>
+      <article><div class="caption"><h2>计划</h2><button data-comment hidden>批注</button><a data-open="plans" href="plans.html" target="_blank" rel="noopener">单独打开</a></div><div class="phone life-phone" data-life="plans" role="region" aria-label="计划预览"></div></article>
+    </div>
+  </div>
+</main>
+<script src="life-flow.js"></script>
+</body>
+</html>

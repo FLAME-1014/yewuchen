@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#f1f3f5" />
+    <meta name="theme-color" content="#fcfaf4" />
     <meta name="description" content="一人食：在浏览器里选菜、保存个人菜谱并生成采购清单。" />
     <title>一人食 · 菜谱与采购</title>
     <script type="module" src="./src/main.ts"></script>
@@ -18,14 +18,14 @@
           <span>一人食</span>
         </button>
         <nav class="app-nav" aria-label="主要导航">
-          <button type="button" data-route="today">今日</button>
-          <button type="button" data-route="recipes">菜谱</button>
-          <button type="button" data-route="shopping">采购</button>
-          <button type="button" data-route="stats">统计</button>
-          <button type="button" data-route="settings">设置</button>
+          <button type="button" data-route="today"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM8 3v4m8-4v4M3 10h18m-12 5 2 2 4-4" /></svg><span>今日</span></button>
+          <button type="button" data-route="recipes"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c-3-2-7-2-10 0v15c3-2 7-2 10 0 3-2 7-2 10 0V5c-3-2-7-2-10 0Zm0 0v15M5 8h4M5 12h4m6-4h4m-4 4h4" /></svg><span>食谱</span></button>
+          <button type="button" data-route="shopping"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l1 11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2L4 8Zm4 2V7a4 4 0 0 1 8 0v3" /></svg><span>采购</span></button>
+          <button type="button" data-route="stats"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7m7 7V4m7 16V9" /></svg><span>统计</span></button>
         </nav>
         <div class="header-actions">
           <button class="quiet-button" id="theme-toggle" type="button" aria-label="切换深浅色">深色</button>
+          <button class="quiet-button settings-entry" type="button" data-route="settings" aria-label="设置"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3-1 3-3 1-2 3 2 2v3l3 1 1 3h4l1-3 3-1v-3l2-2-2-3-3-1-1-3H9Z" /><circle cx="11" cy="11" r="3" /></svg><span>设置</span></button>
           <button class="account-chip" id="account-chip" type="button">未登录</button>
         </div>
       </div>
@@ -35,14 +35,13 @@
       <aside class="life-reminder-inbox" id="life-reminder-inbox" role="status" aria-live="polite" hidden></aside>
       <section class="screen welcome-screen" id="screen-welcome" aria-labelledby="welcome-title" hidden>
         <div class="welcome-copy" data-enter>
-          <p class="eyebrow">一人食 · 生活记录</p>
           <h1 id="welcome-title">一个人，<br />也要好好吃饭。</h1>
-          <p class="lead">从今天想吃什么，到市场里逐项核对，一份清单把两件事接起来。</p>
+          <p class="lead">每天吃了什么、睡了多久，<br />买菜要带什么，都替你记着。</p>
           <div class="welcome-actions">
-            <button class="primary-button" id="welcome-auth" type="button">登录或注册</button>
-            <button class="text-button" id="welcome-skip" type="button">先不登录，直接使用</button>
+            <button class="primary-button" id="welcome-skip" type="button">开始使用</button>
+            <button class="secondary-button" id="welcome-auth" type="button">已有账号，登录</button>
           </div>
-          <p class="fine-note">不登录也能选菜、生成清单并记录饮水、睡眠和运动。健康记录只存此浏览器。</p>
+          <p class="fine-note">记录优先保存在本机；账号只用于个人菜谱与照片。</p>
         </div>
         <figure class="welcome-photo" data-enter>
           <img id="welcome-photo" src="./src/assets/dish-tomato-egg.jpg" alt="一盘番茄炒蛋" />
@@ -51,11 +50,11 @@
 
       <section class="screen auth-screen" id="screen-auth" aria-labelledby="auth-title" hidden>
         <div class="auth-card">
-          <div class="page-heading">
-            <p class="eyebrow">账号与个人菜谱</p>
+          <div class="auth-page-head">
+            <button class="auth-back" id="auth-back" type="button" aria-label="返回上一页">‹</button>
             <h1 id="auth-title">登录</h1>
-            <p id="auth-subtitle">登录后可以保存自己的菜谱和照片；健康记录始终只存本机。</p>
           </div>
+          <p class="auth-subtitle" id="auth-subtitle">登录用于个人菜谱与照片；不登录也能记录日常。</p>
 
           <div class="banner banner-info" id="auth-expired" role="status" hidden>登录状态已过期，请重新登录。</div>
           <div class="banner banner-warn" id="auth-offline" role="status" hidden>
@@ -63,6 +62,8 @@
             <button class="text-button" id="auth-offline-settings" type="button">检查同步服务地址</button>
           </div>
           <div class="banner banner-error" id="auth-error" role="alert" hidden></div>
+          <div class="banner banner-warn" id="auth-rate" role="alert" hidden>尝试过于频繁，请稍后再试。</div>
+          <div class="banner banner-warn" id="auth-unavailable" role="alert" hidden>同步服务暂时不可用，请稍后重试。本机记录不受影响。</div>
 
           <form id="auth-form">
             <div class="segmented" role="tablist" aria-label="登录或注册">
@@ -86,12 +87,12 @@
               <small>8–128 位，区分大小写</small>
             </div>
             <div class="field" id="auth-invite-field" hidden>
-              <label for="auth-invite">邀请码（可选）</label>
+              <label for="auth-invite">邀请码（如需要）</label>
               <input id="auth-invite" name="inviteCode" type="text" maxlength="128" autocomplete="off" />
               <small>当前服务启用邀请制时需要填写；公开注册时可以留空。</small>
             </div>
             <div class="field password-field" id="auth-confirm-field" hidden>
-              <label for="auth-confirm">再输一次密码</label>
+              <label for="auth-confirm">确认密码</label>
               <div class="input-with-button">
                 <input id="auth-confirm" name="confirm" type="password" minlength="8" maxlength="128"
                   autocomplete="new-password" placeholder="与上面的密码相同" />
@@ -117,44 +118,48 @@
             <button class="server-link" id="auth-settings" type="button">
               <span>同步服务地址</span><strong id="auth-server-value"></strong>
             </button>
+            <p class="auth-privacy">本机生活记录不上传；登录后可管理个人菜谱与照片。</p>
           </div>
         </div>
       </section>
 
       <section class="screen content-screen" id="screen-today" aria-labelledby="today-title" hidden>
-        <div class="page-heading page-heading-wide">
-          <p class="eyebrow">今天也只做刚好够吃的量</p>
-          <h1 id="today-title">今天吃什么</h1>
-          <p>先选两道菜，再把公共菜谱和自己的菜谱放进同一张采购单。</p>
+        <div class="page-heading page-heading-wide heading-actions today-heading">
+          <div class="today-title-line"><h1 id="today-title">今日</h1><span id="today-date" class="health-date"></span></div>
+          <div class="today-heading-actions">
+            <button class="text-button today-quick-water" type="button" data-quick-water aria-label="饮水加 250 毫升">+250 mL 饮水</button>
+            <button class="text-button today-settings" type="button" data-route="settings" aria-label="设置"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3-1 3-3 1-2 3 2 2v3l3 1 1 3h4l1-3 3-1v-3l2-2-2-3-3-1-1-3H9Z" /><circle cx="11" cy="11" r="3" /></svg></button>
+          </div>
         </div>
         <div class="feature-grid">
           <article class="feature-card feature-card-primary">
-            <p class="card-kicker">在家选菜</p>
-            <h2>从 15 道一人食开始</h2>
-            <p>离线菜谱可以直接浏览；登录后还能导入、修改并保存自己的菜谱。</p>
-            <button class="primary-button" type="button" data-route="recipes">查看菜谱</button>
+            <img class="today-feature-photo" id="today-feature-photo" src="./src/assets/dish-tomato-egg.jpg" alt="一盘番茄炒蛋" />
+            <div class="today-feature-copy">
+              <p class="card-kicker" id="today-feature-kicker">在家选菜</p>
+              <h2 id="today-feature-title">今晚吃什么？</h2>
+              <p id="today-feature-description">从手边食材开始，选一道菜，再把要买的食材带去市场。</p>
+              <button class="primary-button" id="today-feature-action" type="button" data-route="recipes">去选一道菜</button>
+            </div>
           </article>
-          <article class="feature-card">
-            <p class="card-kicker">市场核单</p>
-            <h2>公共和私有菜谱一起算</h2>
-            <p>按目标份数合并同名同单位食材，生成一张紧凑清单。</p>
-            <button class="secondary-button" type="button" data-route="shopping">生成采购单</button>
+          <article class="feature-card shopping-feature">
+            <div class="section-heading"><h2>采购清单</h2><button class="text-button" type="button" data-route="shopping">查看清单 ›</button></div>
+            <p id="today-shopping-summary" class="health-date">选好菜，食材会列在这里。</p>
+            <ul class="today-shopping-preview" id="today-shopping-preview"></ul>
+            <button class="secondary-button" id="today-shopping-action" type="button" data-route="shopping">去选菜并生成清单</button>
           </article>
           <article class="feature-card goals-glance">
-            <p class="card-kicker">本地每日目标</p>
-            <h2>资料不离开浏览器</h2>
+            <div class="section-heading"><h2>每日目标</h2><button class="text-button" type="button" data-route="settings">调整目标 ›</button></div>
             <dl>
               <div><dt>饮水</dt><dd id="today-water">2 L</dd></div>
               <div><dt>睡眠</dt><dd id="today-sleep">8 小时</dd></div>
               <div><dt>运动</dt><dd id="today-workout">30 分钟</dd></div>
             </dl>
-            <button class="text-button" type="button" data-route="settings">调整目标</button>
           </article>
         </div>
         <section class="health-panel" aria-labelledby="health-title">
           <div class="panel-heading">
             <div>
-              <h2 id="health-title" tabindex="-1">今天的记录</h2>
+              <h2 id="health-title" tabindex="-1">身体记录</h2>
               <p class="health-date" id="health-date"></p>
               <label class="health-date">查看日期 <input id="health-view-day" type="date" /></label>
             </div>
@@ -163,7 +168,7 @@
           <div class="health-cards">
             <article class="health-card" data-kind="water">
               <div class="health-card-heading"><h3>饮水</h3><output id="health-water-progress"></output></div>
-              <button class="secondary-button" type="button" id="quick-water">记一杯 · 250 ml</button>
+              <button class="secondary-button" type="button" id="quick-water">记一杯 · 250 mL</button>
               <button class="text-button" type="button" data-add-entry="water">自定义饮水</button>
               <ul class="health-entry-list" id="health-water-list"></ul>
             </article>
@@ -209,18 +214,19 @@
       </section>
 
       <section class="screen content-screen" id="screen-weekly" aria-labelledby="weekly-title" hidden>
-        <div class="page-heading page-heading-wide"><h1 id="weekly-title">本周安排</h1><p>单次计划、重复事项与习惯按本地日期保存；完成计划不会增加健康记录时长。</p></div>
+        <div class="page-heading page-heading-wide"><h1 id="weekly-title">生活计划</h1><p>安排这一天，也给自己留一点余地。</p></div>
         <button class="text-button" type="button" data-route="today">返回今日</button>
         <div id="life-agenda"></div>
       </section>
 
       <section class="screen content-screen" id="screen-stats" aria-labelledby="stats-title" hidden>
         <div class="page-heading page-heading-wide">
-          <h1 id="stats-title">本周记录</h1>
-          <p>只统计此浏览器里保存的健康记录与真实自炊餐次。</p>
+          <h1 id="stats-title">统计</h1>
+          <p>从真实记录里，看看最近的生活。</p>
         </div>
         <div class="week-controls"><button class="secondary-button" type="button" id="stats-previous-week">上一周</button><output id="stats-week-label"></output><button class="secondary-button" type="button" id="stats-next-week" disabled>下一周</button></div>
-        <div class="field"><label for="stats-period">回顾范围</label><select id="stats-period"><option value="week">自然周（周一至周日）</option><option value="month">自然月</option></select></div>
+        <div class="field stats-period-field"><label for="stats-period">回顾范围</label><select id="stats-period"><option value="week">自然周（周一至周日）</option><option value="month">自然月</option></select></div>
+        <div class="stats-health-overview" id="stats-health-overview" aria-label="这段时间的健康记录概览"></div>
         <div id="life-review"></div>
         <section class="weekly-cook-summary" aria-labelledby="weekly-cook-title">
           <div><p class="card-kicker">自炊</p><h2 id="weekly-cook-title">本周做过几餐</h2></div>
@@ -230,11 +236,10 @@
       </section>
 
       <section class="screen content-screen" id="screen-recipes" aria-labelledby="recipes-title" hidden>
-        <div class="page-heading page-heading-wide heading-actions">
+        <div class="page-heading page-heading-wide heading-actions" id="recipes-heading">
           <div>
-            <p class="eyebrow">离线菜谱</p>
-            <h1 id="recipes-title">先选一道，照着做</h1>
-            <p>公共菜谱随页面离线提供；个人菜谱仍可导入、编辑、拍照和分享。</p>
+            <h1 id="recipes-title">食谱</h1>
+            <p>选一道喜欢的，做刚好够吃的量。</p>
           </div>
           <button class="secondary-button" id="new-recipe" type="button">新建个人菜谱</button>
         </div>
@@ -251,13 +256,14 @@
             <div class="field"><label for="public-recipe-meal-slot">适合餐次</label><select id="public-recipe-meal-slot"><option value="">全部餐次</option><option value="breakfast">早餐</option><option value="lunch">午餐</option><option value="dinner">晚餐</option></select></div>
             <div class="field"><label for="public-recipe-max-minutes">最长用时</label><select id="public-recipe-max-minutes"><option value="">不限</option><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="20">20 分钟</option><option value="30">30 分钟</option></select></div>
           </div>
-          <fieldset class="choice-field pantry-filter" id="pantry-filter"><legend>手边已有食材（仅本次筛选）</legend><div id="pantry-ingredients"></div><button class="text-button" id="pantry-clear" type="button">清空已有食材</button></fieldset>
+          <details class="pantry-disclosure"><summary>用手边食材找菜</summary><fieldset class="choice-field pantry-filter" id="pantry-filter"><legend>已有食材（仅本次筛选）</legend><div id="pantry-ingredients"></div><button class="text-button" id="pantry-clear" type="button">清空已有食材</button></fieldset></details>
           <div class="section-heading"><h2>公共菜谱</h2><span id="public-recipe-count">0 道</span></div>
           <div class="recipe-grid" id="public-recipes"></div>
           <div class="empty-state" id="public-recipes-empty" hidden><h3>没有匹配的菜谱</h3><p>换个搜索词或放宽筛选条件。</p></div>
           <section class="recipe-detail" id="public-recipe-detail" aria-labelledby="public-detail-title" hidden><h2 class="visually-hidden" id="public-detail-title">公共菜谱详情</h2></section>
           <section class="cook-panel" id="cook-panel" aria-labelledby="cook-title" hidden>
             <div class="panel-heading"><div><h2 id="cook-title">跟着步骤做</h2><p id="cook-progress" aria-live="polite"></p></div><button class="quiet-button" id="cook-exit" type="button">暂停并退出</button></div>
+            <progress class="cooking-track" id="cooking-track" value="0" max="1" aria-label="这餐的烹饪进度"></progress>
             <div class="cook-step" id="cook-step"></div>
             <div class="form-actions"><button class="secondary-button" id="cook-previous" type="button">上一步</button><button class="primary-button" id="cook-next" type="button">下一步</button></div>
             <div class="cook-complete" id="cook-complete" hidden>
@@ -269,7 +275,10 @@
         </section>
 
         <section id="private-recipes-panel" role="tabpanel" aria-labelledby="private-recipes-tab" hidden>
-          <form class="inline-form import-form" id="import-form">
+          <div id="private-start">
+          <p class="private-lead">只对当前账号可见。先核对导入草稿，再保存到个人菜谱。</p>
+          <div class="private-actions"><button class="secondary-button" id="private-new-recipe" type="button">＋ 手动新建</button><button class="text-button private-import-toggle" id="private-import-toggle" type="button" aria-expanded="false" aria-controls="import-form">从公开网址导入　›</button></div>
+          <form class="inline-form import-form" id="import-form" hidden>
           <div class="field grow-field">
             <label for="import-url">公开菜谱页面地址</label>
             <input id="import-url" type="url" required maxlength="2048" inputmode="url" autocomplete="url"
@@ -277,13 +286,14 @@
           </div>
           <button class="primary-button" id="import-submit" type="submit">读取草稿</button>
           </form>
+          </div>
           <p class="status-line" id="recipes-status" role="status" aria-live="polite"></p>
+          <section id="private-detail" aria-labelledby="private-title" hidden></section>
 
           <section class="editor-panel" id="recipe-editor" aria-labelledby="editor-title" hidden>
           <div class="panel-heading">
             <div>
-              <p class="eyebrow">保存前核对</p>
-              <h2 id="editor-title">编辑菜谱</h2>
+              <h2 id="editor-title" tabindex="-1">编辑菜谱</h2>
             </div>
             <button class="quiet-button" id="editor-close" type="button">关闭</button>
           </div>
@@ -319,6 +329,11 @@
                 <label><input type="checkbox" name="meal-slot" value="lunch" />午餐</label>
                 <label><input type="checkbox" name="meal-slot" value="dinner" />晚餐</label>
               </fieldset>
+              <div class="field field-wide recipe-editor-photo" id="recipe-editor-photo">
+                <span>菜谱照片</span>
+                <div class="editor-photo-row"><span id="recipe-editor-photo-copy">可添加一张 JPEG、PNG 或 WebP 照片（最多 5 MiB）。</span><button class="secondary-button" id="recipe-manage-photo" type="button">管理照片</button></div>
+                <small>先预览照片，保存菜谱时才会上传；放弃编辑不会改变照片。</small>
+              </div>
             </div>
 
             <div class="repeater-heading"><h3>食材</h3><button class="text-button" id="add-ingredient" type="button">添加食材</button></div>
@@ -331,33 +346,54 @@
               <button class="text-button" id="recipe-cancel" type="button">取消</button>
             </div>
           </form>
+          <section class="recipe-photo-panel" id="recipe-photo-panel" aria-labelledby="editor-title" hidden>
+            <p>先预览并确认，保存菜谱时一并提交。</p>
+            <div class="recipe-photo-preview"><div id="recipe-photo-preview" hidden></div><p id="recipe-photo-placeholder">还没有照片</p></div>
+            <label class="secondary-button photo-label" for="recipe-editor-photo-input">选择照片</label>
+            <input class="visually-hidden" id="recipe-editor-photo-input" type="file" accept="image/jpeg,image/png,image/webp" />
+            <button class="text-button" id="recipe-photo-remove" type="button" hidden>移除照片</button>
+            <p class="source-note">JPEG、PNG、WebP，每张最多 5 MiB。取消会恢复进入此页前的照片草稿。</p>
+            <p class="status-line" id="recipe-photo-status" role="status" aria-live="polite"></p>
+            <div class="form-actions"><button class="primary-button" id="recipe-photo-apply" type="button" disabled>使用这张照片</button><button class="secondary-button" id="recipe-photo-cancel" type="button">返回编辑</button></div>
+          </section>
           </section>
 
-          <div class="section-heading"><h2>我的菜谱</h2><span id="private-recipe-count">0 道</span></div>
+          <div id="private-list">
+          <div class="private-recipe-tools" id="private-tools" hidden>
+            <input id="private-search" type="search" aria-label="搜索个人菜谱" placeholder="搜索菜名" />
+            <select id="private-category" aria-label="按分类筛选个人菜谱"></select>
+          </div>
+          <div class="section-heading private-list-heading"><h2>我的菜谱</h2><span id="private-recipe-count" role="status">0 道</span></div>
+          <div id="private-no-match" class="empty-state" hidden><h3>没有找到这道菜</h3><button class="secondary-button" id="private-clear" type="button">清除筛选</button></div>
           <div class="recipe-grid" id="private-recipes"></div>
+          <div class="empty-state private-loading" id="private-recipes-loading" role="status" aria-live="polite" hidden><p>正在读取你的菜谱…</p></div>
+          <div class="empty-state private-offline" id="private-recipes-error" role="status" aria-live="polite" hidden><h3>暂时无法读取个人菜谱</h3><p id="private-recipes-error-copy">请检查网络后重试。本机生活记录仍可使用。</p><button class="secondary-button" id="private-recipes-retry" type="button">重新读取</button></div>
           <div class="empty-state" id="private-recipes-empty">
             <h3>还没有个人菜谱</h3>
             <p>登录后从公开页面导入，或直接新建一份自己的菜谱。</p>
+            <button id="private-login" class="primary-button" type="button">登录</button>
+          </div>
+          <div class="empty-state private-limit" id="private-recipes-limit" role="status" hidden><h3>个人菜谱数量已达上限</h3><p>每个账号最多保存 500 道。编辑或删除已有菜谱后即可继续添加。</p></div>
           </div>
         </section>
       </section>
 
       <section class="screen content-screen" id="screen-shopping" aria-labelledby="shopping-title" hidden>
         <div class="page-heading page-heading-wide">
-          <p class="eyebrow">一张清单</p>
-          <h1 id="shopping-title">公共和私有菜谱一起采购</h1>
-          <p>公共菜谱离线计算；混合或个人菜谱会按契约请求服务端并保留 Bearer。</p>
+          <h1 id="shopping-title">采购</h1>
+          <p>按份量列好，在市场里逐项核对。</p>
         </div>
         <form id="shopping-form">
           <div class="shopping-layout">
-            <div>
-              <div class="section-heading"><h2>选菜</h2><span id="shopping-choice-count">0 道已选</span></div>
+            <details class="shopping-picker" id="shopping-picker" open>
+              <summary><span>这餐吃什么</span><span id="shopping-choice-count">0 道已选</span></summary>
               <div class="selection-list" id="shopping-selections"></div>
               <button class="primary-button shopping-submit" id="shopping-submit" type="submit">生成采购清单</button>
-              <p class="status-line" id="shopping-status" role="status" aria-live="polite"></p>
-            </div>
+            </details>
             <aside class="shopping-result" aria-labelledby="shopping-result-title">
               <div class="section-heading"><h2 id="shopping-result-title">采购清单</h2><span id="shopping-item-count">0 项</span></div>
+            <progress class="shopping-track" id="shopping-track" value="0" max="1" aria-label="采购进度" aria-valuenow="0" aria-valuemin="0" aria-valuemax="1" hidden></progress>
+              <div class="shopping-sources" id="shopping-sources" aria-label="清单来源"></div>
               <div class="shopping-progress-row">
                 <output id="shopping-progress" aria-live="polite">还没有清单</output>
                 <button class="text-button" id="shopping-buy-all" type="button" hidden>全部买齐</button>
@@ -371,6 +407,7 @@
               <p class="privacy-note" id="shopping-cooking-note">本餐公共菜谱按选菜顺序逐步烹饪。</p>
             </aside>
           </div>
+          <p class="status-line" id="shopping-status" role="status" aria-live="polite"></p>
         </form>
       </section>
 
@@ -493,6 +530,25 @@
         <p class="status-line" id="settings-status" role="status" aria-live="polite"></p>
       </section>
     </main>
+
+    <dialog class="recipe-delete-dialog" id="recipe-leave-dialog" aria-labelledby="recipe-leave-title">
+      <form class="recipe-delete-content" method="dialog">
+        <h2 id="recipe-leave-title">放弃未保存的修改？</h2>
+        <p>这次编辑尚未保存。继续编辑会保留输入。</p>
+        <div class="inline-actions"><button class="secondary-button" value="continue" autofocus>继续编辑</button><button class="danger-button" value="discard">放弃修改</button></div>
+      </form>
+    </dialog>
+    <dialog class="recipe-delete-dialog" id="recipe-delete-dialog" aria-labelledby="recipe-delete-title" aria-describedby="recipe-delete-copy">
+      <div class="recipe-delete-content">
+        <h2 id="recipe-delete-title">删除这道菜谱？</h2>
+        <p id="recipe-delete-copy">菜谱和关联照片会从当前账号移除。此操作无法撤销。</p>
+        <p class="status-line" id="recipe-delete-status" role="status" aria-live="polite"></p>
+        <div class="inline-actions">
+          <button class="secondary-button" id="recipe-delete-cancel" type="button">取消</button>
+          <button class="danger-button" id="recipe-delete-confirm" type="button">确认删除</button>
+        </div>
+      </div>
+    </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   </body>

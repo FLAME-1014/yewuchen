@@ -1,6 +1,6 @@
 ﻿import { GroceryItem } from './ShoppingList';
 
-import { CatalogRecipe, IdentifiedRecord, MAX_SELECTION_SERVINGS, RecipeSelection, mealSlot, positiveInteger, validDraft } from '../data/Recipes';
+import { CatalogRecipe, IdentifiedRecord, MAX_SELECTION_SERVINGS, RecipeSelection, mealSlot, positiveInteger, validCatalogMetadata, validDraft } from '../data/Recipes';
 
 export interface HabitEntry extends IdentifiedRecord {
   kind: string;
@@ -69,8 +69,10 @@ export interface LocalJournalData {
 }
 export interface MealPlan extends IdentifiedRecord {
   day: string;
+  mealSlot?: string;
   selected: string[];
   selections?: RecipeSelection[];
+  recipeSnapshots?: CatalogRecipe[];
   items: GroceryItem[];
   bought: string[];
   cards: CookingCard[];
@@ -154,10 +156,14 @@ function validReminder(row: LifeReminder): boolean {
     (row.handledDay === undefined || validDay(row.handledDay)) && (row.snoozeUntil === undefined || (Number.isSafeInteger(row.snoozeUntil) && row.snoozeUntil > 0));
 }
 function validMeal(m: MealPlan): boolean {
+  if (m?.mealSlot !== undefined && !mealSlot(m.mealSlot)) { return false; }
   if (!m || !nonempty(m.id) || !validDay(m.day) || !strings(m.selected) || !distinct(m.selected) || !strings(m.bought) ||
     !distinct(m.bought) || !Array.isArray(m.items) || !Array.isArray(m.cards) || !Number.isInteger(m.step) || m.step < 0) { return false; }
   if (m.selections !== undefined && (!Array.isArray(m.selections) || !m.selections.every((s: RecipeSelection): boolean =>
     !!s && m.selected.includes(s.recipeId) && positiveInteger(s.servings) && s.servings <= MAX_SELECTION_SERVINGS))) { return false; }
+  if (m.recipeSnapshots !== undefined && (!Array.isArray(m.recipeSnapshots) || !m.recipeSnapshots.every((recipe: CatalogRecipe): boolean =>
+    validDraft(recipe) && nonempty(recipe.id) && nonempty(recipe.source) && validCatalogMetadata(recipe) &&
+    m.selected.includes(recipe.id)) || new Set<string>(m.recipeSnapshots.map((recipe: CatalogRecipe): string => recipe.id)).size !== m.recipeSnapshots.length)) { return false; }
   if (!m.items.every((i: GroceryItem): boolean => !!i && nonempty(i.name) && nonempty(i.unit) &&
     i.key === JSON.stringify([i.name,i.unit]) && Number.isFinite(i.quantity) && i.quantity > 0 && strings(i.sources) &&
     (i.manualQuantity === undefined || (Number.isFinite(i.manualQuantity) && i.manualQuantity > 0 && i.manualQuantity <= i.quantity)))) { return false; }

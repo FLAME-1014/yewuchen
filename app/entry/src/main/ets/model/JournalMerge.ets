@@ -1,6 +1,6 @@
 import { Journal, MealPlan, emptyLife, localData, readJournal } from './Journal';
 
-import { IdentifiedRecord, RecipeSelection } from '../data/Recipes';
+import { CatalogRecipe, IdentifiedRecord, RecipeSelection } from '../data/Recipes';
 
 function equalRecord<T>(a: T, b: T): boolean { return JSON.stringify(a) === JSON.stringify(b); }
 
@@ -31,12 +31,15 @@ export function mergeJournal(base: Journal, edited: Journal, latest: Journal): J
   const result = readJournal(JSON.stringify(latest));
   result.entries = mergeRows(base.entries, edited.entries, latest.entries);
   result.plans = mergeRows(base.plans, edited.plans, latest.plans);
-  // Index.persist reconstructs a MealPlan without its portion field even for a simple checkbox edit.
+  // Older callers can reconstruct a MealPlan without newer optional fields.
   for (const meal of edited.meals) {
-    if (meal.selections !== undefined) { continue; }
     const previous = base.meals.find((old: MealPlan): boolean => old.id === meal.id);
-    if (previous?.selections !== undefined) {
+    if (meal.mealSlot === undefined && previous?.mealSlot !== undefined) { meal.mealSlot = previous.mealSlot; }
+    if (meal.selections === undefined && previous?.selections !== undefined) {
       meal.selections = previous.selections.filter((s: RecipeSelection): boolean => meal.selected.includes(s.recipeId));
+    }
+    if (meal.recipeSnapshots === undefined && previous?.recipeSnapshots !== undefined) {
+      meal.recipeSnapshots = previous.recipeSnapshots.filter((recipe: CatalogRecipe): boolean => meal.selected.includes(recipe.id));
     }
   }
   result.meals = mergeRows(base.meals, edited.meals, latest.meals);

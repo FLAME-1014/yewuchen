@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">一人食</string>
+    <string name="app_name">贪狼化忌</string>
     <string name="pick_recipes">选菜</string>
     <string name="shopping_list">采购清单</string>
     <string name="edit_selection">返回修改选菜</string>

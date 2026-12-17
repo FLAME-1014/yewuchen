@@ -26,6 +26,13 @@ export interface RecipeDraft {
 export interface CatalogRecipe extends MealRecipe, RecipeDraft {
   servings: number;
   source: string;
+  cover?: string;
+  sourceUrl?: string;
+  ingredientNotes?: string[];
+  extraIngredientNames?: string[];
+  photoSha256?: string;
+  photoBytes?: number;
+  localPhotoPath?: string;
 }
 
 export interface RecipeSelection { recipeId: string; servings: number; }
@@ -55,20 +62,11 @@ export function validDraft(recipe: RecipeDraft): boolean {
     Array.isArray(recipe.steps) && recipe.steps.length > 0 && recipe.steps.every(hasText);
 }
 
-// Same IDs, quantities and units as GET /recipes. The local flow works offline.
-export const SAMPLE_RECIPES: MealRecipe[] = [
-  {
-    id: 'tomato-egg', name: '番茄炒蛋',
-    ingredients: [
-      { name: '番茄', quantity: 2, unit: '个' },
-      { name: '鸡蛋', quantity: 2, unit: '个' }
-    ]
-  },
-  {
-    id: 'tomato-tofu-soup', name: '番茄豆腐汤',
-    ingredients: [
-      { name: '番茄', quantity: 1, unit: '个' },
-      { name: '豆腐', quantity: 1, unit: '块' }
-    ]
-  }
-];
+export function validCatalogMetadata(recipe: CatalogRecipe, requireRecipeMedia: boolean = false): boolean {
+  return (!requireRecipeMedia || (hasText(recipe.cover ?? '') && hasText(recipe.sourceUrl ?? ''))) &&
+    (recipe.cover === undefined || recipe.cover === `recipe-photos/${recipe.id}.jpg`) &&
+    (recipe.sourceUrl === undefined || (typeof recipe.sourceUrl === 'string' && /^https?:\/\//i.test(recipe.sourceUrl))) &&
+    (recipe.ingredientNotes === undefined || (Array.isArray(recipe.ingredientNotes) && recipe.ingredientNotes.every(hasText))) &&
+    (recipe.extraIngredientNames === undefined || (Array.isArray(recipe.extraIngredientNames) &&
+      recipe.extraIngredientNames.every(hasText)));
+}

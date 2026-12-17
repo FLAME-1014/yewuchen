@@ -1,524 +1,395 @@
-import { AccountSessionState } from '../model/AccountSession';
+import { ColorMetrics, FrameCallback, LengthMetrics } from '@kit.ArkUI';
 import { accountRepository } from '../data/AccountService';
+import { accountFieldError, accountFailure, AccountFailure } from '../data/AccountAuth';
+
+interface AccountRoute { from?: string; }
+
+class AccountFocusFrame extends FrameCallback {
+  private action: () => void;
+  constructor(action: () => void) { super(); this.action = action; }
+  onFrame(frameTimeInNano: number): void { this.action(); }
+}
+
+@Extend(Button)
+function accountControl() {
+  .height('auto')
+  .constraintSize({ minWidth: 44, minHeight: 44 })
+  .padding({ left: 4, right: 4, top: 8, bottom: 8 })
+  .borderRadius(6)
+  .backgroundColor(Color.Transparent)
+  .fontColor($r('app.color.v4_accent'))
+  .fontSize(15)
+  .focusBox({ strokeColor: ColorMetrics.resourceColor($r('app.color.v4_focus')), strokeWidth: LengthMetrics.vp(2) })
+}
 
 @Entry
 @Component
 struct Account {
-  @State accountMode: string = 'login';
+  @State register: boolean = false;
   @State username: string = '';
   @State password: string = '';
-  @State inviteCode: string = '';
-  @State confirmPassword: string = '';
+  @State confirm: string = '';
+  @State invite: string = '';
+  @State showPassword: boolean = false;
+  @State showConfirm: boolean = false;
   @State notice: string = '';
+  @State expired: boolean = false;
   @State focusKey: string = '';
   @State invalidKey: string = '';
-  @State submitBusy: boolean = false;
-  @State signedIn: boolean = false;
+  @State invalidText: string = '';
+  @State busy: boolean = false;
   @State signedName: string = '';
   @State signedExpiry: string = '';
-  @State signOutBusy: boolean = false;
-  private returningAfterAuth: boolean = false;
+  @State serviceStatus: string = '';
+  private returnSection: string = 'welcome';
+  private readonly scroll: Scroller = new Scroller();
+  private statusRevision: number = 0;
 
   aboutToAppear(): void {
-    this.applySession();
+    const route = this.getUIContext().getRouter().getParams() as AccountRoute;
+    this.returnSection = !route?.from || route.from === 'welcome' ? 'welcome' :
+      route.from === 'sync' ? 'sync' : route.from === 'settings' ? 'settings' : 'recipes';
   }
 
   onPageShow(): void {
-    this.applySession();
+    if (this.applySession() && !this.busy) { this.checkService(); }
   }
 
-  private applySession(): void {
-    const state: AccountSessionState = accountRepository.sessionState();
-    const expiry: string = state.expiresAt ?? '';
-    const active: boolean = state.phase === 'signed-in' && expiry.length > 0 && Date.parse(expiry) > Date.now();
-    this.signedIn = active;
+  onPageHide(): void {
+    this.statusRevision++;
+    this.clearSecrets();
+  }
+
+  onBackPress(): boolean { return this.busy; }
+
+  private applySession(): boolean {
+    const state = accountRepository.sessionState();
+    const expiry = state.expiresAt ?? '';
+    const active = state.phase === 'signed-in' && Date.parse(expiry) > Date.now();
     this.signedName = active ? (state.user?.username ?? '') : '';
     this.signedExpiry = active ? this.formatDate(expiry) : '';
     if (active) {
-      this.notice = '';
-      this.invalidKey = '';
-      if (this.returningAfterAuth) {
-        this.returningAfterAuth = false;
-        this.getUIContext().getRouter().back();
-      }
-    } else if (state.phase === 'signed-in') {
-      this.accountMode = 'login';
-      this.setNotice('登录状态已过期，请重新登录', '');
+      this.clearError();
+    } else if (state.phase === 'signed-in' || state.message?.includes('已过期')) {
+      this.register = false;
+      this.expired = true;
+      this.notice = '登录状态已过期，请重新登录。';
+    }
+    return active;
+  }
+
+  private async checkService(): Promise<void> {
+    const revision = ++this.statusRevision;
+    this.serviceStatus = '检查中';
+    try {
+      await accountRepository.refreshIdentity();
+      if (revision === this.statusRevision && this.applySession()) { this.serviceStatus = '已连接'; }
+    } catch {
+      if (revision === this.statusRevision && this.applySession()) { this.serviceStatus = '暂时无法连接'; }
     }
   }
 
   private formatDate(iso: string): string {
-    const time: number = Date.parse(iso);
-    if (!Number.isFinite(time)) { return ''; }
-    const date: Date = new Date(time);
-    const month: number = date.getMonth() + 1;
-    const day: number = date.getDate();
-    const monthText: string = month < 10 ? `0${month}` : `${month}`;
-    const dayText: string = day < 10 ? `0${day}` : `${day}`;
-    return `${date.getFullYear()}-${monthText}-${dayText}`;
+    const date = new Date(iso);
+    const month = `${date.getMonth() + 1}`.padStart(2, '0');
+    const day = `${date.getDate()}`.padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
   }
 
   private titleText(): string {
-    if (this.signedIn) { return '已登录'; }
-    return this.accountMode === 'register' ? '创建账号' : '登录';
+    return this.signedName ? '账号' : this.register ? '创建账号' : '登录';
   }
 
   private primaryLabel(): string {
-    if (this.submitBusy) { return this.accountMode === 'register' ? '创建中' : '登录中'; }
-    return this.accountMode === 'register' ? '创建账号' : '登录';
+    if (this.busy) { return this.register ? '正在注册' : '正在登录'; }
+    return this.register ? '注册并登录' : '登录';
   }
 
-  private setNotice(message: string, field: string): void {
-    this.notice = message;
-    this.invalidKey = field;
-  }
-
-  private clearNotice(): void {
-    if (this.notice.length > 0) { this.notice = ''; }
-    if (this.invalidKey.length > 0) { this.invalidKey = ''; }
-  }
-
-  private switchMode(): void {
-    if (this.submitBusy) { return; }
-    this.accountMode = this.accountMode === 'register' ? 'login' : 'register';
-    this.inviteCode = '';
-    this.password = '';
-    this.confirmPassword = '';
-    this.focusKey = '';
-    this.clearNotice();
-  }
-
-  private validUsername(value: string): boolean {
-    if (value.length < 3 || value.length > 32) { return false; }
-    const allowed: string = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-';
-    for (let index: number = 0; index < value.length; index += 1) {
-      if (allowed.indexOf(value.charAt(index)) < 0) { return false; }
-    }
-    return true;
-  }
-
-  private validateForm(): boolean {
-    const name: string = this.username.trim();
-    if (!name) {
-      this.setNotice('请输入用户名', 'username');
-      return false;
-    }
-    if (this.accountMode === 'register' && !this.validUsername(name)) {
-      this.setNotice('用户名需为 3–32 位字母、数字、_ . -', 'username');
-      return false;
-    }
-    if (!this.password) {
-      this.setNotice('请输入密码', 'password');
-      return false;
-    }
-    if (this.accountMode === 'register' && (this.password.length < 8 || this.password.length > 128)) {
-      this.setNotice('密码需为 8–128 位', 'password');
-      return false;
-    }
-    if (this.accountMode === 'register' && this.confirmPassword !== this.password) {
-      this.setNotice('两次输入的密码不一致', 'confirm');
-      return false;
-    }
-    return true;
-  }
-
-  private readableError(raw: string): string {
-    const text: string = raw.trim();
-    if (!text) { return '操作失败，请稍后重试'; }
-    if (text.indexOf('用户名已被占用') >= 0 || text.indexOf('HTTP 409') >= 0) { return '用户名已被占用'; }
-    if (text.indexOf('用户名或密码不正确') >= 0 || text.indexOf('HTTP 401') >= 0) { return '用户名或密码不正确'; }
-    if (text.indexOf('HTTP 500') >= 0 || text.indexOf('HTTP 502') >= 0 || text.indexOf('HTTP 503') >= 0) {
-      return '同步服务暂时不可用，请稍后重试';
-    }
-    const lower: string = text.toLowerCase();
-    if (lower.indexOf('timeout') >= 0 || lower.indexOf('connect') >= 0 || text.indexOf('网络') >= 0 ||
-      text.indexOf('连接') >= 0 || lower.indexOf('2300006') >= 0 || lower.indexOf('2300007') >= 0 ||
-      lower.indexOf('2300028') >= 0) {
-      return '无法连接同步服务，请检查网络；本机记录不受影响';
-    }
-    return text;
-  }
-
-  private submit(): void {
-    if (this.submitBusy) { return; }
-    if (!this.validateForm()) { return; }
-    this.submitBusy = true;
+  private clearError(): void {
+    this.expired = false;
     this.notice = '';
     this.invalidKey = '';
-    this.performAuth();
+    this.invalidText = '';
   }
 
-  private async performAuth(): Promise<void> {
-    const name: string = this.username.trim();
+  private clearSecrets(): void {
+    this.password = '';
+    this.confirm = '';
+    this.invite = '';
+    this.showPassword = false;
+    this.showConfirm = false;
+  }
+
+  private focusField(key: string): void {
+    this.getUIContext().postFrameCallback(new AccountFocusFrame((): void => {
+      try { this.getUIContext().getFocusController().requestFocus('auth-' + key); } catch {}
+    }));
+  }
+
+  private switchMode(register: boolean): void {
+    if (this.busy || this.register === register) { return; }
+    this.getUIContext().getFocusController().clearFocus();
+    this.register = register;
+    this.clearSecrets();
+    this.clearError();
+    this.scroll.scrollEdge(Edge.Top);
+  }
+
+  private openSettings(section: string): void {
+    if (this.busy) { return; }
+    this.clearSecrets();
+    this.clearError();
+    this.getUIContext().getRouter().pushUrl({ url: 'pages/Settings', params: { section: section } });
+  }
+
+  private returnToSource(): void {
+    this.clearSecrets();
+    this.getUIContext().getRouter().back();
+  }
+
+  private fieldValue(key: string): string {
+    if (key === 'username') { return this.username; }
+    if (key === 'password') { return this.password; }
+    return key === 'confirm' ? this.confirm : this.invite;
+  }
+
+  private edit(key: string, value: string): void {
+    if (key === 'username') { this.username = value; }
+    if (key === 'password') { this.password = value; }
+    if (key === 'confirm') { this.confirm = value; }
+    if (key === 'invite') { this.invite = value; }
+    if (!this.expired && (!this.invalidKey || this.invalidKey === key ||
+      (this.invalidKey === 'confirm' && key === 'password'))) { this.clearError(); }
+  }
+
+  private async submit(): Promise<void> {
+    if (this.busy) { return; }
+    this.clearError();
+    const name = this.username.trim();
+    const invalid = accountFieldError(name, this.password, this.confirm, this.register);
+    if (invalid) {
+      this.invalidKey = invalid.field;
+      this.invalidText = invalid.message;
+      this.focusField(invalid.field);
+      return;
+    }
+    this.getUIContext().getFocusController().clearFocus();
+    this.busy = true;
+    this.showPassword = false;
+    this.showConfirm = false;
     try {
-      if (this.accountMode === 'register') {
-        await accountRepository.register(name, this.password, this.inviteCode);
+      if (this.register) {
+        await accountRepository.register(name, this.password, this.invite);
+        if (this.applySession()) {
+          this.clearSecrets();
+          this.getUIContext().getRouter().back();
+        }
       } else {
         await accountRepository.login(name, this.password);
+        this.clearSecrets();
+        if (this.applySession()) { this.getUIContext().getRouter().back(); }
       }
-      this.username = '';
-      this.inviteCode = '';
-      this.password = '';
-      this.confirmPassword = '';
-      this.focusKey = '';
-      this.returningAfterAuth = true;
-      this.applySession();
-      if (!this.signedIn) { this.returningAfterAuth = false; this.setNotice('登录状态无效，请重试', ''); }
     } catch (error) {
-      const raw: string = error instanceof Error ? error.message : '操作失败，请稍后重试';
-      const message: string = this.readableError(raw);
-      let field: string = '';
-      if (message === '用户名已被占用') { field = 'username'; }
-      if (message.includes('邀请码')) { field = 'invite'; }
-      if (message === '用户名或密码不正确') {
-        field = 'password';
-        this.password = '';
+      const failure: AccountFailure = accountFailure(error instanceof Error ? error.message : '');
+      if (failure.field) {
+        this.invalidKey = failure.field;
+        this.invalidText = failure.message;
+        if (failure.field === 'password') { this.password = ''; }
+      } else {
+        this.notice = failure.message;
+        this.scroll.scrollEdge(Edge.Top);
       }
-      this.setNotice(message, field);
     } finally {
-      this.submitBusy = false;
+      this.busy = false;
     }
+    if (this.invalidKey) { this.focusField(this.invalidKey); }
   }
 
-  private signOut(): void {
-    if (this.signOutBusy) { return; }
-    this.signOutBusy = true;
-    this.performSignOut();
-  }
-
-  private async performSignOut(): Promise<void> {
-    let failure: string = '';
+  private async signOut(): Promise<void> {
+    if (this.busy) { return; }
+    this.statusRevision++;
+    this.busy = true;
     try {
       await accountRepository.logout();
-    } catch {
-      failure = '退出登录未能同步到服务器';
-    }
-    this.applySession();
-    if (!this.signedIn) {
-      this.accountMode = 'login';
-      this.username = '';
-      this.password = '';
-      this.confirmPassword = '';
-      this.focusKey = '';
-      this.clearNotice();
-    } else if (failure.length > 0) {
-      this.setNotice(failure, '');
-    }
-    this.signOutBusy = false;
-    if (!this.signedIn) {
-      this.returningAfterAuth = true;
       this.getUIContext().getRouter().back();
+    } catch {
+      this.notice = this.applySession() ? '退出登录失败，请重试。' : '已在本机退出，未能通知服务器。';
+      this.scroll.scrollEdge(Edge.Top);
+    } finally {
+      this.busy = false;
     }
   }
 
-  private fieldBorderColor(field: string): Resource {
-    if (this.invalidKey === field) { return $r('app.color.v3_danger'); }
-    if (this.focusKey === field) { return $r('app.color.v3_focus'); }
-    return $r('app.color.v3_divider');
-  }
-
-  private fieldBorderWidth(field: string): number {
-    return this.invalidKey === field || this.focusKey === field ? 2 : 1;
+  private nextField(key: string): string {
+    if (key === 'username') { return 'password'; }
+    if (this.register && key === 'password') { return 'confirm'; }
+    if (this.register && key === 'confirm') { return 'invite'; }
+    return '';
   }
 
   @Builder
-  usernameField() {
+  field(key: string, label: string, placeholder: string, help: string, password: boolean = false) {
     Column({ space: 6 }) {
-      Text('用户名')
-        .fontSize(12)
-        .lineHeight(16)
-        .fontColor($r('app.color.v3_muted'))
-        .padding({ left: 2 })
-      TextInput({ text: $$this.username })
-        .type(InputType.Normal)
-        .maxLength(32)
-        .height(46)
-        .width('100%')
-        .fontSize(15)
-        .fontColor($r('app.color.v3_ink'))
-        .placeholderColor($r('app.color.v3_muted'))
-        .caretColor($r('app.color.v3_focus'))
-        .backgroundColor($r('app.color.v3_surface'))
-        .borderRadius(10)
-        .border({ width: this.fieldBorderWidth('username'), color: this.fieldBorderColor('username') })
-        .padding({ left: 12, right: 12 })
-        .accessibilityText('用户名')
-        .onChange((value: string): void => {
-          this.username = value;
-          this.clearNotice();
-        })
-        .onFocus((): void => { this.focusKey = 'username'; })
-        .onBlur((): void => { this.focusKey = ''; })
-    }
-    .width('100%')
-    .alignItems(HorizontalAlign.Start)
-  }
-
-  @Builder
-  passwordField() {
-    Column({ space: 6 }) {
-      Text('密码')
-        .fontSize(12)
-        .lineHeight(16)
-        .fontColor($r('app.color.v3_muted'))
-        .padding({ left: 2 })
-      TextInput({ text: $$this.password })
-        .type(InputType.Password)
-        .showPasswordIcon(false)
-        .maxLength(128)
-        .height(46)
-        .width('100%')
-        .fontSize(15)
-        .fontColor($r('app.color.v3_ink'))
-        .placeholderColor($r('app.color.v3_muted'))
-        .caretColor($r('app.color.v3_focus'))
-        .backgroundColor($r('app.color.v3_surface'))
-        .borderRadius(10)
-        .border({ width: this.fieldBorderWidth('password'), color: this.fieldBorderColor('password') })
-        .padding({ left: 12, right: 12 })
-        .accessibilityText('密码')
-        .onChange((value: string): void => {
-          this.password = value;
-          this.clearNotice();
-        })
-        .onFocus((): void => { this.focusKey = 'password'; })
-        .onBlur((): void => { this.focusKey = ''; })
-    }
-    .width('100%')
-    .alignItems(HorizontalAlign.Start)
-    .margin({ top: 14 })
-  }
-
-  @Builder
-  confirmField() {
-    Column({ space: 6 }) {
-      Text('确认密码')
-        .fontSize(12)
-        .lineHeight(16)
-        .fontColor($r('app.color.v3_muted'))
-        .padding({ left: 2 })
-      TextInput({ text: $$this.confirmPassword })
-        .type(InputType.Password)
-        .showPasswordIcon(false)
-        .maxLength(128)
-        .height(46)
-        .width('100%')
-        .fontSize(15)
-        .fontColor($r('app.color.v3_ink'))
-        .placeholderColor($r('app.color.v3_muted'))
-        .caretColor($r('app.color.v3_focus'))
-        .backgroundColor($r('app.color.v3_surface'))
-        .borderRadius(10)
-        .border({ width: this.fieldBorderWidth('confirm'), color: this.fieldBorderColor('confirm') })
-        .padding({ left: 12, right: 12 })
-        .accessibilityText('确认密码')
-        .onChange((value: string): void => {
-          this.confirmPassword = value;
-          this.clearNotice();
-        })
-        .onFocus((): void => { this.focusKey = 'confirm'; })
-        .onBlur((): void => { this.focusKey = ''; })
-    }
-    .width('100%')
-    .alignItems(HorizontalAlign.Start)
-    .margin({ top: 14 })
-  }
-
-  @Builder
-  noticeSlot() {
-    Row() {
-      Text(this.notice)
-        .fontSize(12)
-        .lineHeight(16)
-        .fontColor($r('app.color.v3_danger'))
-        .maxLines(2)
-        .width('100%')
-    }
-    .width('100%')
-    .height(40)
-    .alignItems(VerticalAlign.Top)
-    .padding({ top: 7, left: 2, right: 2 })
-    .visibility(this.notice.length > 0 ? Visibility.Visible : Visibility.Hidden)
-  }
-
-  @Builder
-  primaryButton() {
-    Button({ type: ButtonType.Normal }) {
-      Row({ space: 8 }) {
-        if (this.submitBusy) {
-          LoadingProgress()
-            .width(16)
-            .height(16)
-            .color($r('app.color.v3_on_ink'))
+      Text(label).fontSize(15).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_ink')).padding({ left: 2 })
+      Row() {
+        TextInput({ text: this.fieldValue(key), placeholder: placeholder })
+          .id('auth-' + key)
+          .type(password ? InputType.Password : InputType.Normal)
+          .showPassword(password && (key === 'password' ? this.showPassword : this.showConfirm))
+          .showPasswordIcon(false)
+          .enableAutoFill(key !== 'invite')
+          .accessibilityText(this.invalidKey === key ? `${label}，${this.invalidText}` : label)
+          .maxLength(key === 'username' ? 32 : key === 'invite' ? 80 : 128)
+          .height(50).layoutWeight(1).fontSize(16).fontColor($r('app.color.v4_ink'))
+          .placeholderColor($r('app.color.v4_muted')).caretColor($r('app.color.v4_accent'))
+          .backgroundColor(Color.Transparent).padding({ left: 12, right: 8 })
+          .enterKeyType(this.nextField(key) ? EnterKeyType.Next : EnterKeyType.Done)
+          .onSubmit((): void => {
+            const next = this.nextField(key);
+            if (next) { this.focusField(next); }
+            else { this.submit(); }
+          })
+          .onChange((value: string): void => { this.edit(key, value); })
+          .onFocus((): void => { this.focusKey = key; })
+          .onBlur((): void => { if (this.focusKey === key) { this.focusKey = ''; } })
+        if (password) {
+          Button((key === 'password' ? this.showPassword : this.showConfirm) ? '隐藏' : '显示', { type: ButtonType.Normal })
+            .accountControl().fontSize(13).padding({ left: 8, right: 8 })
+            .accessibilityText((key === 'password' ? this.showPassword : this.showConfirm) ? `隐藏${label}` : `显示${label}`)
+            .onClick((): void => {
+              if (key === 'password') { this.showPassword = !this.showPassword; }
+              else { this.showConfirm = !this.showConfirm; }
+            })
         }
-        Text(this.primaryLabel())
-          .fontSize(15)
-          .fontWeight(FontWeight.Medium)
-          .fontColor($r('app.color.v3_on_ink'))
       }
-      .width('100%')
-      .height('100%')
-      .justifyContent(FlexAlign.Center)
+      .width('100%').constraintSize({ minHeight: 52 }).borderRadius(10).enabled(!this.busy)
+      .backgroundColor($r('app.color.v4_surface'))
+      .border({ width: this.invalidKey === key || this.focusKey === key ? 2 : 1,
+        color: this.invalidKey === key ? $r('app.color.v4_seal') : this.focusKey === key ? $r('app.color.v4_focus') : $r('app.color.v4_outline') })
+      Text(this.invalidKey === key ? this.invalidText : help)
+        .fontSize(13).lineHeight(18)
+        .fontColor(this.invalidKey === key ? $r('app.color.v4_seal') : $r('app.color.v4_muted'))
+        .width('100%').padding({ left: 2 })
     }
-    .width('100%')
-    .height(46)
-    .borderRadius(10)
-    .backgroundColor($r('app.color.v3_ink'))
-    .enabled(!this.submitBusy)
-    .opacity(this.submitBusy ? 0.8 : 1)
-    .onClick((): void => { this.submit(); })
+    .width('100%').alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  banner() {
+    if (this.notice.length > 0) {
+      Text(this.notice).fontSize(14).lineHeight(21)
+        .fontColor(this.expired ? $r('app.color.v4_ink') : $r('app.color.v4_warning'))
+        .width('100%').padding(12).borderRadius(10)
+        .backgroundColor(this.expired ? $r('app.color.v4_tint') : $r('app.color.v4_warm'))
+    }
   }
 
   @Builder
   authForm() {
-    Column() {
-      this.usernameField()
-      this.passwordField()
-      if (this.accountMode === 'register') {
-        this.confirmField()
-        Text('邀请码（如需）').width('100%').fontSize(14).fontColor($r('app.color.v3_ink'))
-        TextInput({ text: this.inviteCode, placeholder: '邀请制服务请填写邀请码' }).height(46).width('100%')
-          .backgroundColor($r('app.color.v3_surface')).fontColor($r('app.color.v3_ink'))
-          .border({ width: this.fieldBorderWidth('invite'), color: this.fieldBorderColor('invite') })
-          .onChange((value: string): void => { this.inviteCode = value; this.clearNotice(); })
+    Column({ space: 16 }) {
+      Row() {
+          Button('登录', { type: ButtonType.Normal }).accountControl().layoutWeight(1)
+            .constraintSize({ minHeight: 48 }).borderRadius(0).fontSize(16)
+            .fontColor(this.register ? $r('app.color.v4_muted') : $r('app.color.v4_accent'))
+            .border({ width: { bottom: this.register ? 0 : 2 }, color: $r('app.color.v4_accent') })
+            .accessibilityText(this.register ? '登录' : '登录，已选中').onClick((): void => { this.switchMode(false); })
+          Button('注册', { type: ButtonType.Normal }).accountControl().layoutWeight(1)
+            .constraintSize({ minHeight: 48 }).borderRadius(0).fontSize(16)
+            .fontColor(this.register ? $r('app.color.v4_accent') : $r('app.color.v4_muted'))
+            .border({ width: { bottom: this.register ? 2 : 0 }, color: $r('app.color.v4_accent') })
+            .accessibilityText(this.register ? '注册，已选中' : '注册').onClick((): void => { this.switchMode(true); })
+      }.width('100%').enabled(!this.busy).border({ width: { bottom: 1 }, color: $r('app.color.v4_rule') })
+      Text(this.titleText()).fontSize(30).lineHeight(38).fontWeight(FontWeight.Bold).fontColor($r('app.color.v4_ink'))
+      Text(this.register ? '登录后只保存个人菜谱与照片。生活和健康记录仍留在本机。' : '登录用于个人菜谱与照片；不登录也能记录日常。')
+        .fontSize(15).lineHeight(24).fontColor($r('app.color.v4_muted')).width('100%')
+      this.banner()
+      this.field('username', '用户名', '例如 yewuchen', '3–32 位字母、数字、下划线、点或短横线，不区分大小写', false)
+      this.field('password', '密码', '8–128 位', '8–128 位，区分大小写', true)
+      if (this.register) {
+        this.field('confirm', '确认密码', '再次输入密码', '需与上面的密码一致', true)
+        this.field('invite', '邀请码（如需要）', '内测邀请码', '服务启用邀请码时必填；未启用时留空', false)
       }
-      this.noticeSlot()
-      this.primaryButton()
-      Button(this.accountMode === 'register' ? '已有账号，登录' : '创建账号', { type: ButtonType.Normal })
-        .width('100%')
-        .height(46)
-        .borderRadius(10)
-        .backgroundColor(Color.Transparent)
-        .border({ width: 1, color: $r('app.color.v3_outline') })
-        .fontSize(15)
-        .fontWeight(FontWeight.Medium)
-        .fontColor($r('app.color.v3_ink'))
-        .margin({ top: 10 })
-        .enabled(!this.submitBusy)
-        .onClick((): void => { this.switchMode(); })
-      Button('稍后再说', { type: ButtonType.Normal })
-        .width('100%')
-        .height(44)
-        .backgroundColor(Color.Transparent)
-        .fontSize(13)
-        .fontColor($r('app.color.v3_muted'))
-        .margin({ top: 2 })
-        .enabled(!this.submitBusy)
-        .onClick((): void => { this.getUIContext().getRouter().back(); })
+      Button({ type: ButtonType.Normal }) {
+        Row({ space: 9 }) {
+          if (this.busy) { LoadingProgress().width(18).height(18).color($r('app.color.v4_on_primary')) }
+          Text(this.primaryLabel()).fontSize(17).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_on_primary'))
+        }.width('100%').height('100%').justifyContent(FlexAlign.Center)
+      }
+      .accountControl().width('100%').constraintSize({ minHeight: 50 }).borderRadius(12).backgroundColor($r('app.color.v4_primary'))
+      .enabled(!this.busy).opacity(this.busy ? 0.78 : 1).accessibilityText(this.primaryLabel())
+      .onClick((): void => { this.submit(); })
+      if (this.returnSection !== 'welcome') {
+        Button('返回上一级', { type: ButtonType.Normal }).accountControl().width('100%')
+          .fontColor($r('app.color.v4_muted')).enabled(!this.busy)
+          .onClick((): void => { this.returnToSource(); })
+      } else {
+        Button('先不登录，返回欢迎页', { type: ButtonType.Normal }).accountControl().width('100%')
+          .fontColor($r('app.color.v4_accent')).enabled(!this.busy)
+          .onClick((): void => { this.returnToSource(); })
+      }
+      Button('同步服务地址', { type: ButtonType.Normal }).accountControl().width('100%')
+        .fontColor($r('app.color.v4_accent')).enabled(!this.busy)
+        .onClick((): void => { this.openSettings('sync'); })
+    }.width('100%').alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  accountRow(title: string, detail: string, value: string, section: string) {
+    Button({ type: ButtonType.Normal }) {
+      Row({ space: 12 }) {
+        Column({ space: 4 }) {
+          Text(title).fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_ink'))
+          Text(detail).fontSize(13).lineHeight(19).fontColor($r('app.color.v4_muted'))
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+        Text(value).fontSize(14).fontColor($r('app.color.v4_accent')).constraintSize({ maxWidth: '40%' })
+        Image($r('app.media.v4_right')).width(16).height(16).accessibilityLevel('no')
+      }.width('100%').padding({ top: 11, bottom: 11 })
     }
-    .width('100%')
-    .alignItems(HorizontalAlign.Start)
-    .margin({ top: 30 })
+    .accountControl().width('100%').padding({ left: 0, right: 0 }).borderRadius(0)
+    .border({ width: { bottom: 1 }, color: $r('app.color.v4_rule') })
+    .onClick((): void => { this.openSettings(section); })
   }
 
   @Builder
   signedPanel() {
-    Column() {
-      Column({ space: 6 }) {
-        Text('账号')
-          .fontSize(12)
-          .lineHeight(16)
-          .fontColor($r('app.color.v3_muted'))
-        Text(this.signedName)
-          .fontSize(20)
-          .fontWeight(FontWeight.Medium)
-          .fontColor($r('app.color.v3_ink'))
-        Text(this.signedExpiry.length > 0 ? `会话有效至 ${this.signedExpiry}` : '本机保持登录')
-          .fontSize(12)
-          .lineHeight(16)
-          .fontColor($r('app.color.v3_muted'))
-      }
-      .width('100%')
-      .alignItems(HorizontalAlign.Start)
-      .margin({ top: 26 })
-
-      Button('返回今日', { type: ButtonType.Normal })
-        .width('100%')
-        .height(46)
-        .borderRadius(10)
-        .backgroundColor($r('app.color.v3_ink'))
-        .fontSize(15)
-        .fontWeight(FontWeight.Medium)
-        .fontColor($r('app.color.v3_on_ink'))
-        .margin({ top: 28 })
-        .onClick((): void => { this.getUIContext().getRouter().back(); })
-
-      Button(this.signOutBusy ? '退出中…' : '退出登录', { type: ButtonType.Normal })
-        .width('100%')
-        .height(44)
-        .backgroundColor(Color.Transparent)
-        .fontSize(13)
-        .fontColor($r('app.color.v3_danger'))
-        .margin({ top: 6 })
-        .enabled(!this.signOutBusy)
+    Column({ space: 0 }) {
+      Text('已登录账号').fontSize(13).fontColor($r('app.color.v4_muted')).width('100%')
+      Text(this.signedName).fontSize(24).lineHeight(32).fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.v4_ink')).width('100%').margin({ top: 5 })
+      Text(`会话有效至 ${this.signedExpiry} · 服务${this.serviceStatus}`)
+        .fontSize(13).lineHeight(20).fontColor($r('app.color.v4_muted')).width('100%').margin({ top: 5 })
+      Row() { Text('账号能力').fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_ink')) }
+        .width('100%').constraintSize({ minHeight: 56 }).margin({ top: 16 })
+      this.accountRow('我的菜谱', '管理个人菜谱与照片', '进入', 'recipes')
+      this.accountRow('服务状态', '查看同步服务地址', this.serviceStatus, 'sync')
+      this.banner()
+      Text('饮水、睡眠、运动、计划、短记及提醒仍保存在本机，不随账号同步。')
+        .fontSize(14).lineHeight(23).fontColor($r('app.color.v4_muted')).width('100%').margin({ top: 18 })
+      Button(this.busy ? '正在退出…' : '退出登录', { type: ButtonType.Normal }).accountControl()
+        .width('100%').fontColor($r('app.color.v4_seal')).enabled(!this.busy).margin({ top: 16 })
         .onClick((): void => { this.signOut(); })
-    }
-    .width('100%')
-    .alignItems(HorizontalAlign.Start)
+    }.width('100%').alignItems(HorizontalAlign.Start)
   }
 
   build() {
     Column() {
-      Column({ space: 12 }) {
-        Image($r('app.media.startIcon'))
-          .width(40)
-          .height(40)
-          .borderRadius(9)
-          .objectFit(ImageFit.Contain)
-          .border({ width: 1, color: $r('app.color.v3_divider') })
-        Text(this.titleText())
-          .fontSize(18)
-          .lineHeight(24)
-          .fontWeight(FontWeight.Medium)
-          .fontColor($r('app.color.v3_ink'))
-          .margin({ top: 14 })
-        if (!this.signedIn) {
-          Row({ space: 8 }) {
-            Button('登录', { type: ButtonType.Normal }).layoutWeight(1).height(40)
-              .borderRadius(20).backgroundColor(this.accountMode === 'login' ? $r('app.color.v3_info_bg') : Color.Transparent)
-              .fontColor(this.accountMode === 'login' ? $r('app.color.v3_brand') : $r('app.color.v3_muted'))
-              .onClick((): void => { if (this.accountMode !== 'login') { this.switchMode(); } })
-            Button('注册', { type: ButtonType.Normal }).layoutWeight(1).height(40)
-              .borderRadius(20).backgroundColor(this.accountMode === 'register' ? $r('app.color.v3_info_bg') : Color.Transparent)
-              .fontColor(this.accountMode === 'register' ? $r('app.color.v3_brand') : $r('app.color.v3_muted'))
-              .onClick((): void => { if (this.accountMode !== 'register') { this.switchMode(); } })
-          }
-          .width('100%').margin({ top: 18 })
-          Text(this.accountMode === 'register' ? '创建账号后会自动登录；记录仍只存本机。' : '登录后可以保存自己的菜谱和照片；记录仍只存本机。')
-            .fontSize(14).lineHeight(22).fontColor($r('app.color.v3_muted')).width('100%')
-          Button('同步服务地址', { type: ButtonType.Normal })
-            .height(40).backgroundColor(Color.Transparent).fontSize(13).fontColor($r('app.color.v3_brand'))
-            .onClick((): void => { this.getUIContext().getRouter().pushUrl({ url: 'pages/Settings' }); })
+      Row({ space: 10 }) {
+        Button({ type: ButtonType.Normal }) {
+          Image($r('app.media.v4_back')).width(20).height(20).accessibilityLevel('no')
         }
-        if (this.signedIn) {
-          this.signedPanel()
-        } else {
-          this.authForm()
-          Text('先不登录，直接使用')
-            .width('100%').height(44).textAlign(TextAlign.Center).fontSize(14)
-            .fontColor($r('app.color.v3_brand')).margin({ top: 8 })
-            .onClick((): void => { this.getUIContext().getRouter().back(); })
-          Text('同步服务地址可在设置中修改。饮水、睡眠、运动记录始终只存本机。')
-            .width('100%').fontSize(12).lineHeight(18).textAlign(TextAlign.Center)
-            .fontColor($r('app.color.v3_muted')).margin({ top: 18 })
-        }
+        .accountControl().width(44).padding(0).enabled(!this.busy).accessibilityText(this.returnSection === 'welcome' ? '返回欢迎页' : '返回上一级')
+        .onClick((): void => { if (!this.busy) { this.returnToSource(); } })
+        Text(this.titleText()).fontSize(26).fontWeight(FontWeight.Bold).fontColor($r('app.color.v4_ink')).layoutWeight(1)
+      }.width('100%').constraintSize({ minHeight: 56, maxWidth: 480 }).padding({ left: 10, right: 20 })
+      Scroll(this.scroll) {
+        Column() {
+          if (this.signedName) { this.signedPanel() }
+          else { this.authForm() }
+        }.width('100%').constraintSize({ maxWidth: 480 }).padding({ left: 20, right: 20, top: 8, bottom: 28 })
       }
-      .width('100%')
-      .layoutWeight(1)
-      .justifyContent(FlexAlign.Center)
-      .alignItems(HorizontalAlign.Start)
-      .padding({ left: 28, right: 28 })
-
-      Text('记录保存在本机 · 登录只同步菜谱与照片')
-        .width('100%')
-        .textAlign(TextAlign.Center)
-        .fontSize(11)
-        .lineHeight(16)
-        .fontColor($r('app.color.v3_muted'))
-        .padding({ bottom: 18 })
+      .width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.None)
     }
-    .width('100%')
-    .height('100%')
-    .backgroundColor($r('app.color.v3_bg'))
+    .width('100%').height('100%').backgroundColor($r('app.color.v4_bg'))
   }
 }

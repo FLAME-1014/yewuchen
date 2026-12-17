@@ -16,7 +16,7 @@ Object.defineProperty(globalThis, 'localStorage', {
 
 const { createLocalBackup, defaultLocalData, deleteHealthEntry, loadLocalData, localBackupSummary, parseLocalBackup, saveCookedMeal, saveHealthEntry, saveLocalData } =
   await import('../src/local-data.ts')
-const { emptyShoppingState } = await import('../src/shopping-state.ts')
+const { emptyShoppingState, loadShoppingState, saveShoppingState } = await import('../src/shopping-state.ts')
 
 test.beforeEach(() => storage.clear())
 
@@ -168,12 +168,111 @@ test('states legacy categories were absent and will be restored empty', () => {
   }
   const summary = localBackupSummary(backup, current, emptyShoppingState())
 
-  assert.match(summary, /饮水记录：备份 v1 未包含 → 本机当前 1 条 → 恢复后清空（旧版未包含）/)
-  assert.match(summary, /自炊餐次：备份 v1 未包含 → 本机当前 1 餐 → 恢复后清空（旧版未包含）/)
-  assert.match(summary, /菜谱收藏：备份 v1 未包含 → 本机当前 1 道 → 恢复后清空（旧版未包含）/)
-  assert.match(summary, /提醒规则：备份 v1 未包含 → 本机当前 0 条 → 恢复后清空（旧版未包含）/)
-  assert.match(summary, /公开菜谱选菜：备份 v1 未包含 → 本机当前 0 道 → 恢复后清空（旧版未包含）/)
+  assert.match(summary, /饮水记录：备份 v1 未包含 → 本机当前 1 条 → 恢复后 清空（旧版未包含）/)
+  assert.match(summary, /自炊餐次：备份 v1 未包含 → 本机当前 1 餐 → 恢复后 清空（旧版未包含）/)
+  assert.match(summary, /菜谱收藏：备份 v1 未包含 → 本机当前 1 道 → 恢复后 清空（旧版未包含）/)
+  assert.match(summary, /提醒规则：备份 v1 未包含 → 本机当前 0 条启用 · 共 0 条 → 恢复后 清空（旧版未包含）/)
+  assert.match(summary, /公开菜谱选菜：备份 v1 未包含 → 本机当前 0 道 → 恢复后 清空（旧版未包含）/)
 })
+
+for (const version of [1, 2]) {
+  test(`matches the version ${version} restore preview to the persisted category sets`, () => {
+    const backupEntries = [
+      { id: 'legacy-water', kind: 'water' as const, day: '2026-12-08', amount: 250, start: '', end: '', label: '' },
+      { id: 'legacy-sleep', kind: 'sleep' as const, day: '2026-12-08', amount: 480, start: '23:00', end: '07:00', label: '' },
+      { id: 'legacy-workout', kind: 'workout' as const, day: '2026-12-08', amount: 30, start: '', end: '', label: '散步' },
+    ]
+    const backup = parseLocalBackup(JSON.stringify({
+      kind: 'yirenshi-web-local-backup',
+      version,
+      exportedAt: '2026-12-08T12:00:00.000Z',
+      data: {
+        version,
+        welcomeSeen: true,
+        theme: 'light',
+        goals: { waterMl: 2000, sleepMinutes: 480, workoutMinutes: 30 },
+        ...(version === 2 ? { entries: backupEntries } : {}),
+      },
+    }))
+    const current = {
+      ...defaultLocalData(),
+      theme: 'dark' as const,
+      goals: { waterMl: 2250, sleepMinutes: 510, workoutMinutes: 35 },
+      entries: [{ id: 'current-water', kind: 'water' as const, day: '2026-12-09', amount: 250, start: '', end: '', label: '' }],
+      favoriteRecipeIds: ['tomato-egg'],
+      cookedMeals: [{ id: 'current-meal', day: '2026-12-09', mealSlot: 'dinner' as const, recipeId: 'tomato-egg', recipeName: '番茄炒蛋', completedAt: '2026-12-09T12:00:00.000Z' }],
+      life: {
+        ...defaultLocalData().life,
+        plans: [{ id: 'current-plan', day: '2026-12-09', title: '散步', done: true }],
+        series: [
+          { id: 'current-series', title: '拉伸', kind: 'plan' as const, startDay: '2026-12-09', endDay: '', weekdays: [3] },
+          { id: 'current-habit', title: '阅读', kind: 'habit' as const, startDay: '2026-12-09', endDay: '', weekdays: [3] },
+        ],
+        occurrences: [
+          { seriesId: 'current-series', day: '2026-12-09', status: 'done' as const },
+          { seriesId: 'current-habit', day: '2026-12-09', status: 'skipped' as const },
+        ],
+        states: [{ day: '2026-12-09', mood: 4, energy: null, note: '测试短记' }],
+        reminders: [
+          { id: 'current-reminder', kind: 'water' as const, time: '09:00', weekdays: [3], enabled: true, revision: 'current' },
+          { id: 'disabled-reminder', kind: 'sleep' as const, time: '22:00', weekdays: [3], enabled: false, revision: 'current' },
+        ],
+        reminderResponses: [{ key: 'current-response', ruleId: 'current-reminder', day: '2026-12-09', status: 'snoozed' as const, dueAt: 1796778000000 }],
+        cooking: { id: 'current-cooking', day: '2026-12-09', recipeIds: ['tomato-egg'], step: 0, phase: 'cooking' as const, mealSlot: 'dinner' as const },
+      },
+    }
+    const currentShopping = {
+      ...emptyShoppingState(),
+      publicSelections: [{ recipeId: 'tomato-egg', servings: 1 }],
+      privateSelections: [{ recipeId: 'test-private-recipe', servings: 1 }],
+      items: [{ name: '番茄', quantity: 2, unit: '个' }],
+      boughtKeys: ['["番茄","个"]'],
+      dirty: true,
+    }
+    saveLocalData(current)
+    saveShoppingState('legacy-restore', currentShopping)
+    const summaryLines = localBackupSummary(backup, loadLocalData(), loadShoppingState('legacy-restore')).split('\n')
+
+    assert.ok(summaryLines.includes('每日目标：备份 2000 ml · 睡眠 480 分钟 · 运动 30 分钟 → 本机当前 2250 ml · 睡眠 510 分钟 · 运动 35 分钟 → 恢复后 2000 ml · 睡眠 480 分钟 · 运动 30 分钟'))
+    for (const [label, currentCount] of [['饮水记录', 1], ['睡眠记录', 0], ['运动记录', 0]]) {
+      const expected = version === 1
+        ? `${label}：备份 v1 未包含 → 本机当前 ${currentCount} 条 → 恢复后 清空（旧版未包含）`
+        : `${label}：备份 1 条 → 本机当前 ${currentCount} 条 → 恢复后 1 条`
+      assert.ok(summaryLines.includes(expected), expected)
+    }
+    for (const [label, currentValue] of [
+      ['自炊餐次', '1 餐'], ['菜谱收藏', '1 道'], ['单次计划', '1 项（已完成 1）'],
+      ['重复计划', '1 项'], ['自定义习惯', '1 项'], ['重复计划/习惯执行', '完成 1 次 · 跳过 1 次'],
+      ['心情与精力短记', '1 天'], ['提醒规则', '1 条启用 · 共 2 条'],
+      ['提醒处理记录', '1 次（稍后 1、忽略 0、打开 0）'], ['烹饪续做', '进行中第 1 步 · 1 道菜'],
+      ['公开菜谱选菜', '1 道'], ['个人菜谱引用', '1 道'], ['采购清单', '1 项'], ['已买标记', '1 项'],
+      ['采购生成状态', '待重新生成'],
+    ]) {
+      const expected = `${label}：备份 v${version} 未包含 → 本机当前 ${currentValue} → 恢复后 清空（旧版未包含）`
+      assert.ok(summaryLines.includes(expected), expected)
+    }
+    assert.ok(summaryLines.includes('主题偏好：备份 浅色 → 本机当前 深色 → 恢复后 浅色'))
+    assert.ok(summaryLines.includes('首次使用引导：备份 已完成 → 本机当前 未完成 → 恢复后 已完成'))
+    assert.ok(summaryLines.includes('浏览器通知权限：备份未包含 → 本机浏览器管理 → 恢复后系统权限保留，系统通知需重新启用。'))
+
+    saveLocalData(backup.data)
+    saveShoppingState('legacy-restore', backup.shopping)
+    assert.equal(backup.sourceVersion, version)
+    assert.deepEqual(loadLocalData(), {
+      version: 4,
+      welcomeSeen: true,
+      theme: 'light',
+      goals: { waterMl: 2000, sleepMinutes: 480, workoutMinutes: 30 },
+      entries: version === 1 ? [] : backupEntries,
+      favoriteRecipeIds: [],
+      cookedMeals: [],
+      life: { plans: [], series: [], occurrences: [], states: [], reminders: [], reminderResponses: [], cooking: null },
+    })
+    assert.deepEqual(loadShoppingState('legacy-restore'), {
+      version: 1, publicSelections: [], privateSelections: [], items: [], boughtKeys: [], dirty: false,
+    })
+  })
+}
 
 test('reads version 1 backups and initializes their health journal empty', () => {
   const backup = {

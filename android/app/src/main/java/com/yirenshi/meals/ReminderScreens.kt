@@ -16,19 +16,24 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -94,9 +99,13 @@ fun ReminderSettings() {
             finally { busy = false; revision++ }
         }
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(if (notifications) "系统通知已开启。省电模式可能推迟送达。" else "通知已关闭，到期提醒会出现在今日页。",
-            style = MaterialTheme.typography.bodySmall)
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+    item {
+        Text(if (notifications) "系统通知已开启。省电模式可能推迟送达。" else "通知已关闭，到期提醒会出现在今日页。", style = MaterialTheme.typography.bodySmall)
         if (!notifications) {
             if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 OutlinedButton(onClick = { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("允许通知") }
@@ -108,12 +117,10 @@ fun ReminderSettings() {
                 runCatching { context.startActivity(intent) }.onFailure { message = "请在系统应用设置中开启通知" }
             }) { Text("系统通知设置") }
         }
-        rules.forEach { rule ->
-            Card(Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+    }
+    items(rules, key = { it.id }) { rule ->
+        Column(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(
                         Modifier.weight(1f).heightIn(min = 48.dp).clickable(enabled = !busy) {
                             original = rule
@@ -137,35 +144,40 @@ fun ReminderSettings() {
                             .semantics { contentDescription = "启用${rule.label} ${rule.time}" },
                     )
                 }
-            }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
-        TextButton(enabled = !busy, onClick = {
-            original = null; editor = ReminderRule(UUID.randomUUID().toString(), "water", 9, 0, (1..7).toList(), true); message = ""
-        }) { Text("新增") }
-        if (message.isNotEmpty()) Text(message, style = MaterialTheme.typography.bodySmall)
+    }
+    item { TextButton(enabled = !busy, onClick = {
+        original = null
+        editor = ReminderRule(UUID.randomUUID().toString(), "water", 9, 0, (1..7).toList(), true)
+        message = ""
+    }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("新增提醒") } }
+    if (message.isNotEmpty()) item { Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     editor?.let { draft ->
         AlertDialog(onDismissRequest = { if (!busy) editor = null }, title = { Text(if (original == null) "添加提醒" else "编辑提醒") }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     reminderKinds.forEach { (kind, label) ->
-                        TextButton(onClick = { editor = draft.copy(kind = kind) }) { Text(if (draft.kind == kind) "✓ $label" else label) }
+                        TextButton(
+                            onClick = { editor = draft.copy(kind = kind) },
+                            colors = ButtonDefaults.textButtonColors(containerColor = if (draft.kind == kind) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface),
+                        ) { Text(if (draft.kind == kind) "✓ $label" else label) }
                     }
                 }
                 OutlinedButton(onClick = {
                     TimePickerDialog(context, { _, hour, minute -> editor = draft.copy(hour = hour, minute = minute) }, draft.hour, draft.minute, true).show()
-                }) { Text("提醒时间 ${draft.time}") }
+                }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("提醒时间 · ${draft.time}") }
                 Text("重复日", style = MaterialTheme.typography.labelLarge)
                 repeat(2) { group ->
                     Row {
                         reminderDays.indices.drop(group * 4).take(4).forEach { index ->
                             val day = index + 1
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(reminderDays[index])
-                                Checkbox(checked = day in draft.weekdays, onCheckedChange = { checked ->
-                                    editor = draft.copy(weekdays = if (checked) (draft.weekdays + day).distinct().sorted() else draft.weekdays - day)
-                                }, modifier = Modifier.semantics { contentDescription = "星期${reminderDays[index]}" })
-                            }
+                            TextButton(
+                                onClick = { editor = draft.copy(weekdays = if (day in draft.weekdays) draft.weekdays - day else (draft.weekdays + day).distinct().sorted()) },
+                                modifier = Modifier.width(48.dp).heightIn(min = 48.dp),
+                                colors = ButtonDefaults.textButtonColors(containerColor = if (day in draft.weekdays) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface, contentColor = if (day in draft.weekdays) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface),
+                            ) { Text(reminderDays[index], modifier = Modifier.semantics { contentDescription = "星期${reminderDays[index]} ${if (day in draft.weekdays) "已选" else "未选"}" }) }
                         }
                     }
                 }

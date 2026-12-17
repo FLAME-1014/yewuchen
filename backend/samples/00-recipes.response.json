@@ -3,114 +3,13 @@
   "body": {
     "recipes": [
       {
-        "id": "tomato-egg",
-        "name": "番茄炒蛋",
-        "ingredients": [
-          {
-            "name": "番茄",
-            "quantity": 2,
-            "unit": "个"
-          },
-          {
-            "name": "鸡蛋",
-            "quantity": 2,
-            "unit": "个"
-          }
-        ]
-      },
-      {
-        "id": "tomato-tofu-soup",
-        "name": "番茄豆腐汤",
-        "ingredients": [
-          {
-            "name": "番茄",
-            "quantity": 1,
-            "unit": "个"
-          },
-          {
-            "name": "豆腐",
-            "quantity": 1,
-            "unit": "块"
-          }
-        ]
-      },
-      {
-        "id": "garlic-greens",
-        "name": "蒜蓉青菜",
-        "ingredients": [
-          {
-            "name": "上海青",
-            "quantity": 300,
-            "unit": "克"
-          },
-          {
-            "name": "大蒜",
-            "quantity": 2,
-            "unit": "瓣"
-          }
-        ]
-      },
-      {
-        "id": "egg-fried-rice",
-        "name": "蛋炒饭",
-        "ingredients": [
-          {
-            "name": "米饭",
-            "quantity": 1,
-            "unit": "碗"
-          },
-          {
-            "name": "鸡蛋",
-            "quantity": 2,
-            "unit": "个"
-          },
-          {
-            "name": "小葱",
-            "quantity": 1,
-            "unit": "根"
-          }
-        ]
-      },
-      {
-        "id": "steamed-egg",
-        "name": "蒸水蛋",
-        "ingredients": [
-          {
-            "name": "鸡蛋",
-            "quantity": 2,
-            "unit": "个"
-          },
-          {
-            "name": "小葱",
-            "quantity": 1,
-            "unit": "根"
-          }
-        ]
-      },
-      {
-        "id": "cucumber-salad",
-        "name": "拍黄瓜",
-        "ingredients": [
-          {
-            "name": "黄瓜",
-            "quantity": 1,
-            "unit": "根"
-          },
-          {
-            "name": "大蒜",
-            "quantity": 2,
-            "unit": "瓣"
-          }
-        ]
-      },
-      {
         "id": "tomato-noodle",
-        "name": "番茄鸡蛋面",
+        "name": "西红柿鸡蛋挂面",
         "ingredients": [
           {
-            "name": "面条",
-            "quantity": 100,
-            "unit": "克"
+            "name": "挂面",
+            "quantity": 1,
+            "unit": "把"
           },
           {
             "name": "番茄",
@@ -118,146 +17,123 @@
             "unit": "个"
           },
           {
+            "name": "盐",
+            "quantity": 5,
+            "unit": "克"
+          },
+          {
+            "name": "蚝油",
+            "quantity": 5,
+            "unit": "克"
+          },
+          {
+            "name": "食用油",
+            "quantity": 20,
+            "unit": "克"
+          }
+        ]
+      },
+      {
+        "id": "spinach-egg",
+        "name": "菠菜炒鸡蛋",
+        "ingredients": [
+          {
+            "name": "菠菜",
+            "quantity": 350,
+            "unit": "克"
+          },
+          {
             "name": "鸡蛋",
-            "quantity": 1,
-            "unit": "个"
-          }
-        ]
-      },
-      {
-        "id": "potato-shreds",
-        "name": "清炒土豆丝",
-        "ingredients": [
-          {
-            "name": "土豆",
-            "quantity": 1,
-            "unit": "个"
-          },
-          {
-            "name": "青椒",
-            "quantity": 1,
-            "unit": "个"
-          },
-          {
-            "name": "大蒜",
             "quantity": 2,
-            "unit": "瓣"
+            "unit": "个"
+          },
+          {
+            "name": "食用油",
+            "quantity": 15,
+            "unit": "毫升"
+          },
+          {
+            "name": "盐",
+            "quantity": 5,
+            "unit": "克"
+          },
+          {
+            "name": "水",
+            "quantity": 100,
+            "unit": "毫升"
           }
         ]
       },
       {
-        "id": "mushroom-greens",
-        "name": "香菇油菜",
+        "id": "microwave-egg-custard",
+        "name": "微波炉鸡蛋羹",
         "ingredients": [
           {
-            "name": "香菇",
-            "quantity": 4,
-            "unit": "朵"
+            "name": "鸡蛋",
+            "quantity": 2,
+            "unit": "个"
           },
           {
-            "name": "上海青",
+            "name": "水",
             "quantity": 200,
-            "unit": "克"
+            "unit": "毫升"
           },
           {
-            "name": "大蒜",
-            "quantity": 1,
-            "unit": "瓣"
-          }
-        ]
-      },
-      {
-        "id": "tofu-braise",
-        "name": "家常豆腐",
-        "ingredients": [
-          {
-            "name": "豆腐",
-            "quantity": 1,
-            "unit": "块"
-          },
-          {
-            "name": "青椒",
-            "quantity": 1,
-            "unit": "个"
-          },
-          {
-            "name": "胡萝卜",
-            "quantity": 1,
-            "unit": "根"
-          }
-        ]
-      },
-      {
-        "id": "chicken-mushroom",
-        "name": "香菇鸡丁",
-        "ingredients": [
-          {
-            "name": "鸡胸肉",
-            "quantity": 1,
-            "unit": "块"
-          },
-          {
-            "name": "香菇",
+            "name": "盐",
             "quantity": 3,
-            "unit": "朵"
-          },
-          {
-            "name": "青椒",
-            "quantity": 1,
-            "unit": "个"
+            "unit": "克"
           }
         ]
       },
       {
-        "id": "pork-pepper",
-        "name": "青椒肉丝",
+        "id": "mapo-duck-egg",
+        "name": "麻婆豆腐（咸鸭蛋版）",
         "ingredients": [
           {
-            "name": "猪里脊",
-            "quantity": 100,
-            "unit": "克"
+            "name": "内酯豆腐",
+            "quantity": 1,
+            "unit": "盒"
           },
           {
-            "name": "青椒",
-            "quantity": 2,
-            "unit": "个"
+            "name": "咸鸭蛋",
+            "quantity": 1,
+            "unit": "枚"
           },
           {
             "name": "大蒜",
             "quantity": 2,
             "unit": "瓣"
+          },
+          {
+            "name": "生姜",
+            "quantity": 2,
+            "unit": "片"
+          },
+          {
+            "name": "蒜蓉辣酱",
+            "quantity": 5,
+            "unit": "克"
+          },
+          {
+            "name": "花椒",
+            "quantity": 20,
+            "unit": "颗"
+          },
+          {
+            "name": "盐",
+            "quantity": 3,
+            "unit": "克"
+          },
+          {
+            "name": "酱油",
+            "quantity": 10,
+            "unit": "克"
           }
         ]
       },
       {
-        "id": "beef-noodle",
-        "name": "番茄牛肉面",
-        "ingredients": [
-          {
-            "name": "面条",
-            "quantity": 100,
-            "unit": "克"
-          },
-          {
-            "name": "番茄",
-            "quantity": 1,
-            "unit": "个"
-          },
-          {
-            "name": "牛肉片",
-            "quantity": 100,
-            "unit": "克"
-          },
-          {
-            "name": "小葱",
-            "quantity": 1,
-            "unit": "根"
-          }
-        ]
-      },
-      {
-        "id": "shrimp-egg",
-        "name": "虾仁蒸蛋",
+        "id": "onion-egg",
+        "name": "洋葱炒鸡蛋",
         "ingredients": [
           {
             "name": "鸡蛋",
@@ -265,35 +141,394 @@
             "unit": "个"
           },
           {
-            "name": "虾仁",
+            "name": "洋葱",
             "quantity": 50,
             "unit": "克"
           },
           {
-            "name": "小葱",
-            "quantity": 1,
+            "name": "食用油",
+            "quantity": 50,
+            "unit": "毫升"
+          },
+          {
+            "name": "盐",
+            "quantity": 2,
+            "unit": "克"
+          },
+          {
+            "name": "葱",
+            "quantity": 0.5,
             "unit": "根"
+          },
+          {
+            "name": "料酒",
+            "quantity": 2,
+            "unit": "毫升"
           }
         ]
       },
       {
-        "id": "corn-peas",
-        "name": "玉米炒豌豆",
+        "id": "zucchini-egg",
+        "name": "西葫芦炒鸡蛋",
         "ingredients": [
           {
-            "name": "玉米粒",
+            "name": "西葫芦",
+            "quantity": 500,
+            "unit": "克"
+          },
+          {
+            "name": "鸡蛋",
+            "quantity": 3,
+            "unit": "个"
+          },
+          {
+            "name": "盐",
+            "quantity": 6,
+            "unit": "克"
+          }
+        ]
+      },
+      {
+        "id": "braised-melon",
+        "name": "红烧冬瓜",
+        "ingredients": [
+          {
+            "name": "冬瓜",
+            "quantity": 300,
+            "unit": "克"
+          },
+          {
+            "name": "食用油",
+            "quantity": 50,
+            "unit": "毫升"
+          },
+          {
+            "name": "料酒",
+            "quantity": 2,
+            "unit": "毫升"
+          },
+          {
+            "name": "淀粉",
+            "quantity": 10,
+            "unit": "克"
+          },
+          {
+            "name": "生抽",
+            "quantity": 10,
+            "unit": "毫升"
+          },
+          {
+            "name": "老抽",
+            "quantity": 15,
+            "unit": "毫升"
+          },
+          {
+            "name": "鸡精",
+            "quantity": 3,
+            "unit": "克"
+          },
+          {
+            "name": "香葱",
+            "quantity": 0.5,
+            "unit": "根"
+          },
+          {
+            "name": "姜末",
+            "quantity": 1,
+            "unit": "粒"
+          },
+          {
+            "name": "蚝油",
+            "quantity": 15,
+            "unit": "毫升"
+          }
+        ]
+      },
+      {
+        "id": "snow-peas-sausage",
+        "name": "荷兰豆炒腊肠",
+        "ingredients": [
+          {
+            "name": "荷兰豆",
+            "quantity": 50,
+            "unit": "个"
+          },
+          {
+            "name": "腊肠",
             "quantity": 100,
             "unit": "克"
           },
           {
-            "name": "豌豆",
+            "name": "食用油",
+            "quantity": 10,
+            "unit": "毫升"
+          },
+          {
+            "name": "生抽",
+            "quantity": 10,
+            "unit": "毫升"
+          }
+        ]
+      },
+      {
+        "id": "butter-shrimp",
+        "name": "黄油煎虾",
+        "ingredients": [
+          {
+            "name": "鲜虾",
+            "quantity": 300,
+            "unit": "克"
+          },
+          {
+            "name": "黄油",
+            "quantity": 7,
+            "unit": "克"
+          },
+          {
+            "name": "食用油",
+            "quantity": 45,
+            "unit": "毫升"
+          },
+          {
+            "name": "生抽",
+            "quantity": 10,
+            "unit": "毫升"
+          },
+          {
+            "name": "米酒",
+            "quantity": 5,
+            "unit": "毫升"
+          },
+          {
+            "name": "白糖",
+            "quantity": 10,
+            "unit": "毫升"
+          },
+          {
+            "name": "盐",
+            "quantity": 2.5,
+            "unit": "毫升"
+          }
+        ]
+      },
+      {
+        "id": "sweet-tomato",
+        "name": "糖拌西红柿",
+        "ingredients": [
+          {
+            "name": "番茄",
+            "quantity": 2,
+            "unit": "个"
+          },
+          {
+            "name": "白砂糖",
+            "quantity": 20,
+            "unit": "克"
+          }
+        ]
+      },
+      {
+        "id": "pepper-lotus",
+        "name": "小炒藕丁",
+        "ingredients": [
+          {
+            "name": "大葱",
+            "quantity": 1,
+            "unit": "段"
+          },
+          {
+            "name": "莲藕",
+            "quantity": 1,
+            "unit": "段"
+          },
+          {
+            "name": "生抽",
+            "quantity": 30,
+            "unit": "毫升"
+          },
+          {
+            "name": "老抽",
+            "quantity": 15,
+            "unit": "毫升"
+          },
+          {
+            "name": "蚝油",
+            "quantity": 15,
+            "unit": "毫升"
+          }
+        ]
+      },
+      {
+        "id": "blanched-choy",
+        "name": "白灼菜心",
+        "ingredients": [
+          {
+            "name": "菜心",
+            "quantity": 250,
+            "unit": "克"
+          },
+          {
+            "name": "食用油",
+            "quantity": 10,
+            "unit": "克"
+          },
+          {
+            "name": "生抽",
+            "quantity": 5,
+            "unit": "克"
+          },
+          {
+            "name": "蚝油",
+            "quantity": 5,
+            "unit": "克"
+          },
+          {
+            "name": "盐",
+            "quantity": 5,
+            "unit": "克"
+          },
+          {
+            "name": "糖",
+            "quantity": 3,
+            "unit": "克"
+          }
+        ]
+      },
+      {
+        "id": "ham-onigiri",
+        "name": "火腿饭团",
+        "ingredients": [
+          {
+            "name": "大米",
+            "quantity": 125,
+            "unit": "克"
+          },
+          {
+            "name": "水",
+            "quantity": 90,
+            "unit": "毫升"
+          },
+          {
+            "name": "火腿",
             "quantity": 100,
             "unit": "克"
+          },
+          {
+            "name": "沙拉酱",
+            "quantity": 20,
+            "unit": "克"
+          }
+        ]
+      },
+      {
+        "id": "corn-ribs-soup",
+        "name": "玉米排骨汤",
+        "ingredients": [
+          {
+            "name": "玉米",
+            "quantity": 1,
+            "unit": "根"
           },
           {
             "name": "胡萝卜",
             "quantity": 1,
             "unit": "根"
+          },
+          {
+            "name": "香葱",
+            "quantity": 1,
+            "unit": "根"
+          },
+          {
+            "name": "食用油",
+            "quantity": 10,
+            "unit": "毫升"
+          },
+          {
+            "name": "黑胡椒粉",
+            "quantity": 4,
+            "unit": "克"
+          },
+          {
+            "name": "料酒",
+            "quantity": 10,
+            "unit": "毫升"
+          },
+          {
+            "name": "醋",
+            "quantity": 10,
+            "unit": "毫升"
+          },
+          {
+            "name": "开水",
+            "quantity": 1000,
+            "unit": "毫升"
+          }
+        ]
+      },
+      {
+        "id": "shredded-cabbage",
+        "name": "手撕包菜",
+        "ingredients": [
+          {
+            "name": "包菜",
+            "quantity": 1,
+            "unit": "颗"
+          },
+          {
+            "name": "五花肉",
+            "quantity": 200,
+            "unit": "克"
+          },
+          {
+            "name": "小米辣",
+            "quantity": 2,
+            "unit": "根"
+          },
+          {
+            "name": "食用油",
+            "quantity": 60,
+            "unit": "毫升"
+          },
+          {
+            "name": "料酒",
+            "quantity": 5,
+            "unit": "毫升"
+          },
+          {
+            "name": "生抽",
+            "quantity": 5,
+            "unit": "毫升"
+          },
+          {
+            "name": "香醋",
+            "quantity": 5,
+            "unit": "毫升"
+          },
+          {
+            "name": "鸡精",
+            "quantity": 2,
+            "unit": "克"
+          },
+          {
+            "name": "姜",
+            "quantity": 2,
+            "unit": "片"
+          },
+          {
+            "name": "大蒜",
+            "quantity": 2,
+            "unit": "瓣"
+          },
+          {
+            "name": "蒜苗",
+            "quantity": 0.5,
+            "unit": "根"
+          },
+          {
+            "name": "盐",
+            "quantity": 5,
+            "unit": "克"
           }
         ]
       }

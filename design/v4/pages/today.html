@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>今日 · 贪狼化忌</title>
+<link rel="stylesheet" href="../system/tokens.css">
+<link rel="stylesheet" href="../system/base.css">
+</head>
+<body>
+<div class="screen" data-state="top">
+  <div class="sb" aria-hidden="true">
+    <span class="sb-time">9:41</span>
+    <span class="sb-icons"><i class="sb-icon wifi"></i><i class="sb-icon card1"></i><i class="sb-icon card2"></i><i class="sb-icon battery"></i></span>
+  </div>
+
+  <div class="desk">
+    <span class="stack" aria-hidden="true"></span>
+    <main class="paper">
+      <span class="card-tab">今日</span>
+
+      <div class="scroll">
+        <header class="head">
+          <span class="brand">贪狼化忌</span>
+          <button class="quick" type="button">饮水 +250 mL</button>
+          <button class="quick" type="button">设置</button>
+        </header>
+
+        <div class="streak"><span>连续自炊<span class="num" id="streak">3</span>天</span><span class="count">今天 <span id="meals">2</span> 餐</span></div>
+        <div class="meals" id="mealsRow">
+          <button class="meal done" type="button" aria-pressed="true"><span class="ring"></span>早餐</button>
+          <button class="meal done" type="button" aria-pressed="true"><span class="ring"></span>午餐</button>
+          <button class="meal" type="button" aria-pressed="false"><span class="ring"></span>晚餐</button>
+        </div>
+
+        <section class="dish" data-when="top scrolled bought">
+          <h2>番茄炒蛋</h2>
+          <p class="meta">10 分钟 · 新手 · 2 人份</p>
+          <span class="photo">
+            <span class="tape a"></span>
+            <img src="../../v3-mock/assets/dish-tomato-egg.jpg" alt="一盘番茄炒蛋">
+            <span class="photo-tag">今晚做这道</span>
+            <span class="tape b"></span>
+          </span>
+        </section>
+
+        <section class="dish" data-when="empty">
+          <h2>今晚吃什么</h2>
+          <p class="meta">还没有选菜</p>
+          <button class="photo empty" type="button" aria-label="去选菜"><span class="tape a"></span><span class="tape b"></span></button>
+        </section>
+
+        <section data-when="top scrolled">
+          <div class="sec"><h3>采购</h3><span class="sub">还差 <span id="pending">2</span> 样</span><a class="link" id="boughtLink" href="shopping.html">已买 6/8<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h10.5M9.5 4.5 13 8l-3.5 3.5"/></svg></a></div>
+          <div class="rows" id="pendingRows">
+            <button class="row" type="button" role="checkbox" aria-checked="false" aria-label="小葱，待买，1 把"><span class="ring"></span><span class="name">小葱</span><span class="qty"><b>1</b><span>把</span></span></button>
+            <button class="row" type="button" role="checkbox" aria-checked="false" aria-label="鸡蛋，待买，4 个"><span class="ring"></span><span class="name">鸡蛋</span><span class="qty"><b>4</b><span>个</span></span></button>
+          </div>
+        </section>
+
+        <section data-when="bought">
+          <div class="sec"><h3>采购</h3><span class="sub ok">已买齐</span><a class="link" href="shopping.html">已买 8/8<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h10.5M9.5 4.5 13 8l-3.5 3.5"/></svg></a></div>
+        </section>
+
+        <section data-when="empty">
+          <div class="sec"><h3>采购</h3><span class="sub">暂无清单</span></div>
+        </section>
+
+        <section class="todo" data-when="top scrolled bought empty">
+          <div class="sec"><h3>今日待办</h3><span class="sub">3 项</span><button class="link" type="button">去打卡<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h10.5M9.5 4.5 13 8l-3.5 3.5"/></svg></button></div>
+          <div class="remind"><span class="dot"></span><b>喝水</b><span>15:00 到点</span></div>
+          <div class="acts">
+            <button class="chip" type="button">去记录</button>
+            <button class="chip" type="button">稍后 10 分钟</button>
+            <button class="chip" type="button">忽略本次</button>
+          </div>
+        </section>
+
+        <div class="sec"><h3>身体</h3><button class="link" type="button">记录 4 条<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h10.5M9.5 4.5 13 8l-3.5 3.5"/></svg></button></div>
+        <div class="rows">
+          <div class="row rec"><i class="dot" style="background:var(--water)"></i><span class="name">饮水</span><span class="sub">目标 2 L</span><span class="qty"><b>1250</b><span>mL</span></span></div>
+          <div class="row rec"><i class="dot" style="background:var(--sleep)"></i><span class="name">睡眠</span><span class="sub">目标 8 小时</span><span class="qty"><b>7</b><span>小时</span></span></div>
+          <div class="row rec"><i class="dot" style="background:var(--run)"></i><span class="name">运动</span><span class="sub ok">已达标</span><span class="qty"><b>30</b><span>分钟</span></span></div>
+        </div>
+      </div>
+
+      <div class="paper-foot">
+        <a class="btn" data-when="top scrolled" href="shopping.html">去采购</a>
+        <button class="btn" data-when="bought" type="button">开始做</button>
+        <button class="btn" data-when="empty" type="button">去选菜</button>
+      </div>
+
+      <div class="toast" role="status">已买齐 8 项<button class="undo" type="button">撤销</button></div>
+    </main>
+
+    <nav class="folders" aria-label="主导航">
+      <a class="tab on" href="today.html" aria-current="page">今日</a>
+      <span class="tab" aria-disabled="true">食谱</span>
+      <a class="tab" href="shopping.html">采购</a>
+      <span class="tab" aria-disabled="true">统计</span>
+    </nav>
+  </div>
+
+  <div class="sysbar" aria-hidden="true"><i></i></div>
+</div>
+
+<script src="../system/state.js"></script>
+<script>
+(function () {
+  var BASE = 6;                                   // 示例数据里已经买好的 6 项
+  var rows = document.querySelectorAll('#pendingRows .row');
+  var link = document.getElementById('boughtLink');
+
+  // 首屏的两行是清单摘要：勾选、计数和「已买 N/8」由同一份状态驱动
+  function sync() {
+    var ticked = Array.prototype.filter.call(rows, function (r) { return r.getAttribute('aria-checked') === 'true'; }).length;
+    document.getElementById('pending').textContent = rows.length - ticked;
+    link.firstChild.textContent = '已买 ' + (BASE + ticked) + '/' + (BASE + rows.length);
+    return rows.length - ticked;
+  }
+  rows.forEach(function (r) {
+    r.addEventListener('click', function () {
+      var on = r.getAttribute('aria-checked') !== 'true';
+      r.setAttribute('aria-checked', on);
+      r.classList.toggle('done', on);
+      if (sync() === 0) { window.draft.apply('bought'); window.draft.toast(true); }
+    });
+  });
+  document.querySelector('.toast .undo').addEventListener('click', function () {
+    rows.forEach(function (r) { r.setAttribute('aria-checked', 'false'); r.classList.remove('done'); });
+    sync();
+    window.draft.apply('top');
+    window.draft.toast(false);
+  });
+
+  // 三餐：点一下画圈，再点一下擦掉
+  var meals = document.querySelectorAll('#mealsRow .meal');
+  meals.forEach(function (m) {
+    m.addEventListener('click', function () {
+      var on = !m.classList.contains('done');
+      m.classList.toggle('done', on);
+      m.setAttribute('aria-pressed', on);
+      document.getElementById('meals').textContent = document.querySelectorAll('#mealsRow .meal.done').length;
+    });
+  });
+})();
+</script>
+</body>
+</html>

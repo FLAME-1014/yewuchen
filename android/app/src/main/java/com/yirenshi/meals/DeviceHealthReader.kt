@@ -118,6 +118,9 @@ internal object DeviceHealthReader {
     private data class PagedRecords<T>(val records: List<T>, val truncated: Boolean)
 }
 
+internal fun healthPreviewEntries(entries: List<HealthEntry>): List<HealthEntry> =
+    deduplicateDeviceHealthEntries(entries.filter { it.kind == HealthKind.SLEEP || it.kind == HealthKind.WORKOUT })
+
 internal fun deduplicateDeviceHealthEntries(entries: List<HealthEntry>): List<HealthEntry> {
     val unique = linkedMapOf<String, HealthEntry>()
     entries.forEach { entry ->

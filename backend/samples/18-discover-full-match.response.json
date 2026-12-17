@@ -8,32 +8,73 @@
     "maxMinutes": null,
     "difficulties": [],
     "mealSlots": [],
-    "count": 7,
+    "count": 6,
     "recipes": [
       {
-        "id": "tomato-egg",
-        "name": "番茄炒蛋",
+        "id": "sweet-tomato",
+        "name": "糖拌西红柿",
+        "category": "凉菜",
+        "difficulty": "easy",
+        "mealSlots": [
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 15,
+        "matched": [
+          "番茄"
+        ],
+        "missing": [
+          "白砂糖"
+        ],
+        "ready": false
+      },
+      {
+        "id": "microwave-egg-custard",
+        "name": "微波炉鸡蛋羹",
+        "category": "蒸菜",
+        "difficulty": "easy",
+        "mealSlots": [
+          "breakfast",
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 10,
+        "matched": [
+          "鸡蛋"
+        ],
+        "missing": [
+          "水",
+          "盐"
+        ],
+        "ready": false
+      },
+      {
+        "id": "zucchini-egg",
+        "name": "西葫芦炒鸡蛋",
         "category": "炒菜",
         "difficulty": "easy",
         "mealSlots": [
           "lunch",
           "dinner"
         ],
-        "timeMinutes": 10,
+        "timeMinutes": 15,
         "matched": [
-          "番茄",
           "鸡蛋"
         ],
-        "missing": [],
-        "ready": true
+        "missing": [
+          "西葫芦",
+          "盐",
+          "食用油"
+        ],
+        "ready": false
       },
       {
-        "id": "steamed-egg",
-        "name": "蒸水蛋",
-        "category": "蒸菜",
-        "difficulty": "medium",
+        "id": "spinach-egg",
+        "name": "菠菜炒鸡蛋",
+        "category": "炒菜",
+        "difficulty": "easy",
         "mealSlots": [
-          "breakfast",
+          "lunch",
           "dinner"
         ],
         "timeMinutes": 15,
@@ -41,103 +82,59 @@
           "鸡蛋"
         ],
         "missing": [
-          "小葱"
+          "菠菜",
+          "食用油",
+          "盐",
+          "水"
+        ],
+        "ready": false
+      },
+      {
+        "id": "onion-egg",
+        "name": "洋葱炒鸡蛋",
+        "category": "炒菜",
+        "difficulty": "easy",
+        "mealSlots": [
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 5,
+        "matched": [
+          "鸡蛋"
+        ],
+        "missing": [
+          "洋葱",
+          "食用油",
+          "盐",
+          "葱",
+          "料酒"
         ],
         "ready": false
       },
       {
         "id": "tomato-noodle",
-        "name": "番茄鸡蛋面",
+        "name": "西红柿鸡蛋挂面",
         "category": "主食",
-        "difficulty": "medium",
+        "difficulty": "easy",
         "mealSlots": [
           "breakfast",
-          "lunch"
+          "lunch",
+          "dinner"
         ],
-        "timeMinutes": 15,
+        "timeMinutes": 20,
         "matched": [
           "番茄",
           "鸡蛋"
         ],
         "missing": [
-          "面条"
-        ],
-        "ready": false
-      },
-      {
-        "id": "tomato-tofu-soup",
-        "name": "番茄豆腐汤",
-        "category": "汤",
-        "difficulty": "medium",
-        "mealSlots": [
-          "lunch",
-          "dinner"
-        ],
-        "timeMinutes": 15,
-        "matched": [
-          "番茄"
-        ],
-        "missing": [
-          "豆腐"
-        ],
-        "ready": false
-      },
-      {
-        "id": "egg-fried-rice",
-        "name": "蛋炒饭",
-        "category": "主食",
-        "difficulty": "easy",
-        "mealSlots": [
-          "breakfast",
-          "lunch"
-        ],
-        "timeMinutes": 12,
-        "matched": [
-          "鸡蛋"
-        ],
-        "missing": [
-          "米饭",
-          "小葱"
-        ],
-        "ready": false
-      },
-      {
-        "id": "shrimp-egg",
-        "name": "虾仁蒸蛋",
-        "category": "蒸菜",
-        "difficulty": "medium",
-        "mealSlots": [
-          "breakfast",
-          "dinner"
-        ],
-        "timeMinutes": 15,
-        "matched": [
-          "鸡蛋"
-        ],
-        "missing": [
-          "虾仁",
-          "小葱"
-        ],
-        "ready": false
-      },
-      {
-        "id": "beef-noodle",
-        "name": "番茄牛肉面",
-        "category": "主食",
-        "difficulty": "hard",
-        "mealSlots": [
-          "breakfast",
-          "lunch",
-          "dinner"
-        ],
-        "timeMinutes": 25,
-        "matched": [
-          "番茄"
-        ],
-        "missing": [
-          "面条",
-          "牛肉片",
-          "小葱"
+          "挂面",
+          "盐",
+          "蚝油",
+          "食用油",
+          "酱油",
+          "葱",
+          "大蒜",
+          "青椒"
         ],
         "ready": false
       }

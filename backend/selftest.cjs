@@ -24,11 +24,13 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
+const { createHash, randomBytes } = require('node:crypto');
 const { spawn } = require('node:child_process');
 
 // 自测用独立数据目录与固定邀请码：不碰本机真实账号，也让注册必须走邀请制。
 const TEST_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'yewuchen-test-'));
 const TEST_INVITE = 'TEST-INVITE-2026';
+const testCatalogToken = randomBytes(32).toString('hex');
 process.env.MEAL_DATA_DIR = TEST_DATA_DIR;
 process.env.MEAL_INVITE_CODES = TEST_INVITE;
 
@@ -115,7 +117,8 @@ function startServer() {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [path.join(backendDir, 'server.cjs')], {
       cwd: backendDir,
-      env: { ...process.env, PORT: '0' },
+      env: { ...process.env, PORT: '0', NODE_ENV: 'test', MEAL_CATALOG_REVIEWED_ONLY: '0', MEAL_CATALOG_SYNC: 'off', MEAL_CATALOG_ADMIN_TOKEN: testCatalogToken,
+        MEAL_CATALOG_DIR: path.join(TEST_DATA_DIR, 'catalog') },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let stdout = '';
@@ -457,7 +460,7 @@ async function checkContent(base) {
   const offline = JSON.parse(fs.readFileSync(path.join(backendDir, 'dist', 'recipes.offline.json'), 'utf8'));
   if (offline.contentVersion === data.contentVersion) ok('离线包版本 = 内容源版本 ' + data.contentVersion);
   else bad('离线包版本', offline.contentVersion + ' != ' + data.contentVersion);
-  if (sameJson(offline.recipes, data.recipes)) ok('离线包内容与 data/recipes.json 一致（' + data.recipes.length + ' 道）');
+  if (sameJson(offline.recipes, data.recipes) && sameJson(offline.legacyRecipes, data.legacyRecipes)) ok('离线包内容与 data/recipes.json 一致（' + data.recipes.length + ' 道）');
   else bad('离线包内容与内容源不一致', '跑 npm run content:build');
 
   const list = await request(base, 'GET', '/recipes');
@@ -471,25 +474,14 @@ async function checkContent(base) {
   else bad('X-Content-Version', String(list.headers['x-content-version']));
 
   for (const locked of LOCKED_RECIPES) {
-    const listed = items.find(item => item.id === locked.id);
-    if (listed && sameJson(listed.ingredients, locked.ingredients)) ok('首轮菜谱 ' + locked.id + ' 食材与数量未变');
+    const listed = data.legacyRecipes.find(item => item.id === locked.id);
+    if (listed && !items.some(item => item.id === locked.id) && sameJson(listed.ingredients, locked.ingredients)) ok('首轮菜谱 ' + locked.id + ' 食材与数量未变');
     else bad('首轮菜谱 ' + locked.id + ' 被改动', JSON.stringify(listed && listed.ingredients));
   }
 
-  for (const recipe of data.recipes) {
+  for (const recipe of data.recipes.concat(data.legacyRecipes)) {
     const res = await request(base, 'GET', '/recipes/' + encodeURIComponent(recipe.id));
-    const expected = {
-      id: recipe.id,
-      name: recipe.name,
-      category: recipe.category,
-      difficulty: recipe.difficulty,
-      mealSlots: recipe.mealSlots,
-      servings: recipe.servings,
-      timeMinutes: recipe.timeMinutes,
-      ingredients: recipe.ingredients,
-      steps: recipe.steps,
-      source: recipe.source,
-    };
+    const expected = recipe;
     if (res.status === 200 && sameJson(res.body && res.body.recipe, expected)) ok('详情 ' + recipe.id + '（' + recipe.steps.length + ' 步）');
     else bad('详情 ' + recipe.id, res.status + ' ' + JSON.stringify(res.body).slice(0, 120));
   }
@@ -522,7 +514,7 @@ async function checkDiscover(base) {
   const difficultyVocabulary = ['easy', 'medium', 'hard'];
   const data = JSON.parse(fs.readFileSync(path.join(backendDir, 'data', 'recipes.json'), 'utf8'));
   const offline = JSON.parse(fs.readFileSync(path.join(backendDir, 'dist', 'recipes.offline.json'), 'utf8'));
-  const vocabulary = [...new Set(data.recipes.flatMap(recipe => recipe.ingredients.map(item => item.name)))].sort();
+  const vocabulary = [...new Set(data.recipes.flatMap(recipe => recipe.ingredients.map(item => item.name).concat(recipe.extraIngredientNames || [])))].sort();
   if (sameJson(offline.ingredients, vocabulary)) ok('离线包含 ' + vocabulary.length + ' 个规范食材名');
   else bad('离线包 ingredients 与内容源不一致', JSON.stringify(offline.ingredients));
   if (data.recipes.length >= 14) ok('内容源至少 14 道（' + data.recipes.length + '）');
@@ -544,29 +536,21 @@ async function checkDiscover(base) {
   }
 
   const full = await request(base, 'GET', '/recipes/discover?ingredient=%E7%95%AA%E8%8C%84&ingredient=%E9%B8%A1%E8%9B%8B');
-  const expectedFull = ['tomato-egg', 'steamed-egg', 'tomato-noodle', 'tomato-tofu-soup', 'egg-fried-rice', 'shrimp-egg', 'beef-noodle'];
+  const expectedFull = ['sweet-tomato', 'microwave-egg-custard', 'zucchini-egg', 'spinach-egg', 'onion-egg', 'tomato-noodle'];
   const fullIds = (full.body.recipes || []).map(row => row.id);
   if (full.status === 200 && sameJson(fullIds, expectedFull)) ok('番茄+鸡蛋：已齐在前，其余按缺数、用时、ID');
   else bad('番茄+鸡蛋 排序', full.status + ' ' + JSON.stringify(fullIds));
-  const tomatoEgg = (full.body.recipes || []).find(row => row.id === 'tomato-egg');
-  const soup = (full.body.recipes || []).find(row => row.id === 'tomato-tofu-soup');
   const noodle = (full.body.recipes || []).find(row => row.id === 'tomato-noodle');
-  if (tomatoEgg && tomatoEgg.ready === true && tomatoEgg.missing.length === 0) ok('番茄炒蛋标记为已齐');
-  else bad('番茄炒蛋 ready', JSON.stringify(tomatoEgg));
-  if (soup && soup.ready === false && sameJson(soup.missing, ['豆腐']) && sameJson(soup.matched, ['番茄'])) {
-    ok('番茄豆腐汤只缺配方里的豆腐');
-  } else {
-    bad('番茄豆腐汤 missing', JSON.stringify(soup));
-  }
-  if (noodle && sameJson(noodle.matched, ['番茄', '鸡蛋']) && sameJson(noodle.missing, ['面条'])) {
-    ok('matched/missing 按配方顺序，缺料取配方差集');
-  } else {
-    bad('配方顺序与差集', JSON.stringify(noodle));
-  }
+  if (noodle && sameJson(noodle.matched, ['番茄', '鸡蛋']) && noodle.missing.includes('挂面') && !noodle.ready) {
+    ok('非定量的鸡蛋也参与发现，缺挂面时不能标记为已齐');
+  } else bad('挂面配方匹配', JSON.stringify(noodle));
+  const ready = await request(base, 'GET', '/recipes/discover?' + new URLSearchParams([['ingredient', '番茄'], ['ingredient', '白砂糖']]));
+  if (ready.body.recipes?.[0]?.id === 'sweet-tomato' && ready.body.recipes[0].ready) ok('糖拌西红柿食材已齐，排在最前');
+  else bad('食材已齐', JSON.stringify(ready.body));
 
   const capped = await request(base, 'GET', '/recipes/discover?ingredient=%E7%95%AA%E8%8C%84&ingredient=%E9%B8%A1%E8%9B%8B&maxMinutes=10');
   const cappedIds = (capped.body.recipes || []).map(row => row.id);
-  if (sameJson(cappedIds, ['tomato-egg'])) ok('10 分钟上限只剩番茄炒蛋');
+  if (sameJson(cappedIds, ['microwave-egg-custard', 'onion-egg'])) ok('10 分钟上限排除挂面');
   else bad('10 分钟上限', JSON.stringify(cappedIds));
 
   const zero = await request(base, 'GET', '/recipes/discover?ingredient=%E5%B7%A7%E5%85%8B%E5%8A%9B');
@@ -613,7 +597,7 @@ async function checkDiscover(base) {
 
   const filteredTerms = await request(base, 'GET', '/recipes/discover?ingredient=%E7%95%AA%E8%8C%84&ingredient=%E9%B8%A1%E8%9B%8B&mealSlot=breakfast');
   const filteredIds = (filteredTerms.body.recipes || []).map(row => row.id);
-  if (sameJson(filteredIds, ['steamed-egg', 'tomato-noodle', 'egg-fried-rice', 'shrimp-egg', 'beef-noodle'])) {
+  if (sameJson(filteredIds, ['microwave-egg-custard', 'tomato-noodle'])) {
     ok('食材匹配叠加餐次筛选：只留早餐候选，缺料排序不变');
   } else {
     bad('食材 + 餐次筛选', JSON.stringify(filteredIds));
@@ -884,17 +868,17 @@ async function checkPrivate(base) {
   if (afterDelete.status === 404) ok('删后取图 404');
   else bad('删后取图', String(afterDelete.status));
 
-  const logout = await request(base, 'POST', '/auth/logout', JSON.stringify({}), { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tokenA });
-  const afterLogout = await call('GET', '/auth/me', tokenA);
-  if (logout.status === 200 && afterLogout.status === 401) ok('登出后旧令牌立即失效（401）');
-  else bad('登出', logout.status + '/' + afterLogout.status);
-
   const deleted = await call('DELETE', '/my/recipes/' + recipeId, tokenA);
   if (deleted.status === 204) ok('删除私有菜谱（204）');
   else bad('删除私有菜谱', String(deleted.status));
   const gone = await call('GET', '/my/recipes/' + recipeId, tokenA);
   if (gone.status === 404) ok('删后读条目 404');
   else bad('删后读条目', String(gone.status));
+
+  const logout = await request(base, 'POST', '/auth/logout', JSON.stringify({}), { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tokenA });
+  const afterLogout = await call('GET', '/auth/me', tokenA);
+  if (logout.status === 200 && afterLogout.status === 401) ok('登出后旧令牌立即失效（401）');
+  else bad('登出', logout.status + '/' + afterLogout.status);
 
   // 邀请制：缺码/错码拒绝；文件里的码一次性，用掉后再注册失败。
   const noInvite = await jsonPost('/auth/register', { username: 'noinv' + suffix, password: 'invite-pass-123' });
@@ -943,6 +927,30 @@ function buildPngWithGps() {
 }
 
 
+async function checkCatalogRelease(base) {
+  const manifest = await request(base, 'GET', '/catalog/manifest');
+  const { version, snapshotUrl } = manifest.body;
+  const snapshot = await request(base, 'GET', snapshotUrl);
+  const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+  const photoRow = snapshot.body.recipes[0];
+  const picture = await request(base, 'GET', '/catalog/photos/' + photoRow.photoSha256 + '.jpg');
+  if (snapshot.status === 200 && hash(snapshot.raw) === version && picture.raw.length === photoRow.photoBytes && hash(picture.raw) === photoRow.photoSha256) ok('手机可按清单验证快照和成品图原始字节');
+  else bad('目录下载字节或摘要不一致');
+  const unchanged = await request(base, 'GET', '/catalog/manifest', undefined, { 'If-None-Match': manifest.headers.etag });
+  if (unchanged.status === 304 && unchanged.raw.length === 0) ok('当前版本不重复下载'); else bad('目录条件请求无效');
+
+  // This is only called on the temporary server, after all other checks.
+  const admin = (action, value) => request(base, 'POST', '/catalog/admin', JSON.stringify({ action, value }), { Authorization: `Bearer ${testCatalogToken}` });
+  const withdrawn = await admin('withdraw', photoRow.id);
+  const after = await request(base, 'GET', withdrawn.body.current.snapshotUrl);
+  const retiredPhoto = await request(base, 'GET', '/catalog/photos/' + photoRow.photoSha256 + '.jpg');
+  const rollback = await admin('rollback', version);
+  const oldRelease = await request(base, 'GET', snapshotUrl);
+  if (withdrawn.status === 200 && after.status === 200 && !after.body.recipes.some(row => row.id === photoRow.id) &&
+      retiredPhoto.status === 404 && oldRelease.status === 404 && rollback.body.paused && rollback.body.current.version === withdrawn.body.current.version) ok('撤回立即生效，回滚也不会重新公开被撤回的图文');
+  else bad('撤回及回滚策略不一致');
+}
+
 async function main() {
   console.log('后端自测 node ' + process.version);
   let child = null;
@@ -967,6 +975,7 @@ async function main() {
     await checkPrivate(base);
     qaCode = await checkQaExpectations(base);
     await checkProtocol(base);
+    if (child) await checkCatalogRelease(base);
   } catch (error) {
     bad('执行中断', error.message);
   } finally {

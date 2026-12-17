@@ -1,15 +1,33 @@
 ﻿import { util } from '@kit.ArkTS';
 import { resourceManager } from '@kit.LocalizationKit';
-import { CatalogRecipe, RecipeDraft, RecipeIngredient, hasText, validDraft } from './Recipes';
+import { CatalogRecipe, RecipeDraft, RecipeIngredient, hasText, validCatalogMetadata, validDraft } from './Recipes';
 import { Journal, localData, uniqueId } from '../model/Journal';
 export { CatalogRecipe as MealDetail } from './Recipes';
-interface ContentPack { contentVersion: string; recipes: CatalogRecipe[]; }
-export function bundledRecipes(resources: resourceManager.ResourceManager): CatalogRecipe[] {
+interface ContentPack { contentVersion: string; recipes: CatalogRecipe[]; legacyRecipes?: CatalogRecipe[]; }
+export interface BundledCatalog { recipes: CatalogRecipe[]; legacyRecipes: CatalogRecipe[]; }
+
+export function bundledCatalog(resources: resourceManager.ResourceManager): BundledCatalog {
   const bytes = resources.getRawFileContentSync('recipes.offline.json');
   const content = JSON.parse(util.TextDecoder.create('utf-8').decodeToString(bytes)) as ContentPack;
-  if (!Array.isArray(content.recipes) || !content.recipes.every((r: CatalogRecipe): boolean =>
-    validDraft(r) && hasText(r.id) && hasText(r.source))) { throw new Error('离线菜谱包无效'); }
-  return content.recipes;
+  const validRecipe = (r: CatalogRecipe, requireRecipeMedia: boolean = false): boolean =>
+    validDraft(r) && hasText(r.id) && hasText(r.source) && validCatalogMetadata(r, requireRecipeMedia);
+  if (!Array.isArray(content.recipes) || !content.recipes.every((r: CatalogRecipe): boolean => validRecipe(r, true)) ||
+    (content.legacyRecipes !== undefined && (!Array.isArray(content.legacyRecipes) ||
+      !content.legacyRecipes.every((r: CatalogRecipe): boolean => validRecipe(r))))) {
+    throw new Error('离线菜谱包无效');
+  }
+  const activeIds = new Set<string>(content.recipes.map((recipe: CatalogRecipe): string => recipe.id));
+  const legacyRecipes = content.legacyRecipes ?? [];
+  const legacyIds = new Set<string>(legacyRecipes.map((recipe: CatalogRecipe): string => recipe.id));
+  if (activeIds.size !== content.recipes.length || legacyIds.size !== legacyRecipes.length ||
+    legacyRecipes.some((recipe: CatalogRecipe): boolean => activeIds.has(recipe.id))) {
+    throw new Error('在架与下架菜谱 ID 重复');
+  }
+  return { recipes: content.recipes, legacyRecipes: legacyRecipes };
+}
+
+export function bundledRecipes(resources: resourceManager.ResourceManager): CatalogRecipe[] {
+  return bundledCatalog(resources).recipes;
 }
 
 export function localCatalog(builtIn: CatalogRecipe[], journal: Journal): CatalogRecipe[] {

@@ -39,7 +39,7 @@ import kotlinx.coroutines.withContext
 private enum class DeviceHealthUiState { READY, PERMISSION_REQUIRED, DENIED, READING, PREVIEW, EMPTY, FAILED, FILE_ONLY }
 
 @Composable
-internal fun DeviceHealthSettings(onRead: (List<HealthEntry>) -> Unit) {
+internal fun DeviceHealthSettings(onRead: (List<HealthEntry>) -> Unit, onCancel: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val availability = remember(context) { DeviceHealthReader.availability(context) }
@@ -47,10 +47,12 @@ internal fun DeviceHealthSettings(onRead: (List<HealthEntry>) -> Unit) {
     var message by remember { mutableStateOf("") }
     var preview by remember { mutableStateOf(emptyList<HealthEntry>()) }
 
-    fun accept(entries: List<HealthEntry>, detail: String) {
-        preview = deduplicateDeviceHealthEntries(entries.filter { it.kind == HealthKind.SLEEP || it.kind == HealthKind.WORKOUT })
+    fun accept(entries: List<HealthEntry>, detail: String = "", fromFile: Boolean = false) {
+        preview = healthPreviewEntries(entries)
         state = if (preview.isEmpty()) DeviceHealthUiState.EMPTY else DeviceHealthUiState.PREVIEW
-        message = if (preview.isEmpty()) "没有可导入的睡眠或运动记录" else detail
+        val summary = if (preview.isEmpty()) "没有可导入的睡眠或运动记录" else "可预览 ${preview.size} 条睡眠与运动记录"
+        val excludedWater = if (fromFile && entries.any { it.kind == HealthKind.WATER }) "。本次不导入饮水记录" else ""
+        message = summary + excludedWater + detail
     }
 
     fun readDevice() {
@@ -64,7 +66,7 @@ internal fun DeviceHealthSettings(onRead: (List<HealthEntry>) -> Unit) {
                     if (batch.skippedInvalid > 0) add("跳过 ${batch.skippedInvalid} 条不完整或超出手记范围的记录")
                     if (batch.truncated) add("记录较多，预览已达到本次读取上限")
                 }
-                accept(batch.entries, "已读取 ${batch.entries.size} 条记录" + notes.joinToString("，", prefix = if (notes.isEmpty()) "" else "，"))
+                accept(batch.entries, notes.joinToString("，", prefix = if (notes.isEmpty()) "" else "。"))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: SecurityException) {
@@ -94,7 +96,7 @@ internal fun DeviceHealthSettings(onRead: (List<HealthEntry>) -> Unit) {
             try {
                 val raw = withContext(Dispatchers.IO) { readDeviceHealthFile(context, uri) }
                 val entries = LifeTransfer.parse(raw).health.orEmpty()
-                accept(entries, "已从文件读取 ${entries.size} 条睡眠与运动记录")
+                accept(entries, fromFile = true)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -136,10 +138,13 @@ internal fun DeviceHealthSettings(onRead: (List<HealthEntry>) -> Unit) {
                 val accepted = preview
                 preview = emptyList()
                 state = if (availability == DeviceHealthAvailability.AVAILABLE) DeviceHealthUiState.READY else DeviceHealthUiState.FILE_ONLY
+                message = "已转到迁移预览，请核对后保存。"
                 onRead(accepted)
             }, {
                 preview = emptyList()
+                message = "已取消预览，未导入记录。"
                 state = if (availability == DeviceHealthAvailability.AVAILABLE) DeviceHealthUiState.READY else DeviceHealthUiState.FILE_ONLY
+                onCancel()
             })
             DeviceHealthUiState.EMPTY, DeviceHealthUiState.FAILED -> {
                 if (availability == DeviceHealthAvailability.AVAILABLE) PrimaryAction("重新读取", ::readDevice)

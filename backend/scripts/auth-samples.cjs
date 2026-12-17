@@ -87,7 +87,7 @@ put('45-auth-register', {
 
 put('46-auth-register-duplicate', {
   method: 'POST', path: '/auth/register', headers: jsonHeaders,
-  body: { username: '<username>', password: PASSWORD },
+  body: { username: '<username>', password: PASSWORD, inviteCode: '<invite-code>' },
 }, 409, { status: 409, body: { error: '用户名已被占用' } }, { note: '用户名大小写不敏感，重复注册 409', auth: true });
 
 put('47-auth-login', {

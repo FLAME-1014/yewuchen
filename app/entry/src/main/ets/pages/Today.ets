@@ -1,302 +1,406 @@
-import { Warm } from '../data/WarmTheme';
-import { PageBack } from '../components/PageBack';
-import { bundledRecipes, MealDetail } from '../data/Catalog';
 import { common } from '@kit.AbilityKit';
-import { loadJournal, saveJournal } from '../data/JournalFile';
-import { Journal, HabitEntry, MealPlan, CookingCard, WeekPlan, newJournal, dayKey, shiftDay, validDay, validEntry, sleepMinutes, uniqueId } from '../model/Journal';
+import { ColorMetrics, LengthMetrics } from '@kit.ArkUI';
+import { HealthUndoBar } from '../components/HealthUndoBar';
+import { MealDetail } from '../data/Catalog';
+import { loadJournal } from '../data/JournalFile';
+import { deleteHealthRecord, saveHealthRecord } from '../data/HealthRecordUndo';
+import { cookedMeals } from '../model/Cooking';
+import { CookedMeal, CookingCard, HabitEntry, Journal, MealPlan, dayKey, newJournal, shiftDay, sleepMinutes, uniqueId, validDay, validEntry } from '../model/Journal';
+import { readAppPreferences } from '../data/AppPreferences';
+import { loadCatalogSnapshot, watchCatalog } from '../data/CatalogSync';
 
+interface DayHistoryRoute { historyDay?: string; reminderKind?: string; reminderId?: string; reminderSnapshot?: string; }
 
-interface DayHistoryRoute { historyDay?: string; reminderKind?: string; }
+@Extend(Button)
+function recordControl() {
+  .height('auto')
+  .constraintSize({ minHeight: 44, minWidth: 44 })
+  .padding({ left: 8, right: 8, top: 8, bottom: 8 })
+  .fontSize(15)
+  .fontColor($r('app.color.v4_accent'))
+  .backgroundColor(Color.Transparent)
+  .borderRadius(8)
+  .focusBox({ strokeColor: ColorMetrics.resourceColor($r('app.color.v4_focus')), strokeWidth: LengthMetrics.vp(2) })
+}
 
 @Entry
 @Component
 struct Today {
   @State data: Journal = newJournal();
-  @State page: string = 'today';
+  @State page: string = 'history';
   @State day: string = dayKey(new Date());
-  @State historyInput: string = '';
+  @State today: string = dayKey(new Date());
   @State message: string = '';
-  @State entryKind: string = '';
+  @State entryKind: string = 'water';
   @State editing: string = '';
   @State amount: string = '250';
   @State label: string = '步行';
   @State startClock: string = '23:00';
   @State endClock: string = '07:00';
-  @State formDay: string = '';
-  @State cup: number = 250;
-  private catalog: MealDetail[] = [];
-  private previousPage: string = 'today';
-  private fromRecap: boolean = false;
+  @State formDay: string = dayKey(new Date());
+  @State deleteConfirm: boolean = false;
+  @State catalog: MealDetail[] = [];
+  @State legacyCatalog: MealDetail[] = [];
+  private stopWatchingCatalog: () => void = (): void => {};
+  private catalogLoadId: number = 0;
+  private editingSnapshot: string = '';
+  private draftId: string = '';
+  private routeEntry: boolean = false;
+  private routeReminderId: string = '';
+  private routeReminderSnapshot: string = '';
+  private clockTimer: number = -1;
+  private folder: string = '';
+
+  private context(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
   aboutToAppear(): void {
+    this.folder = this.context().filesDir;
+    this.stopWatchingCatalog();
+    this.stopWatchingCatalog = watchCatalog((): void => { this.reloadCatalog(); });
+    this.today = dayKey(new Date());
+    this.refresh();
     const params = this.getUIContext().getRouter().getParams() as DayHistoryRoute;
     const date = params?.historyDay ?? '';
-    if (validDay(date)) {
-      this.fromRecap = true;
-      this.day = date;
-      this.history();
-    } else if (params?.reminderKind === 'water' || params?.reminderKind === 'sleep' || params?.reminderKind === 'activity') {
-      this.form(params.reminderKind === 'activity' ? 'sport' : params.reminderKind);
+    this.day = validDay(date) && date >= '1900-01-01' && date <= this.today ? date : this.today;
+    if (params?.reminderKind === 'water' || params?.reminderKind === 'sleep' || params?.reminderKind === 'activity') {
+      this.routeReminderId = params.reminderId ?? ''; this.routeReminderSnapshot = params.reminderSnapshot ?? '';
+      this.form(params.reminderKind === 'activity' ? 'sport' : params.reminderKind, undefined, true);
     }
   }
-  private context(): common.UIAbilityContext { return this.getUIContext().getHostContext() as common.UIAbilityContext; }
   onPageShow(): void {
-    try { this.catalog = bundledRecipes(this.context().resourceManager); this.data = loadJournal(this.context().filesDir); } catch { this.message = '本机资料读取失败，请从备份恢复'; }
-    if (this.page === 'today') { this.day = dayKey(new Date()); }
+    this.today = dayKey(new Date()); this.refresh(); this.reloadCatalog();
+    if (this.clockTimer >= 0) { clearInterval(this.clockTimer); }
+    this.clockTimer = setInterval((): void => { this.today = dayKey(new Date()); }, 15000);
   }
-  private write(next: Journal): boolean {
-    try { saveJournal(this.context().filesDir,next); this.data = next; return true; }
-    catch { this.message = '未能保存更改'; return false; }
+  onPageHide(): void { if (this.clockTimer >= 0) { clearInterval(this.clockTimer); this.clockTimer = -1; } }
+  aboutToDisappear(): void { this.onPageHide(); this.stopWatchingCatalog(); this.catalogLoadId++; }
+  private refresh(): void {
+    try { this.data = loadJournal(this.folder); }
+    catch { this.message = '本机记录读取失败，请重试；已填内容仍保留。'; }
   }
-  private summary(e: HabitEntry): string {
-    if (e.kind === 'water') { return `饮水 ${e.amount} mL`; }
-    if (e.kind === 'sport') { return `${e.label} ${e.amount} 分钟`; }
-    return `睡眠 ${e.start > e.end ? '前一晚 ' : ''}${e.start} 至 ${e.end} · ${Math.floor(e.amount/60)} 小时 ${e.amount%60} 分`;
+  private async reloadCatalog(): Promise<void> {
+    const endpoint = readAppPreferences(this.folder).serviceUrl;
+    const requestId = ++this.catalogLoadId;
+    try {
+      const result = await loadCatalogSnapshot(this.context(), endpoint);
+      if (requestId !== this.catalogLoadId || readAppPreferences(this.folder).serviceUrl !== endpoint) { return; }
+      this.catalog = result.recipes; this.legacyCatalog = result.legacyRecipes;
+    } catch { /* Health records remain available when recipe metadata cannot be read. */ }
   }
-  private records(): HabitEntry[] { return this.data.entries.filter((e: HabitEntry): boolean => e.day === this.day); }
-  private meals(): MealPlan[] { return this.data.meals.filter((m: MealPlan): boolean => m.day === this.day); }
-  private form(kind: string, record?: HabitEntry): void {
-    this.previousPage = this.page; this.entryKind = kind; this.editing = record?.id ?? ''; this.formDay = record?.day ?? this.day;
-    this.amount = record ? String(record.amount) : (kind === 'water' ? '250' : '30');
+  private records(): HabitEntry[] { return this.data.entries.filter((entry: HabitEntry): boolean => entry.day === this.day); }
+  private total(kind: string, day: string = this.day): number {
+    return this.data.entries.filter((entry: HabitEntry): boolean => entry.day === day && entry.kind === kind)
+      .reduce((sum: number, entry: HabitEntry): number => sum + entry.amount, 0);
+  }
+  private meals(): MealPlan[] { return this.data.meals.filter((meal: MealPlan): boolean => meal.day === this.day); }
+  private completed(): CookedMeal[] { return cookedMeals(this.data).filter((meal: CookedMeal): boolean => meal.day === this.day); }
+  private duration(minutes: number): string { return `${Math.floor(minutes / 60)} 小时${minutes % 60 ? ` ${minutes % 60} 分` : ''}`; }
+  private kindName(kind: string): string { return kind === 'water' ? '饮水' : kind === 'sleep' ? '睡眠' : '运动'; }
+  private fieldHeight(): number { return Math.max(48, Math.ceil(28 * (this.context().config.fontSizeScale ?? 1) + 24)); }
+  private source(entry: HabitEntry): string { return entry.source ? `来源 ${entry.source}` : '手动记录'; }
+  private shortSummary(entry: HabitEntry): string {
+    return entry.kind === 'sleep' ? `${entry.start > entry.end ? '前一晚 ' : ''}${entry.start} — ${entry.end}` :
+      entry.kind === 'sport' ? entry.label : '记一杯水';
+  }
+  private recipeName(id: string, meal?: MealPlan): string {
+    return meal?.recipeSnapshots?.find((row: MealDetail): boolean => row.id === id)?.name ??
+      meal?.cards.find((row: CookingCard): boolean => row.id === id)?.name ?? this.catalog.find((row: MealDetail): boolean => row.id === id)?.name ??
+      this.legacyCatalog.find((row: MealDetail): boolean => row.id === id)?.name ?? this.data.local?.recipes.find((row: MealDetail): boolean => row.id === id)?.name ?? '已保存菜谱';
+  }
+  private clearReminderContext(): void {
+    this.routeEntry = false; this.routeReminderId = ''; this.routeReminderSnapshot = '';
+  }
+  private form(kind: string, record?: HabitEntry, fromReminder: boolean = false): void {
+    if (!fromReminder) { this.clearReminderContext(); }
+    this.routeEntry = fromReminder;
+    this.entryKind = kind; this.editing = record?.id ?? ''; this.editingSnapshot = record ? JSON.stringify(record) : '';
+    this.draftId = record?.id ?? uniqueId(); this.formDay = record?.day ?? this.day;
+    this.amount = record ? String(record.amount) : kind === 'water' ? '250' : '30';
     this.label = record?.label || '步行'; this.startClock = record?.start || '23:00'; this.endClock = record?.end || '07:00';
-    this.page = 'form'; this.message = '';
+    this.deleteConfirm = false; this.page = 'form'; this.message = '';
   }
-  private saveEntry(e: HabitEntry): boolean {
-    if (!validEntry(e)) { this.message = '请核对日期、时间和正整数用量'; return false; }
-    const next: Journal = { version: this.data.version, entries: this.data.entries.filter((old: HabitEntry): boolean => old.id !== e.id).concat(e),
-      meals: this.data.meals, favorites: this.data.favorites, plans: this.data.plans };
-    return this.write(next);
-  }
-  private saveForm(): void {
-    const old = this.data.entries.find((entry: HabitEntry): boolean => entry.id === this.editing);
-    const e: HabitEntry = { id: this.editing || uniqueId(), kind: this.entryKind, day: this.formDay,
-      amount: this.entryKind === 'sleep' ? sleepMinutes(this.formDay,this.startClock,this.endClock) : Number(this.amount),
+  private oldEntry(): HabitEntry | undefined { return this.editingSnapshot ? JSON.parse(this.editingSnapshot) as HabitEntry : undefined; }
+  private candidate(): HabitEntry {
+    const old = this.oldEntry();
+    const sameClock = !!old && old.day === this.formDay && old.start === this.startClock && old.end === this.endClock;
+    const entry: HabitEntry = { id: this.draftId, kind: this.entryKind, day: this.formDay,
+      amount: this.entryKind === 'sleep' ? sameClock ? old!.amount : sleepMinutes(this.formDay, this.startClock, this.endClock) : Number(this.amount),
       label: this.entryKind === 'sport' ? this.label.trim() : '', start: this.entryKind === 'sleep' ? this.startClock : '',
       end: this.entryKind === 'sleep' ? this.endClock : '' };
     if (old) {
-      e.source = old.source; e.sourceId = old.sourceId;
-      if (old.day === e.day && old.start === e.start && old.end === e.end) {
-        e.zoneId = old.zoneId;
-        if (e.kind === 'sleep') { e.amount = old.amount; }
-      }
+      entry.source = old.source; entry.sourceId = old.sourceId;
+      if (old.day === entry.day && old.start === entry.start && old.end === entry.end) { entry.zoneId = old.zoneId; }
     }
-    if (this.saveEntry(e)) { this.page = this.previousPage; this.message = '已保存'; }
+    return entry;
   }
-  private quickWater(n: number): void {
-    if (this.saveEntry({ id: uniqueId(), kind:'water', day:this.day, amount:n, label:'', start:'', end:'' })) {
-      this.message = `已记录 ${n} mL`;
-    }
+  private validation(): string {
+    if (!validDay(this.formDay) || this.formDay < '1900-01-01' || this.formDay > dayKey(new Date())) { return '请选择今天或过去的有效日期'; }
+    if (this.entryKind === 'sleep' && (!/^([01]\d|2[0-3]):[0-5]\d$/.test(this.startClock) ||
+      !/^([01]\d|2[0-3]):[0-5]\d$/.test(this.endClock) || this.startClock === this.endClock)) { return '请核对入睡与起床时间，起止时间不能相同'; }
+    if (this.entryKind !== 'sleep' && (!/^\d+$/.test(this.amount.trim()) || !Number.isSafeInteger(Number(this.amount)) || Number(this.amount) <= 0)) { return '请输入大于 0 的安全整数'; }
+    if (this.entryKind === 'sport' && !this.label.trim()) { return '请填写运动类型'; }
+    return validEntry(this.candidate()) ? '' : '请核对本条记录的日期、时间和用量';
+  }
+  private preview(): string {
+    const error = this.validation(); if (error) { return error; }
+    const entry = this.candidate();
+    const current = this.data.entries.find((row: HabitEntry): boolean => row.id === this.editing && row.day === entry.day && row.kind === entry.kind);
+    const total = this.total(entry.kind, entry.day) - (current?.amount ?? 0) + entry.amount;
+    return entry.kind === 'sleep' ? `本次 ${this.duration(entry.amount)}\n保存后当日睡眠 ${this.duration(total)}` :
+      `保存后当日${entry.kind === 'water' ? '饮水' : '运动'}合计 ${total} ${entry.kind === 'water' ? 'mL' : '分钟'}`;
+  }
+  private saveForm(): void {
+    const error = this.validation(); if (error) { this.message = error; return; }
+    const entry = this.candidate();
+    try {
+      this.data = saveHealthRecord(this.folder, entry, this.editingSnapshot,
+        { id: this.routeReminderId, snapshot: this.routeReminderSnapshot });
+      this.day = entry.day; this.page = 'history'; this.deleteConfirm = false; this.message = '';
+      this.clearReminderContext();
+    } catch (error) { this.message = error instanceof Error ? error.message : '保存失败，已保留填写内容，可重试'; }
+  }
+  private quickWater(): void {
+    if (!validDay(this.day) || this.day < '1900-01-01' || this.day > dayKey(new Date())) { this.message = '请选择有效的非未来日期'; return; }
+    try {
+      this.data = saveHealthRecord(this.folder, { id: uniqueId(), kind: 'water', day: this.day, amount: 250, label: '', start: '', end: '' });
+      this.message = '';
+    } catch (error) { this.message = error instanceof Error ? error.message : '保存失败，可重试'; }
   }
   private deleteEntry(): void {
-    const next: Journal = { version: this.data.version, entries: this.data.entries.filter((e: HabitEntry): boolean => e.id !== this.editing),
-      meals: this.data.meals, favorites: this.data.favorites, plans: this.data.plans };
-    if (this.write(next)) { this.page = this.previousPage; this.message = '已删除'; }
+    try {
+      const old = this.oldEntry(); if (!old) { return; }
+      this.data = deleteHealthRecord(this.folder, this.editing, this.editingSnapshot);
+      this.day = old.day; this.page = 'history'; this.deleteConfirm = false; this.message = '';
+      this.clearReminderContext();
+    } catch (error) { this.message = error instanceof Error ? error.message : '删除失败，可重试'; }
   }
-  private go(target: string): void { this.page = target; this.message = ''; }
-  private meal(id: string, intent: string = ''): void {
-    this.getUIContext().getRouter().pushUrl({ url: 'pages/Index', params: { mealId: id, intent: intent } });
+  private reopen(): void {
+    this.refresh();
+    const current = this.data.entries.find((row: HabitEntry): boolean => row.id === this.editing);
+    if (current) { this.form(current.kind, current); }
+    else { this.message = '这条记录已不存在，返回列表核对'; }
+  }
+  private chooseDay(form: boolean = false): void {
+    this.today = dayKey(new Date());
+    const current = form ? this.formDay : this.day;
+    this.getUIContext().showDatePickerDialog({ start: new Date('1900-01-01T12:00:00'), end: new Date(),
+      selected: new Date((validDay(current) && current <= this.today ? current : this.today) + 'T12:00:00'),
+      onDateAccept: (date: Date): void => {
+        const day = dayKey(date); if (day > dayKey(new Date())) { return; }
+        if (form) { this.formDay = day; } else { this.day = day; this.message = ''; this.refresh(); }
+      } });
+  }
+  private chooseTime(start: boolean): void {
+    const clock = start ? this.startClock : this.endClock;
+    const selected = new Date();
+    if (/^([01]\d|2[0-3]):[0-5]\d$/.test(clock)) { selected.setHours(Number(clock.slice(0, 2)), Number(clock.slice(3)), 0, 0); }
+    this.getUIContext().showTimePickerDialog({ selected: selected, useMilitaryTime: true,
+      onAccept: (value: TimePickerResult): void => {
+        if (value.hour === undefined || value.minute === undefined) { return; }
+        const text = `${String(value.hour).padStart(2, '0')}:${String(value.minute).padStart(2, '0')}`;
+        if (start) { this.startClock = text; } else { this.endClock = text; }
+      } });
+  }
+  private changeDay(delta: number): void {
+    const next = shiftDay(this.day, delta);
+    if (next >= '1900-01-01' && next <= dayKey(new Date())) { this.day = next; this.message = ''; this.refresh(); }
+  }
+  private showStats(): void {
+    AppStorage.setOrCreate<number>('v4OpenTab', 3); AppStorage.setOrCreate<string>('v4StatsDay', this.day);
+    AppStorage.setOrCreate<string>('v4StatsPeriod', 'week');
+    const router = this.getUIContext().getRouter();
+    if (router.getStateByUrl('pages/Main').length) { router.back({ url: 'pages/Main' }); }
+    else { router.replaceUrl({ url: 'pages/Main' }).catch((): void => { this.message = '未能打开统计，请返回重试'; }); }
   }
   private back(): void {
-    if (this.page === 'form' || this.page === 'delete') { this.go(this.previousPage); }
-    else if (this.page === 'history' && this.fromRecap) { this.getUIContext().getRouter().back(); }
-    else { this.go('today'); this.day = dayKey(new Date()); }
+    if (this.deleteConfirm) { this.deleteConfirm = false; return; }
+    if (this.page === 'form' && !this.routeEntry) { this.page = 'history'; this.message = ''; return; }
+    const router = this.getUIContext().getRouter();
+    if (router.getStackSize() > 1) { router.back(); }
+    else { router.replaceUrl({ url: 'pages/Main' }).catch((): void => { this.message = '未能返回，请重试'; }); }
   }
-  onBackPress(): boolean { if (this.page === 'today') { return false; } this.back(); return true; }
+  onBackPress(): boolean { this.back(); return true; }
 
   @Builder
-  diaryRows() {
-    Button('查看当天事项、打卡与短记').backgroundColor(Warm.surface).fontColor(Warm.action)
-      .onClick((): void => { this.getUIContext().getRouter().pushUrl({ url: 'pages/Life', params: { day: this.day } }); })
-    ForEach(this.records(), (e: HabitEntry) => {
-      Button(this.summary(e),{type:ButtonType.Normal}).backgroundColor(Warm.surface).fontColor(Warm.ink).height(48).borderRadius(14).width('100%').id(`record-${e.id}`).onClick(() => { this.form(e.kind,e); })
-    }, (e: HabitEntry): string => JSON.stringify(e))
-    ForEach(this.meals(), (m: MealPlan) => {
-      Button(m.phase === 'done' ? `已完成 · ${m.cards.map((c: CookingCard): string => c.name).join('、')}` : '继续这餐',{type:ButtonType.Normal}).backgroundColor(Warm.surface).fontColor(Warm.action).height(48).borderRadius(14)
-        .width('100%').onClick(() => { this.meal(m.id); })
-    }, (m: MealPlan): string => `${m.id}-${m.phase}`)
-    if (this.records().length + this.meals().length === 0) { Text('当天暂无记录') }
-  }
-  private currentMeal(): MealPlan | undefined {
-    const meals = this.meals();
-    return meals.find((m: MealPlan): boolean => m.phase !== 'done') ?? meals[meals.length - 1];
-  }
-  private dinnerName(): string {
-    const meal = this.currentMeal();
-    if (!meal || !meal.selected.length) { return this.catalog[0]?.name ?? '选一道菜'; }
-    return meal.selected.map((id: string): string => this.catalog.find((r: MealDetail): boolean => r.id === id)?.name ??
-      meal.cards.find((c: CookingCard): boolean => c.id === id)?.name ?? id).join('、');
-  }
-  private dinnerInfo(): string {
-    const meal = this.currentMeal();
-    if (!meal) { return '今日推荐 · 一人份'; }
-    if (meal.phase === 'done') { return '这餐已完成'; }
-    if (meal.phase === 'cook') { return `${meal.cards.length > 1 ? '整餐' : '本菜'}第 ${meal.step + 1} 步`; }
-    return `${meal.selected.length} 道菜 · 一人份`;
-  }
-  private total(kind: string): number {
-    return this.records().filter((e: HabitEntry): boolean => e.kind === kind).reduce((n: number,e: HabitEntry): number => n + e.amount,0);
-  }
-  private last(kind: string): HabitEntry | undefined {
-    const rows=this.records().filter((e: HabitEntry): boolean => e.kind === kind);
-    return rows[rows.length-1];
-  }
-  private dateCaption(): string {
-    const d = new Date(this.day+'T12:00:00');
-    return `${d.getMonth()+1} 月 ${d.getDate()} 日　星期${'日一二三四五六'.charAt(d.getDay())}`;
-  }
-  private history(): void { this.historyInput=this.day; this.go('history'); }
+  icon(source: Resource) { Image(source).width(20).height(20).accessibilityLevel('no') }
   @Builder
-  totalWater(large: boolean) {
-    Row({ space: 6 }) {
-      Text(this.total('water').toLocaleString('en-US')).fontSize(large ? 57 : 48).fontColor(Warm.ink).fontFamily('serif')
-      Text('mL').fontSize(15).fontColor(Warm.muted).margin({ top: 18 })
-    }
+  primary(label: string, action: () => void) {
+    Button(label, { type: ButtonType.Normal }).recordControl().width('100%').constraintSize({ minHeight: 50 }).padding(12)
+      .fontSize(17).fontWeight(FontWeight.Medium).borderRadius(12).backgroundColor($r('app.color.v4_primary'))
+      .fontColor($r('app.color.v4_on_primary')).onClick(action)
   }
   @Builder
-  waterPage() {
-    Column({space:20}) {
-      Text('今天已喝').fontColor(Warm.muted).fontSize(15)
-      Row() {
-        Column() { this.totalWater(true) }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-        Image($r('app.media.meal_glass')).width(74).height(100).objectFit(ImageFit.Contain).accessibilityLevel('no')
-      }.width('100%')
-      Text(this.dateCaption()).fontColor(Warm.muted).fontSize(14)
-    }.padding(20).alignItems(HorizontalAlign.Start).width('100%').borderRadius(24).backgroundColor(Warm.hero)
-    Text('这一杯').fontSize(19).fontColor(Warm.ink).fontWeight(FontWeight.Medium).margin({top:16})
-    Row({space:8}) {
-      ForEach([150,250,350], (n: number) => {
-        Button(`${n} mL`, {type:ButtonType.Normal}).id(`water-${n}`).layoutWeight(1).height(67).borderRadius(14)
-          .padding(4).fontSize(16).backgroundColor(this.cup === n ? Warm.action : Warm.surface)
-          .fontColor(this.cup === n ? Warm.onAction : Warm.ink).onClick(() => { this.cup=n; this.message=''; })
-      }, (n: number): string => String(n))
-    }.width('100%')
-    Row() {
-      Text('记入后').fontSize(15).fontColor(Warm.muted).layoutWeight(1)
-      Text(`今日合计 ${(this.total('water')+this.cup).toLocaleString('en-US')} mL`).fontColor(Warm.ink).fontSize(16)
-    }.width('100%').padding({top:8,bottom:8})
-    Divider().color(Warm.line)
+  fact(label: string, value: string, unit: string) {
+    Column({ space: 7 }) {
+      Text(label).fontSize(13).fontColor($r('app.color.v4_muted'))
+      Text() { Span(value).fontSize(20).fontWeight(FontWeight.Medium); Span(` ${unit}`).fontSize(12) }.fontColor($r('app.color.v4_ink'))
+    }.layoutWeight(1).alignItems(HorizontalAlign.Start)
   }
   @Builder
-  quickActions() {
-    Column({space:8}) {
-      Text('今晚吃').fontColor(Warm.action).fontWeight(FontWeight.Bold).fontSize(15)
-      Row({space:8}) {
-        Column({space:6}) {
-          Text(this.dinnerName()).fontSize(30).fontWeight(FontWeight.Bold).fontColor(Warm.ink)
-          Text(this.dinnerInfo()).fontSize(14).fontColor(Warm.muted)
-        }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-        Image($r('app.media.meal_tomato')).width(70).height(72).objectFit(ImageFit.Contain).accessibilityLevel('no')
-      }.width('100%')
-      Row({space:8}) {
-        Button('查看做法 →', {type:ButtonType.Normal}).id('view-recipe').fontColor(Warm.onAction).backgroundColor(Warm.action)
-          .borderRadius(14).height(44).onClick(() => { this.meal(this.currentMeal()?.id ?? '', 'recipe'); })
-        Button('采购清单', {type:ButtonType.Normal}).id('home-shopping').fontColor(Warm.action).backgroundColor(Color.Transparent)
-          .height(44).onClick(() => { this.meal(this.currentMeal()?.id ?? '', 'shopping'); })
-      }
-    }.width('100%').alignItems(HorizontalAlign.Start).backgroundColor(Warm.hero).borderRadius(24).padding(18)
-    Row() {
-      Column({space:2}) {
-        Text('喝水').fontSize(15).fontColor(Warm.muted)
-        this.totalWater(false)
-      }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-      Button(`＋ ${this.cup} mL`, {type:ButtonType.Normal}).id('water-quick').height(44).borderRadius(14)
-        .backgroundColor(Warm.action).fontColor(Warm.onAction).onClick(() => { this.go('water'); })
-    }.padding({top:8,bottom:4,left:5,right:5}).width('100%')
-    Divider().color(Warm.line)
-    Button({type:ButtonType.Normal}) {
-      Row() {
-        Text('昨晚睡眠').fontColor(Warm.ink).fontWeight(FontWeight.Medium).layoutWeight(1)
-        Text(this.last('sleep') ? `${Math.floor(this.last('sleep')!.amount/60)} 小时 ${this.last('sleep')!.amount%60} 分` : '记睡眠　›').fontColor(Warm.muted)
-      }.width('100%')
-    }.id('sleep').width('100%').height(44).padding(5).backgroundColor(Color.Transparent).onClick(() => { this.form('sleep'); })
-    Divider().color(Warm.line)
-    Button({type:ButtonType.Normal}) {
-      Row() {
-        Text('今日运动').fontColor(Warm.ink).fontWeight(FontWeight.Medium).layoutWeight(1)
-        Text(this.last('sport') ? `${this.last('sport')!.label} · 合计 ${this.total('sport')} 分钟` : '记运动　›').fontColor(Warm.muted)
-      }.width('100%')
-    }.id('sport').width('100%').height(44).padding(5).backgroundColor(Color.Transparent).onClick(() => { this.form('sport'); })
-    Divider().color(Warm.line)
-    Button('本周 · 查看计划　›', {type:ButtonType.Normal}).height(44).fontColor(Warm.action)
-      .backgroundColor(Warm.surface).id('weekly-plans').onClick(() => { this.getUIContext().getRouter().pushUrl({url:'pages/Weekly'}); })
-    Button('重复事项 · 心情短记 · 月历　›', {type:ButtonType.Normal}).height(44).fontColor(Warm.action)
-      .backgroundColor(Warm.surface).onClick(() => { this.getUIContext().getRouter().pushUrl({url:'pages/Life'}); })
-    ForEach(this.data.plans.filter((p: WeekPlan): boolean => p.day === this.day && !p.done), (p: WeekPlan) => {
-      Text(`待办 · ${p.title}`).width('100%').fontSize(16).fontColor(Warm.ink)
-    }, (p: WeekPlan): string => JSON.stringify(p))
-    Row() {
-      Button('查看记录　→').backgroundColor(Color.Transparent).fontColor(Warm.action).onClick(() => { this.history(); })
-      Blank()
-      Button('选菜',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).id('meal-hub').backgroundColor(Color.Transparent).fontColor(Warm.action).onClick(() => {
-        const meal = this.currentMeal(); this.meal(meal?.phase === 'done' || meal?.phase === 'cook' ? '' : meal?.id ?? '', 'select');
-      })
-    }.width('100%')
+  historyPage() {
+    Scroll() {
+      Column({ space: 0 }) {
+        Row({ space: 10 }) {
+          Button({ type: ButtonType.Normal }) { this.icon($r('app.media.v4_back')) }.recordControl().width(44).padding(0).enabled(this.day > '1900-01-01')
+            .accessibilityText('前一天').onClick((): void => { this.changeDay(-1); })
+          Button(this.day, { type: ButtonType.Normal }).recordControl().layoutWeight(1).fontColor($r('app.color.v4_ink'))
+            .accessibilityText('选择记录日期').onClick((): void => { this.chooseDay(); })
+          Button({ type: ButtonType.Normal }) { this.icon($r('app.media.v4_right')) }.recordControl().width(44).padding(0).enabled(this.day < this.today)
+            .accessibilityText('后一天').onClick((): void => { this.changeDay(1); })
+        }.width('100%').padding({ bottom: 14 }).border({ width: { bottom: 1 }, color: $r('app.color.v4_rule') })
+        Row({ space: 8 }) {
+          this.fact('饮水', this.total('water') ? `${this.total('water')}` : '—', 'mL')
+          this.fact('睡眠', this.total('sleep') ? (this.total('sleep') / 60).toFixed(1) : '—', '小时')
+          this.fact('运动', this.total('sport') ? `${this.total('sport')}` : '—', '分钟')
+        }.width('100%').padding({ top: 18, bottom: 21 }).border({ width: { bottom: 1 }, color: $r('app.color.v4_rule') })
+        Row() {
+          Text(`${this.day.slice(5).replace('-', '月')}日`).fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_ink')).layoutWeight(1)
+          Text(`${this.records().length} 条记录`).fontSize(13).fontColor($r('app.color.v4_muted'))
+        }.width('100%').constraintSize({ minHeight: 44 }).margin({ top: 22, bottom: 4 })
+        ForEach(this.records(), (entry: HabitEntry) => {
+          Button({ type: ButtonType.Normal }) {
+            Row({ space: 12 }) {
+              Column({ space: 5 }) {
+                Text(`${this.kindName(entry.kind)}${entry.kind === 'sport' ? ` · ${entry.label}` : ''}`).fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_ink'))
+                Text(`${this.shortSummary(entry)} · ${this.source(entry)}`).fontSize(13).fontColor($r('app.color.v4_muted'))
+              }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+              Text() {
+                Span(entry.kind === 'sleep' ? this.duration(entry.amount) : `${entry.amount}`).fontSize(19).fontWeight(FontWeight.Medium)
+                if (entry.kind !== 'sleep') { Span(` ${entry.kind === 'water' ? 'mL' : '分钟'}`).fontSize(13) }
+              }.fontColor($r('app.color.v4_ink')).constraintSize({ maxWidth: '45%' }).textAlign(TextAlign.End)
+              this.icon($r('app.media.v4_right'))
+            }.width('100%')
+          }.recordControl().width('100%').padding({ top: 16, bottom: 16, left: 0, right: 0 }).constraintSize({ minHeight: 72 }).borderRadius(0)
+            .border({ width: { bottom: 1 }, color: $r('app.color.v4_rule') }).onClick((): void => { this.form(entry.kind, entry); })
+        }, (entry: HabitEntry): string => entry.id)
+        if (this.completed().length) { Text(`自炊 ${this.completed().length} 餐 · 完成的整餐计数`).fontSize(15).fontColor($r('app.color.v4_ink')).width('100%').padding({ top: 14, bottom: 14 }) }
+        ForEach(this.meals(), (meal: MealPlan) => {
+          Button({ type: ButtonType.Normal }) {
+            Row({ space: 8 }) {
+              Text(`${meal.phase === 'done' ? '已完成' : meal.phase === 'cook' ? '继续烹饪' : '已安排'} · ${meal.selected.map((id: string): string => this.recipeName(id, meal)).join('、')}`)
+                .fontSize(15).fontColor($r('app.color.v4_ink')).layoutWeight(1)
+              this.icon($r('app.media.v4_right'))
+            }.width('100%')
+          }.recordControl().width('100%').padding({ top: 10, bottom: 10, left: 0, right: 0 })
+            .onClick((): void => { this.getUIContext().getRouter().pushUrl({ url: 'pages/Index', params: { mealId: meal.id, intent: meal.phase === 'list' ? 'shopping' : '' } }); })
+        }, (meal: MealPlan): string => meal.id)
+        if (!this.records().length && !this.completed().length) {
+          Column({ space: 12 }) {
+            Text('这天还没有记录').fontSize(20).fontColor($r('app.color.v4_ink'))
+            Text('记下喝水、睡眠或运动，以后可以回来看。').fontSize(15).fontColor($r('app.color.v4_muted'))
+          }.width('100%').padding({ top: 36, bottom: 36 })
+        }
+        Button('查看这周的统计', { type: ButtonType.Normal }).recordControl().width('100%').padding(0).onClick((): void => { this.showStats(); })
+        Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
+          Button('生活与事项', { type: ButtonType.Normal }).recordControl().fontSize(14).onClick((): void => { this.getUIContext().getRouter().pushUrl({ url: 'pages/Life', params: { day: this.day } }); })
+          Button('周计划', { type: ButtonType.Normal }).recordControl().fontSize(14).onClick((): void => { this.getUIContext().getRouter().pushUrl({ url: 'pages/Weekly', params: { day: this.day } }); })
+          Button('备份恢复', { type: ButtonType.Normal }).recordControl().fontSize(14).onClick((): void => { this.getUIContext().getRouter().pushUrl({ url: 'pages/Settings', params: { section: 'backup' } }); })
+        }.width('100%')
+      }.width('100%').padding({ left: 20, right: 20, bottom: 20 })
+    }.width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)
   }
   @Builder
-  entryForm() {
-    Text(this.entryKind === 'sleep' ? '起床日期' : '记录日期')
-    TextInput({ text:this.formDay, placeholder:'YYYY-MM-DD' }).backgroundColor(Warm.surface).fontColor(Warm.ink).onChange((s: string) => { this.formDay=s; })
-    if (this.entryKind === 'sleep') {
-      Text('入睡时间（24 小时制）')
-      TextInput({ text:this.startClock, placeholder:'23:00' }).backgroundColor(Warm.surface).fontColor(Warm.ink).onChange((s: string) => { this.startClock=s; })
-      Text('起床时间')
-      TextInput({ text:this.endClock, placeholder:'07:00' }).backgroundColor(Warm.surface).fontColor(Warm.ink).onChange((s: string) => { this.endClock=s; })
-      if (this.startClock > this.endClock) { Text('入睡时间归前一晚，记录归起床日') }
-    } else {
-      if (this.entryKind === 'sport') {
-        Text('运动类型')
-        TextInput({text:this.label}).backgroundColor(Warm.surface).fontColor(Warm.ink).onChange((s: string) => { this.label=s; })
-      }
-      Text(this.entryKind === 'water' ? '饮水量（mL）' : '时长（分钟）')
-      TextInput({text:this.amount}).type(InputType.Number).backgroundColor(Warm.surface).fontColor(Warm.ink).onChange((s: string) => { this.amount=s; })
-    }
-    Button('保存记录',{type:ButtonType.Normal}).backgroundColor(Warm.action).fontColor(Warm.onAction).borderRadius(14).width('100%').id('save-entry').onClick(() => { this.saveForm(); })
-    if (this.editing.length > 0) { Button('删除记录',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).onClick(() => { this.go('delete'); }) }
+  formPage() {
+    Scroll() {
+      Column({ space: 0 }) {
+        Text(this.entryKind === 'sleep' ? '起床日期' : '记录日期').fontSize(15).fontColor($r('app.color.v4_ink')).margin({ top: 20, bottom: 9 })
+        Button(this.formDay || '选择日期', { type: ButtonType.Normal }).recordControl().width('100%').constraintSize({ minHeight: 48 })
+          .fontColor($r('app.color.v4_ink')).border({ width: 1, color: $r('app.color.v4_outline') }).borderRadius(10).onClick((): void => { this.chooseDay(true); })
+        if (this.entryKind === 'sleep') {
+          Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
+            Column({ space: 9 }) {
+              Text('入睡时间').fontSize(15).fontColor($r('app.color.v4_ink'))
+              Button(this.startClock || '选择时间', { type: ButtonType.Normal }).recordControl().constraintSize({ minHeight: 48, minWidth: 120 })
+                .border({ width: 1, color: $r('app.color.v4_outline') }).borderRadius(10).onClick((): void => { this.chooseTime(true); })
+            }.alignItems(HorizontalAlign.Start).margin({ top: 20, right: 12 })
+            Column({ space: 9 }) {
+              Text('起床时间').fontSize(15).fontColor($r('app.color.v4_ink'))
+              Button(this.endClock || '选择时间', { type: ButtonType.Normal }).recordControl().constraintSize({ minHeight: 48, minWidth: 120 })
+                .border({ width: 1, color: $r('app.color.v4_outline') }).borderRadius(10).onClick((): void => { this.chooseTime(false); })
+            }.alignItems(HorizontalAlign.Start).margin({ top: 20 })
+          }.width('100%')
+          Text('睡眠归起床日。起床时间早于入睡时，入睡归前一晚；时长按本机当地时间计算。').fontSize(13).fontColor($r('app.color.v4_muted')).width('100%').margin({ top: 14 })
+        } else {
+          if (this.entryKind === 'sport') {
+            Text('运动类型').fontSize(15).fontColor($r('app.color.v4_ink')).margin({ top: 20, bottom: 9 })
+            TextInput({ text: this.label, placeholder: '例如步行、拉伸' }).fontSize(16).fontColor($r('app.color.v4_ink')).backgroundColor(Color.Transparent)
+              .height(this.fieldHeight()).border({ width: 1, color: $r('app.color.v4_outline') }).borderRadius(10).onChange((text: string): void => { this.label = text; })
+          }
+          Text(this.entryKind === 'water' ? '这一杯' : '时长').fontSize(15).fontColor($r('app.color.v4_ink')).margin({ top: 20, bottom: 9 })
+          Row({ space: 8 }) {
+            TextInput({ text: this.amount, placeholder: '正整数' }).type(InputType.Number).height(this.fieldHeight()).fontSize(24).fontWeight(FontWeight.Medium)
+              .fontColor($r('app.color.v4_ink')).backgroundColor(Color.Transparent).layoutWeight(1).onChange((text: string): void => { this.amount = text; })
+            Text(this.entryKind === 'water' ? 'mL' : '分钟').fontSize(14).fontColor($r('app.color.v4_muted'))
+          }.width('100%').padding({ right: 12 }).border({ width: 1, color: $r('app.color.v4_outline') }).borderRadius(10)
+          if (this.entryKind === 'water') {
+            Flex({ wrap: FlexWrap.Wrap }) {
+              ForEach([150, 250, 350], (amount: number) => {
+                Button(`${amount} mL`, { type: ButtonType.Normal }).recordControl().constraintSize({ minHeight: 48 }).margin({ right: 10, top: 10 })
+                  .backgroundColor(Number(this.amount) === amount ? $r('app.color.v4_check') : Color.Transparent)
+                  .fontColor(Number(this.amount) === amount ? $r('app.color.v4_on_primary') : $r('app.color.v4_ink'))
+                  .border({ width: 1, color: $r('app.color.v4_outline') }).borderRadius(10).onClick((): void => { this.amount = String(amount); })
+              }, (amount: number): string => String(amount))
+            }.width('100%')
+          }
+        }
+        Text(this.preview()).fontSize(20).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_ink')).width('100%').padding({ top: 18, bottom: 18 })
+          .margin({ top: 20 }).border({ width: { top: 1, bottom: 1 }, color: $r('app.color.v4_rule') })
+        if (this.oldEntry()?.source) {
+          Text(`来源 ${this.oldEntry()!.source}。保存保留来源标识；日期和时间不变时保留原分钟数与时区，改变日期或时间后按当地时间计算。`)
+            .fontSize(13).fontColor($r('app.color.v4_muted')).width('100%').padding({ top: 12, bottom: 12 })
+        }
+        if (this.editing && !this.deleteConfirm) {
+          Button('删除这条记录', { type: ButtonType.Normal }).recordControl().width('100%').fontColor($r('app.color.v4_warning'))
+            .constraintSize({ minHeight: 48 }).margin({ top: 16 }).onClick((): void => { this.deleteConfirm = true; this.message = ''; })
+        }
+        if (this.deleteConfirm) {
+          Column({ space: 12 }) {
+            Text(`删除这条${this.kindName(this.entryKind)}记录？`).fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_ink'))
+            Text('只删除这一条，可以在 8 秒内撤销。').fontSize(15).fontColor($r('app.color.v4_muted'))
+            Flex({ wrap: FlexWrap.Wrap }) {
+              Button('保留记录', { type: ButtonType.Normal }).recordControl().onClick((): void => { this.deleteConfirm = false; })
+              Button('删除记录', { type: ButtonType.Normal }).recordControl().fontColor($r('app.color.v4_on_warning')).backgroundColor($r('app.color.v4_warning'))
+                .onClick((): void => { this.deleteEntry(); })
+            }.width('100%')
+          }.width('100%').alignItems(HorizontalAlign.Start).padding({ top: 18, bottom: 18 }).margin({ top: 20 })
+            .border({ width: { top: 1, bottom: 1 }, color: $r('app.color.v4_rule') })
+        }
+      }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: 20, right: 20, bottom: 20 })
+    }.width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)
   }
   build() {
-    Column({space:12}) {
-      if (this.page === 'today') { Text(this.dateCaption()).fontSize(14).fontColor(Warm.muted) }
-      if (this.page !== 'today') {
-        Row() {
-          PageBack({
-            tint: Warm.action,
-            fill: Warm.surface,
-            onTap: (): void => { this.back(); }
-          })
-          Blank()
+    Column({ space: 0 }) {
+      Row({ space: 8 }) {
+        Button({ type: ButtonType.Normal }) { this.icon($r('app.media.v4_back')) }.recordControl().width(44).padding(0).accessibilityText('返回')
+          .onClick((): void => { this.back(); })
+        Text(this.page === 'form' ? `${this.editing ? '编辑' : '记'}${this.kindName(this.entryKind)}` : '日常记录')
+          .fontSize(26).fontWeight(FontWeight.Bold).fontColor($r('app.color.v4_ink')).layoutWeight(1)
+      }.width('100%').constraintSize({ minHeight: 56 }).padding({ left: 10, right: 20 })
+      if (this.page === 'form') { this.formPage() } else { this.historyPage() }
+      if (this.message) {
+        Column({ space: 2 }) {
+          Text(this.message).fontSize(14).fontColor($r('app.color.v4_warning')).width('100%')
+          if (this.page === 'form' && this.editing) {
+            Button('重新打开最新记录', { type: ButtonType.Normal }).recordControl().fontSize(13).onClick((): void => { this.reopen(); })
+          } else if (this.page !== 'form') { Button('重新读取', { type: ButtonType.Normal }).recordControl().fontSize(13).onClick((): void => { this.message = ''; this.refresh(); }) }
+        }.width('100%').padding({ left: 20, right: 20, top: 8, bottom: 8 })
+      }
+      Column() { HealthUndoBar({ folder: this.folder, onChanged: (): void => { this.refresh(); } }) }.width('100%').padding({ left: 20, right: 20 })
+      if (this.page === 'form') {
+        if (!this.deleteConfirm) {
+          Column() { this.primary(this.editing ? '保存修改' : '保存记录', (): void => { this.saveForm(); }) }
+            .width('100%').padding({ left: 20, right: 20, top: 10, bottom: 14 })
         }
-        .width('100%')
+      } else {
+        Column({ space: 7 }) {
+          Button('记 250 mL', { type: ButtonType.Normal }).recordControl().width('100%').constraintSize({ minHeight: 48 })
+            .fontWeight(FontWeight.Medium).backgroundColor($r('app.color.v4_tint')).borderRadius(12).onClick((): void => { this.quickWater(); })
+          Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
+            Button('自定饮水量', { type: ButtonType.Normal }).recordControl().onClick((): void => { this.form('water'); })
+            Button('记睡眠', { type: ButtonType.Normal }).recordControl().onClick((): void => { this.form('sleep'); })
+            Button('记运动', { type: ButtonType.Normal }).recordControl().onClick((): void => { this.form('sport'); })
+          }.width('100%')
+        }.width('100%').padding({ left: 20, right: 20, top: 10, bottom: 12 }).border({ width: { top: 1 }, color: $r('app.color.v4_rule') })
       }
-      Text(this.page === 'today' ? '今天' : this.page === 'water' ? '喝水快记' : this.page === 'history' ? '历史记录' :
-        this.page === 'delete' ? '删除这条记录？' : this.entryKind === 'water' ? '饮水记录' : this.entryKind === 'sport' ? '运动记录' : '睡眠记录')
-        .fontWeight(FontWeight.Bold).fontSize(this.page === 'today' ? 44 : 31).fontColor(Warm.ink)
-      Scroll() {
-        Column({space:12}) {
-          if (this.page === 'today') {
-            this.quickActions()
-          } else if (this.page === 'water') { this.waterPage()
-          } else if (this.page === 'history') {
-            TextInput({text:this.historyInput, placeholder:'YYYY-MM-DD'}).backgroundColor(Warm.surface).fontColor(Warm.ink).onChange((s: string) => { this.historyInput=s; })
-            Row({space:8}) {
-              Button('前一天',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).onClick(() => { this.day=shiftDay(this.day,-1); this.historyInput=this.day; })
-              Button('查看日期',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).onClick(() => { if (validDay(this.historyInput)) { this.day=this.historyInput; this.message=''; } else { this.message='日期格式为 YYYY-MM-DD'; } })
-              Button('后一天',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).onClick(() => { this.day=shiftDay(this.day,1); this.historyInput=this.day; })
-            }
-            Text(this.day)
-            this.diaryRows()
-            Button('备份与恢复',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).onClick(() => {
-              this.getUIContext().getRouter().pushUrl({ url: 'pages/Settings', params: { section: 'backup' } }); })
-          } else if (this.page === 'form') { this.entryForm() }
-          else if (this.page === 'delete') {
-            Button('确认删除',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).onClick(() => { this.deleteEntry(); })
-            Button('取消',{type:ButtonType.Normal}).height(44).borderRadius(14).backgroundColor(Warm.surface).fontColor(Warm.action).onClick(() => { this.go('form'); })
-          }
-        }.width('100%').alignItems(HorizontalAlign.Start)
-      }.width('100%').layoutWeight(1).align(Alignment.Top)
-      if (this.page === 'water') {
-        Button(`记下 ${this.cup} mL`,{type:ButtonType.Normal}).id('confirm-water').height(46).width('100%')
-          .borderRadius(14).backgroundColor(Warm.action).fontColor(Warm.onAction).onClick(() => { this.quickWater(this.cup); })
-      }
-      if (this.message.length > 0) { Text(this.message).fontSize(15) }
-    }.padding(18).width('100%').height('100%').alignItems(HorizontalAlign.Start).backgroundColor(Warm.page)
+    }.width('100%').height('100%').backgroundColor($r('app.color.v4_bg'))
   }
 }

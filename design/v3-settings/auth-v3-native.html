@@ -355,7 +355,6 @@
     <div class="content" tabindex="0" aria-label="内容，可滚动">
       <div class="view-head">
         <h1 class="js-title">登录</h1>
-        <p class="view-sub js-sub">登录后可以保存自己的菜谱和照片；<br>记录仍只存本机。</p>
       </div>
 
       <div class="auth-main">
@@ -424,14 +423,12 @@
           <b>在设置中修改</b>
           <span class="hm hm-14" aria-hidden="true">&#xF00D9;</span>
         </button>
-        <p class="field-help">登录只同步自建菜谱与照片；饮水、睡眠、运动记录始终只存本机。</p>
       </div>
 
       <div class="done-panel js-done" hidden>
         <div class="done-icon"><span class="hm hm-24" aria-hidden="true">&#xF000F;</span></div>
         <h2 class="done-title">已登录</h2>
         <p class="done-sub js-done-sub">账号 yewuchen · 登录状态有效至 2027-01-07</p>
-        <p class="field-help">记录仍只存本机；退出只清除登录状态。</p>
         <button class="btn-primary done-cta js-enter">进入一人食</button>
         <button class="link-btn js-signout">退出登录</button>
       </div>
@@ -465,9 +462,6 @@
   function paintHeader(phone) {
     var mode = stateOf(phone).mode;
     q(phone, '.js-title').textContent = mode === 'register' ? '注册' : '登录';
-    q(phone, '.js-sub').innerHTML = mode === 'register'
-      ? '创建账号后会自动登录；<br>记录仍只存本机。'
-      : '登录后可以保存自己的菜谱和照片；<br>记录仍只存本机。';
   }
 
   function setMode(phone, mode) {

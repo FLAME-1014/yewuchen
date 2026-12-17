@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "records": [],
+  "recordTemplate": {
+    "status": "pending",
+    "recipePath": "从 review 复制 recipePath",
+    "recipeBlob": "从同一条记录复制 recipeBlob",
+    "imagePath": "查看固定原文中的成品图，填写对应的仓库内完整路径",
+    "imageBlob": "从同一提交的 Git 文件树复制所选图片的 blob SHA",
+    "finishedDish": false,
+    "reviewer": "",
+    "reviewedAt": "",
+    "recipeRights": { "license": "", "basis": "", "attribution": "", "reference": "" },
+    "imageRights": { "license": "", "basis": "", "attribution": "", "reference": "" },
+    "metadata": {}
+  },
+  "instructions": [
+    "默认使用同目录的 howtocook-rights.json。MEAL_HOWTOCOOK_RIGHTS 指向另一份完整配置时，会替换默认记录。将模板复制到 records，填实际许可、适用依据、公开署名和可核对凭据（永久链接或存档编号）。原文与照片分别审核。",
+    "若使用固定仓库文件作为许可凭据，还要在对应 Rights 对象给出 licensePath 和 licenseBlob，例如 LICENSE 与审核时的 blob SHA。",
+    "核对原文、配方及成品照片后，填写 reviewer 和 ISO 日期 reviewedAt，设 finishedDish 为 true、status 为 approved。denied 拦截该原文版本。",
+    "metadata 可按审核结果补充 category、difficulty、mealSlots、servings、timeMinutes。记录只适用于指定的菜谱路径、原文 blob、图片路径及图片 blob。"
+  ]
+}

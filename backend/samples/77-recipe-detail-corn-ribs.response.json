@@ -1,0 +1,79 @@
+{
+  "status": 200,
+  "body": {
+    "recipe": {
+      "id": "corn-ribs-soup",
+      "name": "玉米排骨汤",
+      "category": "汤",
+      "difficulty": "medium",
+      "mealSlots": [
+        "lunch",
+        "dinner"
+      ],
+      "servings": 3,
+      "timeMinutes": 90,
+      "ingredients": [
+        {
+          "name": "玉米",
+          "quantity": 1,
+          "unit": "根"
+        },
+        {
+          "name": "胡萝卜",
+          "quantity": 1,
+          "unit": "根"
+        },
+        {
+          "name": "香葱",
+          "quantity": 1,
+          "unit": "根"
+        },
+        {
+          "name": "食用油",
+          "quantity": 10,
+          "unit": "毫升"
+        },
+        {
+          "name": "黑胡椒粉",
+          "quantity": 4,
+          "unit": "克"
+        },
+        {
+          "name": "料酒",
+          "quantity": 10,
+          "unit": "毫升"
+        },
+        {
+          "name": "醋",
+          "quantity": 10,
+          "unit": "毫升"
+        },
+        {
+          "name": "开水",
+          "quantity": 1000,
+          "unit": "毫升"
+        }
+      ],
+      "steps": [
+        "玉米切段，胡萝卜切滚刀块，姜切片，大葱切段。",
+        "排骨切块，冷水下锅，加大葱、姜和料酒，大火烧开，撇沫后捞出。",
+        "姜片和排骨入油锅煸至微黄，烹醋再炒1分钟。",
+        "加足开水，煮开后下玉米和胡椒粉，加盖小火炖20分钟。",
+        "下胡萝卜再炖40分钟，出锅前三分钟加盐，盛出撒葱花。"
+      ],
+      "source": "HowToCook 社区 · 配方整理及原文成品图；用时为估计值。人份按整锅分食估算。",
+      "sourceUrl": "https://github.com/Anduin2017/HowToCook/blob/58c1b9af7900a9489c340bca39ef94a9a62314b1/dishes/soup/%E7%8E%89%E7%B1%B3%E6%8E%92%E9%AA%A8%E6%B1%A4/%E7%8E%89%E7%B1%B3%E6%8E%92%E9%AA%A8%E6%B1%A4.md",
+      "imageUrl": "https://raw.githubusercontent.com/Anduin2017/HowToCook/58c1b9af7900a9489c340bca39ef94a9a62314b1/dishes/soup/%E7%8E%89%E7%B1%B3%E6%8E%92%E9%AA%A8%E6%B1%A4/%E7%8E%89%E7%B1%B3%E6%8E%92%E9%AA%A8%E6%B1%A4.jpeg",
+      "cover": "recipe-photos/corn-ribs-soup.jpg",
+      "ingredientNotes": [
+        "排骨500–800克；大葱小半根、姜数片；盐10–15克，按汤量调节。"
+      ],
+      "extraIngredientNames": [
+        "排骨",
+        "大葱",
+        "姜",
+        "盐"
+      ]
+    }
+  }
+}

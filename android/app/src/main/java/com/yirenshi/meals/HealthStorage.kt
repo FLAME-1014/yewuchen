@@ -27,6 +27,21 @@ internal class HealthStorage(context: Context) {
     private val file = File(context.noBackupFilesDir, "health-journal.json")
     private val preferences = AppPreferences(context)
 
+    // Compare the on-disk journal even when recovering from an unreadable payload.
+    fun revision(): String? {
+        if (!file.exists()) return null
+        val hash = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(8192)
+            while (true) {
+                val size = input.read(buffer)
+                if (size < 0) break
+                hash.update(buffer, 0, size)
+            }
+        }
+        return Base64.encodeToString(hash.digest(), Base64.NO_WRAP)
+    }
+
     fun read(): HealthData {
         if (!file.exists()) return HealthData(preferences.goals(), emptyList())
         require(file.length() <= MAX_HEALTH_BYTES) { "本机日志超过大小上限" }

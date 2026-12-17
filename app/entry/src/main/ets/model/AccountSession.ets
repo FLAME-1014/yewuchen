@@ -83,8 +83,16 @@ export class AccountSessionController {
       this.finishSignOut('登录状态已过期，请重新登录');
       throw new Error('请先登录账号');
     }
-    this.revision += 1;
-    this.state = signedInState(user, expiresAt);
+    if (!user || !this.state.user || user.id !== this.state.user.id) {
+      this.finishSignOut('账号身份与当前会话不一致，请重新登录');
+      throw new Error('账号身份与当前会话不一致，请重新登录');
+    }
+    try { this.state = signedInState(user, expiresAt); }
+    catch {
+      this.finishSignOut('账号资料无效，请重新登录');
+      throw new Error('账号资料无效，请重新登录');
+    }
+    // Profile refresh keeps pending requests in the same authenticated session.
     return this.current();
   }
 

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>设置与资料评审</title><link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="review.css"><link rel="stylesheet" href="settings-flow.css"></head>
+<body class="review"><main id="settings-review">
+<header class="mast"><div class="identity"><img src="assets/final-120.png" alt=""><h1>贪狼化忌</h1><span>设置、提醒与资料</span></div><span class="edition">V4.1　/　首轮</span></header>
+<div class="workspace"><aside class="controls" aria-label="评审工具">
+<h2>交互预览</h2><div class="views" role="group" aria-label="查看页面"><button data-view="pair" aria-pressed="true">并排</button><button data-view="settings">设置</button><button data-view="tools">流程</button></div>
+<div class="tools"><label for="settings-scene">场景<select id="settings-scene"><option value="reminders">提醒列表</option><option value="empty">空提醒</option><option value="denied">系统通知未开启</option><option value="unsupported">仅支持今日页提醒</option><option value="schedule-fail">系统排程失败</option><option value="edit">编辑提醒</option><option value="backup">备份与迁移</option><option value="restore">完整备份恢复</option><option value="legacy">旧版备份恢复</option><option value="transfer">分类迁移</option><option value="merge">迁移冲突预览</option><option value="stale">预览后本机有变化</option><option value="invalid">文件不兼容</option><option value="error">写入失败与重试</option><option value="health">健康导入预览</option><option value="health-empty">无健康记录</option><option value="health-denied">未授予健康权限</option><option value="health-error">健康读取失败</option><option value="health-unavailable">设备无健康服务</option><option value="goals">每日目标</option><option value="long">长标题与文件名</option></select></label><label for="settings-width">屏宽<select id="settings-width"><option>360</option><option selected>390</option><option>420</option></select></label></div>
+<div class="options"><button id="settings-theme" aria-pressed="false">深色</button><button id="settings-reset">还原场景</button></div>
+<div class="guide"><p>点左屏入口，在右屏继续操作。所有保存和文件均为样例，不读取或改动你的真实资料。</p></div>
+<details><summary>这批怎么体验</summary><p>提醒可编辑时间、重复日及启停，权限或设备能力不足时，显示今日页提醒的生效条件。</p><p>完整恢复替换备份提供的资料；分类迁移只合并勾选内容，冲突保留本机，目标覆盖单独确认。</p><p>健康预览保留来源和实际分钟。同日睡眠需要明确选择；设备运动可以另存，手记不删除。</p><p>可体验取消、文件不兼容、预览过期和写入失败。样例保存在当前标签页。文件保存与系统授权仅演示流程。</p></details>
+<details><summary>设计源稿</summary><a href="settings-data.svg" target="_blank" rel="noopener">设置与资料 · 可编辑 SVG</a><a href="life-review.html" target="_blank" rel="noopener">已确认的生活与计划</a><p>账号与个人菜谱保留原有入口，本轮重点为设置、提醒和本机资料操作。</p></details>
+</aside><div class="stage">
+<article><div class="caption"><h2>设置入口</h2><button data-comment hidden>批注</button><a data-open="settings" href="settings.html" target="_blank" rel="noopener">单独打开</a></div><div class="phone settings-phone" data-settings="settings" role="region" aria-label="设置预览"></div></article>
+<article><div class="caption"><h2>操作流程</h2><button data-comment hidden>批注</button><a data-open="tools" href="data-tools.html" target="_blank" rel="noopener">单独打开</a></div><div class="phone settings-phone" data-settings="tools" role="region" aria-label="操作流程预览"></div></article>
+</div></div></main><script src="settings-data.js"></script><script src="settings-flow.js"></script></body></html>

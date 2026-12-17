@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>食谱与烹饪评审</title>
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="review.css">
+  <link rel="stylesheet" href="meal-flow.css">
+</head>
+<body class="review">
+<main id="meal-review" data-mode="pair">
+  <header class="mast">
+    <div class="identity"><img src="assets/final-120.png" alt=""><h1>贪狼化忌</h1><span>食谱与烹饪</span></div>
+    <span class="edition">V4.1　/　首轮</span>
+  </header>
+  <div class="workspace">
+    <aside class="controls" aria-label="评审工具">
+      <h2>交互预览</h2>
+      <div class="views" role="group" aria-label="查看页面">
+        <button data-mode="pair" aria-pressed="true">并排</button><button data-mode="recipes">选菜</button><button data-mode="cooking">烹饪</button>
+      </div>
+      <div class="tools">
+        <label for="flow-scene">场景<select id="flow-scene">
+          <option value="default">找菜与断点续做</option>
+          <option value="detail">菜谱详情与用量</option>
+          <option value="plan">两道菜与安排日期</option>
+          <option value="pantry">按已有食材找菜</option>
+          <option value="empty">未收藏与空结果</option>
+          <option value="offline">离线菜谱</option>
+          <option value="error">读取失败与重试</option>
+        </select></label>
+        <label for="flow-width">屏宽<select id="flow-width"><option>360</option><option selected>390</option><option>420</option></select></label>
+      </div>
+      <div class="options"><button id="flow-theme" aria-pressed="false">深色</button><button id="flow-reset">还原场景</button></div>
+      <div class="guide">
+        <p>选菜、核单、做到这一餐。</p>
+        <p id="flow-tip">左屏可从详情选菜并生成清单。右屏从番茄炒蛋第 2 步继续。两屏是独立体验样例。</p>
+      </div>
+      <details><summary>这批怎么体验</summary>
+        <p>食谱里搜索、筛选、收藏或按手边食材找菜。在详情选择份数，把菜加入这餐，再安排日期、生成清单。</p>
+        <p>烹饪页保留当前步骤和下一步预告。点返回可稍后继续，配料按需展开；做到最后一步才记录完成。两道菜按菜谱顺序衔接。</p>
+        <p>本页使用设计样例，进度保存在当前标签页。还原可重新体验，单独打开会复制当前样例。</p>
+      </details>
+      <details><summary>原稿与来源</summary>
+        <a href="recipe-cooking.svg" target="_blank" rel="noopener">食谱与烹饪 · 可编辑 SVG</a>
+        <a href="review.html" target="_blank" rel="noopener">已确认的今日与采购</a>
+        <p>在架菜品、原方用量和实拍图取自仓库 HowToCook 离线目录。番茄炒蛋只用于已保存餐食的历史样例，图片沿用第一轮参考。用时为估计值。</p>
+      </details>
+    </aside>
+    <div class="stage">
+      <article>
+        <div class="caption"><h2>选菜与详情</h2><button data-comment hidden>批注</button><a data-open="recipes" href="recipes.html" target="_blank" rel="noopener">单独打开</a></div>
+        <div class="phone flow" data-flow="recipes" role="region" aria-label="食谱预览"></div>
+      </article>
+      <article>
+        <div class="caption"><h2>当前烹饪</h2><button data-comment hidden>批注</button><a data-open="cooking" href="cooking.html" target="_blank" rel="noopener">单独打开</a></div>
+        <div class="phone flow" data-flow="cooking" role="region" aria-label="烹饪预览"></div>
+      </article>
+    </div>
+  </div>
+</main>
+<script src="recipe-data.js"></script>
+<script src="meal-flow.js"></script>
+</body>
+</html>

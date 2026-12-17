@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>今日 + 采购 · V4 第一轮</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E8E8E5; color: #1B1B18; font-family: "HarmonyOS Sans SC","HarmonyOS Sans","Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif; -webkit-font-smoothing: antialiased; }
+  .page { max-width: 1580px; margin: 0 auto; padding: 36px 24px 48px; }
+  .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px; padding-bottom: 20px; border-bottom: 1px solid #D8D8D2; }
+  h1 { margin: 0; font-size: 30px; line-height: 1.16; font-weight: 650; letter-spacing: -.02em; }
+  .lede { margin: 10px 0 0; max-width: 860px; font-size: 13px; line-height: 1.75; color: #5E5E57; }
+  .meta { margin: 0; font-size: 12px; line-height: 1.7; color: #62625A; text-align: right; }
+  .meta b { display: block; color: #33332E; font-weight: 600; }
+
+  .gallery { display: flex; flex-wrap: wrap; justify-content: center; gap: 30px; margin-top: 28px; }
+  .gallery + .gallery { margin-top: 30px; }
+  .col { width: 360px; }
+  .col-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 9px; }
+  .col-head h2 { margin: 0; font-size: 13.5px; font-weight: 650; line-height: 1.3; }
+  .col-head small { margin-left: auto; font-size: 11px; color: #62625A; }
+  .col-note { margin: 10px 2px 0; font-size: 12px; line-height: 1.7; color: #67675F; min-height: 61px; }
+  .phone { width: 360px; height: 780px; border-radius: 40px; overflow: hidden; background: #E4DAC7; box-shadow: 0 24px 54px rgba(20,26,34,.16), 0 0 0 1px rgba(255,255,255,.55) inset; }
+  .phone iframe { display: block; width: 360px; height: 780px; border: 0; }
+
+  .diff { margin-top: 30px; border-top: 1px solid #D8D8D2; padding-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 12px; line-height: 1.7; color: #66665E; }
+  .diff b { color: #2C2C27; font-weight: 600; }
+  footer { margin-top: 14px; font-size: 12px; line-height: 1.7; color: #62625A; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="head">
+    <div>
+      <h1>今日 + 采购 · V4 第一轮</h1>
+      <p class="lede">统一风格「家传菜谱卡盒」的第一轮：样式源加今日页和采购页。奶油卡纸浮在牛皮台面上，楷体书写，清单行写在横线上，数量是这一行最大的字；没做的是一圈铅笔灰的浅圈，做了就用墨画上一圈。状态与深色都从同一份样式源取值。</p>
+    </div>
+    <p class="meta"><b>12 个界面 · 360×780</b>候选稿 · 示例数据<br>2026-12-12</p>
+  </header>
+
+  <main class="gallery">
+    <section class="col">
+      <div class="col-head"><h2>今日</h2><small>首屏</small></div>
+      <div class="phone"><iframe src="../pages/today.html?state=top" title="今日 首屏"></iframe></div>
+      <p class="col-note">顶部只有「饮水 +250 mL」和「设置」两个入口，主操作只留纸底一枚；清单两行写在横线上，数量在右端。</p>
+    </section>
+    <section class="col">
+      <div class="col-head"><h2>今日</h2><small>下滚</small></div>
+      <div class="phone"><iframe src="../pages/today.html?state=top&amp;scroll=bottom" title="今日 下滚"></iframe></div>
+      <p class="col-note">同一页滚到底：到点提醒的三个动作，以及写在横线上的身体三项记录。</p>
+    </section>
+    <section class="col">
+      <div class="col-head"><h2>今日</h2><small>还没选菜</small></div>
+      <div class="phone"><iframe src="../pages/today.html?state=empty" title="今日 还没选菜"></iframe></div>
+      <p class="col-note">标题和按钮沿用工程文案「今晚吃什么」「还没有选菜」「去选菜」；空相框上仍贴着胶带。</p>
+    </section>
+    <section class="col">
+      <div class="col-head"><h2>今日</h2><small>已买齐</small></div>
+      <div class="phone"><iframe src="../pages/today.html?state=bought" title="今日 已买齐"></iframe></div>
+      <p class="col-note">主操作从「去采购」变成「开始做」，采购行收起为「已买齐」。</p>
+    </section>
+  </main>
+
+  <main class="gallery">
+    <section class="col">
+      <div class="col-head"><h2>采购</h2><small>待买</small></div>
+      <div class="phone"><iframe src="../pages/shopping.html?state=list" title="采购 待买"></iframe></div>
+      <p class="col-note">数字 24px、单位 15px，墨色等宽；进度是一排小墨圈；清单注明来自哪一餐；已买 6 项折叠。清单写完后，卡纸剩下的部分接着画空横线。</p>
+    </section>
+    <section class="col">
+      <div class="col-head"><h2>采购</h2><small>勾了一半</small></div>
+      <div class="phone"><iframe src="../pages/shopping.html?state=half" title="采购 勾了一半"></iframe></div>
+      <p class="col-note">小葱用墨画了一圈，名称退成铅笔灰；鸡蛋还是空圈。计数、进度圈同步到 7/8。</p>
+    </section>
+    <section class="col">
+      <div class="col-head"><h2>采购</h2><small>全部买齐</small></div>
+      <div class="phone"><iframe src="../pages/shopping.html?state=bought" title="采购 全部买齐"></iframe></div>
+      <p class="col-note">「都买齐了」带墨圈；撤销是一张斜贴的纸条，8 秒内可点；纸底给下一步「去烹饪」。</p>
+    </section>
+    <section class="col">
+      <div class="col-head"><h2>采购</h2><small>还没有清单</small></div>
+      <div class="phone"><iframe src="../pages/shopping.html?state=empty" title="采购 还没有清单"></iframe></div>
+      <p class="col-note">沿用工程文案「还没有采购清单」，居中写在卡纸上；纸底给出口「去选菜」。</p>
+    </section>
+  </main>
+
+  <main class="gallery">
+    <section class="col">
+      <div class="col-head"><h2>今日</h2><small>深色</small></div>
+      <div class="phone"><iframe src="../pages/today.html?state=top&amp;theme=dark" title="今日 深色"></iframe></div>
+      <p class="col-note">深色是第二套令牌：深蓝黑卡纸、骨白墨水，主按钮是骨白纸配深色字。照片、胶带和状态色不变。</p>
+    </section>
+    <section class="col">
+      <div class="col-head"><h2>采购</h2><small>深色</small></div>
+      <div class="phone"><iframe src="../pages/shopping.html?state=list&amp;theme=dark" title="采购 深色"></iframe></div>
+      <p class="col-note">与浅色同一结构；卡纸与台面拉开一档，边缘仍然可辨。</p>
+    </section>
+    <section class="col">
+      <div class="col-head"><h2>采购</h2><small>恰好十二项</small></div>
+      <div class="phone"><iframe src="../pages/shopping.html?state=dozen" title="采购 恰好十二项"></iframe></div>
+      <p class="col-note">数得清的上限：一项一圈正好一排。菜取自内容包里的手撕包菜（2 人份）。</p>
+    </section>
+    <section class="col">
+      <div class="col-head"><h2>采购</h2><small>清单较长</small></div>
+      <div class="phone"><iframe src="../pages/shopping.html?state=long" title="采购 清单较长"></iframe></div>
+      <p class="col-note">超过十二项，圈数不过来，换成一条墨线：画到哪儿就是买了多少（16 项买了 11 项）。</p>
+    </section>
+  </main>
+
+  <section class="diff">
+    <span><b>样式源：</b>design/v4/system 的 tokens.css 与 base.css，页面不自带样式</span>
+    <span><b>今日：</b>设置与饮水带文字；只留一枚主操作；身体三项是横线上的记录</span>
+    <span><b>采购：</b>菜场单位；数字 24px 墨色；进度十二项以内一项一圈，再多是一条墨线；买齐有下一步和可点的撤销纸条</span>
+    <span><b>墨圈：</b>没做是铅笔灰浅圈（对纸面 3:1 以上），做了用蓝黑墨画一圈，起收笔相叠</span>
+    <span><b>平台：</b>36px 状态栏 + 58px 分格页签 + 28px 系统条；触控目标不小于 44</span>
+    <span><b>字体：</b>霞鹜文楷屏幕版（OFL），仅常规字重，层级靠字号与墨色</span>
+  </section>
+  <footer>示例数据：清单共 8 项，其中小葱、鸡蛋待买，其余 6 项为稿内示例。番茄炒蛋取自早期契约样例（1 人份：番茄 2 个、鸡蛋 2 个），现网内容包已不含这道菜；「清单较长」「恰好十二项」两组用内容包里的手撕包菜。单页可带参数直接打开：<code>pages/today.html?state=top&amp;theme=dark</code>。</footer>
+</div>
+</body>
+</html>

@@ -54,6 +54,7 @@ internal fun plannerAgenda(life: LifeData, day: String): List<PlannerItem> {
 
 internal fun plannerSetOccurrence(life: LifeData, seriesId: String, day: String, status: String): LifeData {
     require(status in setOf("pending", "done", "skipped"))
+    require(status == "pending" || day <= HealthDates.today()) { "未来日期不能提前完成或跳过" }
     val series = life.series.firstOrNull { it.id == seriesId } ?: error("重复事项不存在")
     require(plannerSeriesOccurs(series, day)) { "这个日期不在系列安排内" }
     val remaining = life.occurrences.filterNot { it.seriesId == seriesId && it.day == day }
@@ -61,14 +62,28 @@ internal fun plannerSetOccurrence(life: LifeData, seriesId: String, day: String,
         .also(LifeData::validate)
 }
 
+internal fun plannerSetPlanDone(life: LifeData, planId: String, done: Boolean): LifeData {
+    val plan = life.plans.firstOrNull { it.id == planId } ?: error("单次计划不存在")
+    require(!done || plan.day <= HealthDates.today()) { "未来日期不能提前完成" }
+    return life.copy(plans = life.plans.map { if (it.id == planId) it.copy(done = done) else it }).also(LifeData::validate)
+}
+
+internal fun plannerSavePlan(life: LifeData, plan: Plan): LifeData {
+    require(!plan.done || plan.day <= HealthDates.today()) { "已完成事项不能改到未来日期" }
+    return life.copy(plans = life.plans.filterNot { it.id == plan.id } + plan).also(LifeData::validate)
+}
+
 internal fun plannerMoveOnce(life: LifeData, seriesId: String, day: String, targetDay: String): LifeData {
     require(HealthDates.validDay(targetDay) && targetDay != day) { "请选择另一个有效日期" }
     val series = life.series.firstOrNull { it.id == seriesId } ?: error("重复事项不存在")
-    val skipped = plannerSetOccurrence(life, seriesId, day, "skipped")
+    require(plannerSeriesOccurs(series, day)) { "这个日期不在系列安排内" }
+    require(life.occurrences.none { it.seriesId == seriesId && it.day == day }) { "仅待办事项可改期" }
+    val skipped = life.copy(occurrences = life.occurrences + LifeOccurrence(seriesId, day, "skipped"))
     return skipped.copy(plans = skipped.plans + Plan(freshId(), targetDay, series.title, false)).also(LifeData::validate)
 }
 
 internal fun plannerSaveSeries(life: LifeData, series: LifeSeries): LifeData {
+    require(life.series.find { it.id == series.id }?.let { it.startDay == series.startDay } != false) { "已有系列的开始日期不能修改" }
     val candidate = life.copy(series = life.series.filterNot { it.id == series.id } + series)
     require(candidate.occurrences.none { it.seriesId == series.id && !plannerSeriesOccurs(series, it.day) }) {
         "已有完成或跳过记录不在新规则内，请保留覆盖这些日期的规则"
@@ -78,12 +93,13 @@ internal fun plannerSaveSeries(life: LifeData, series: LifeSeries): LifeData {
 }
 
 internal fun plannerRemoveSeries(life: LifeData, seriesId: String): LifeData {
-    val history = life.occurrences.filter { it.seriesId == seriesId }
-    require(history.isEmpty()) { "这个系列已有完成或跳过历史，请先设置结束日期来保留历史" }
-    return life.copy(series = life.series.filterNot { it.id == seriesId }).also(LifeData::validate)
+    require(life.series.any { it.id == seriesId }) { "重复事项不存在" }
+    return life.copy(series = life.series.filterNot { it.id == seriesId },
+        occurrences = life.occurrences.filterNot { it.seriesId == seriesId }).also(LifeData::validate)
 }
 
 internal fun plannerSaveState(life: LifeData, state: LifeState): LifeData {
+    require(state.day <= HealthDates.today()) { "未来日期不能记录状态" }
     require(state.mood != null || state.energy != null || state.note.isNotBlank()) { "请填写心情、精力或短记中的一项" }
     return life.copy(states = life.states.filterNot { it.day == state.day } + state).also(LifeData::validate)
 }
@@ -116,8 +132,9 @@ internal fun plannerMonthDays(day: String): List<String> {
 
 internal fun plannerReview(life: LifeData, day: String, month: Boolean): PlannerReview {
     val days = if (month) plannerMonthDays(day) else plannerWeekDays(day)
-    val agenda = days.flatMap { plannerAgenda(life, it) }
-    val states = life.states.filter { it.day in days }
+    val recordedDays = days.filter { it <= HealthDates.today() }
+    val agenda = recordedDays.flatMap { plannerAgenda(life, it) }
+    val states = life.states.filter { it.day in recordedDays }
     val moods = states.mapNotNull { it.mood }
     val energies = states.mapNotNull { it.energy }
     return PlannerReview(

@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,13 +81,16 @@ internal fun SettingsScreen(
 ) {
     var pendingHealthImport by remember { mutableStateOf<List<HealthEntry>?>(null) }
     when (viewModel.page.value) {
-        AppPage.SETTINGS_REMINDERS -> SettingsSubpage("提醒", { onOpenPage(AppPage.SETTINGS) }) { ReminderSettings() }
-        AppPage.SETTINGS_ACCOUNT -> AccountSettingsScreen(viewModel, { onOpenPage(AppPage.SETTINGS) }, onSignIn, onLogout)
+        AppPage.SETTINGS_REMINDERS -> SettingsReminderScreen { onOpenPage(AppPage.SETTINGS) }
+        AppPage.SETTINGS_PLANS -> SettingsPlansScreen(viewModel) { onOpenPage(AppPage.SETTINGS) }
+        AppPage.SETTINGS_ACCOUNT -> AccountSettingsScreen(viewModel, onBack, onSignIn, onLogout, onOpenRecipes)
         AppPage.SETTINGS_HEALTH -> SettingsSubpage("健康数据", { onOpenPage(AppPage.SETTINGS) }) {
-            DeviceHealthSettings { entries ->
+            DeviceHealthSettings(onRead = { entries ->
                 pendingHealthImport = entries
                 viewModel.page.value = AppPage.SETTINGS_BACKUP
-            }
+            }, onCancel = {
+                viewModel.notice.value = null
+            })
         }
         AppPage.SETTINGS_BACKUP -> BackupSettingsScreen(
             viewModel,
@@ -94,7 +98,7 @@ internal fun SettingsScreen(
             onInitialHealthConsumed = { pendingHealthImport = null },
             onBack = { onOpenPage(AppPage.SETTINGS) },
         )
-        AppPage.SETTINGS_DATA -> SettingsSubpage("数据与同步", { onOpenPage(AppPage.SETTINGS) }) {
+        AppPage.SETTINGS_DATA -> SettingsSubpage("数据与同步", onBack) {
             DataSyncSettings(viewModel)
         }
         AppPage.SETTINGS_PRIVACY -> SettingsSubpage("隐私与数据", { onOpenPage(AppPage.SETTINGS) }) {
@@ -124,11 +128,11 @@ private fun SettingsRoot(
         item { SettingsListSection("账号") {
             Column {
                 SettingsRow("账号与登录", user?.username ?: "未登录") {
-                    if (user == null) onSignIn() else onOpenPage(AppPage.SETTINGS_ACCOUNT)
+                    onOpenPage(AppPage.SETTINGS_ACCOUNT)
                 }
                 SettingsDivider()
                 SettingsRow("我的菜谱", if (user == null) "去登录" else "${viewModel.privateRecipes.value.size} 道") {
-                    if (user == null) onSignIn() else onOpenRecipes()
+                    onOpenRecipes()
                 }
                 if (user != null) {
                     SettingsDivider()
@@ -163,7 +167,7 @@ private fun SettingsRoot(
         } }
         item { SettingsListSection("记录与计划") {
             Column {
-                SettingsRow("生活计划", "${viewModel.life.value.plans.size + viewModel.life.value.series.size} 项") { onOpenPage(AppPage.TODAY) }
+                SettingsRow("生活计划", "${viewModel.life.value.plans.size + viewModel.life.value.series.size} 项") { onOpenPage(AppPage.SETTINGS_PLANS) }
                 SettingsDivider()
                 SettingsRow("购物清单", if (viewModel.life.value.basket.rows.isEmpty()) "查看" else "${viewModel.life.value.basket.rows.count { it.complete }}/${viewModel.life.value.basket.rows.size}") { onOpenShopping() }
                 SettingsDivider()
@@ -194,11 +198,52 @@ private fun SettingsRoot(
 }
 
 @Composable
+private fun SettingsPlansScreen(viewModel: MealsViewModel, onBack: () -> Unit) {
+    val context = LocalContext.current
+    var day by rememberSaveable { mutableStateOf(HealthDates.today()) }
+    var month by rememberSaveable { mutableStateOf(false) }
+    var filter by rememberSaveable { mutableStateOf("all") }
+    SettingsSubpageScaffold("生活计划", onBack) {
+        item {
+            ContentCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TextAction(if (month) "周" else "周 ✓", { month = false }, modifier = Modifier.weight(1f))
+                    TextAction(if (month) "月 ✓" else "月", { month = true }, modifier = Modifier.weight(1f))
+                    TextAction("‹", { day = if (month) plannerMonthDelta(day, -1) else HealthDates.shift(day, -7) })
+                    TextAction("›", { day = if (month) plannerMonthDelta(day, 1) else HealthDates.shift(day, 7) })
+                }
+                TextButton(
+                    onClick = {
+                        val parts = day.split('-').mapNotNull(String::toIntOrNull)
+                        if (parts.size == 3) android.app.DatePickerDialog(context, { _, year, monthIndex, date ->
+                            day = "%04d-%02d-%02d".format(year, monthIndex + 1, date)
+                        }, parts[0], parts[1] - 1, parts[2]).show()
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("选择日期 · $day", style = MaterialTheme.typography.titleMedium) }
+                Row(Modifier.fillMaxWidth()) {
+                    listOf("all" to "全部", "plan" to "计划", "habit" to "习惯").forEach { (key, label) ->
+                        androidx.compose.material3.FilterChip(filter == key, { filter = key }, { Text(label) }, modifier = Modifier.weight(1f))
+                    }
+                }
+                val days = if (month) plannerMonthDays(day) else plannerWeekDays(day)
+                PlannerCalendarDates(viewModel.life.value, days, day) { day = it }
+            }
+        }
+        item { ContentCard { PlannerSinglePlans(viewModel, day, filter) } }
+        item { ContentCard { PlannerSeriesEditor(viewModel, day) } }
+        item { PlannerStateEditor(viewModel, day) }
+        item { PlannerReviewCard(viewModel.life.value, day, month, { month = !month }) { day = it } }
+    }
+}
+
+@Composable
 private fun AccountSettingsScreen(
     viewModel: MealsViewModel,
     onBack: () -> Unit,
     onSignIn: () -> Unit,
     onLogout: () -> Unit,
+    onOpenRecipes: () -> Unit,
 ) {
     val user = viewModel.authUser.value
     val expiry = viewModel.authExpiresAt.value?.let { raw ->
@@ -210,6 +255,7 @@ private fun AccountSettingsScreen(
     }
 
     SettingsSubpageScaffold("账号与登录", onBack) {
+        item { FeedbackBanner(viewModel.notice.value) { viewModel.notice.value = null } }
         item {
             SettingsSection("账号状态") {
                 if (user == null) {
@@ -229,8 +275,10 @@ private fun AccountSettingsScreen(
                     )
                     Text("健康记录、每日目标和生活计划只保存在本机。登录只同步个人菜谱与照片。",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    PrimaryAction("退出登录", onLogout, enabled = !viewModel.logoutInProgress.value)
+                    if (!viewModel.sessionAuthenticated.value) TextAction("重新登录", onSignIn)
+                    PrimaryAction(if (viewModel.logoutInProgress.value) "正在退出…" else "退出登录", onLogout, enabled = !viewModel.logoutInProgress.value)
                 }
+                SecondaryAction("我的菜谱", onOpenRecipes, enabled = !viewModel.logoutInProgress.value)
             }
         }
     }
@@ -246,14 +294,8 @@ private fun BackupSettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pendingExport by rememberSaveable { mutableStateOf<String?>(null) }
-    var fileDisplayName by rememberSaveable { mutableStateOf("") }
-    var fileModifiedAt by rememberSaveable { mutableStateOf<Long?>(null) }
-    var currentSnapshot by remember { mutableStateOf<HealthData?>(null) }
-    var reminderRulesSnapshot by remember { mutableStateOf<String?>(null) }
-    var currentReminderSnapshot by remember { mutableStateOf<String?>(null) }
-    var acknowledged by remember { mutableStateOf(false) }
-    var loading by rememberSaveable { mutableStateOf(false) }
-    val backup = viewModel.confirmedBackup.value
+    val preview = viewModel.restorePreview.value
+    val loading = viewModel.restoreBusy.value
     LaunchedEffect(initialHealthEntries) {
         if (!initialHealthEntries.isNullOrEmpty()) viewModel.notice.value = AppNotice("已读取 ${initialHealthEntries.size} 条设备记录，请在下方迁移预览中确认导入。")
     }
@@ -272,26 +314,7 @@ private fun BackupSettingsScreen(
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            loading = true
-            try {
-                val raw = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use(::readHealthBackup) ?: throw IOException("无法读取所选文件")
-                }
-                val inspected = viewModel.inspectBackup(raw)
-                if (inspected) {
-                    val metadata = backupMetadata(context, uri)
-                    fileDisplayName = metadata.first
-                    fileModifiedAt = metadata.second
-                    currentSnapshot = viewModel.snapshot()
-                    reminderRulesSnapshot = ReminderEngine.restoreStateSnapshot(context)
-                    currentReminderSnapshot = reminderRulesSnapshot
-                    acknowledged = false
-                }
-            } catch (error: CancellationException) { throw error }
-            catch (error: Exception) { viewModel.notice.value = AppNotice("无法读取备份。${error.message.orEmpty()}", true) }
-            finally { loading = false }
-        }
+        if (uri != null) viewModel.inspectBackup(uri)
     }
 
     SettingsSubpageScaffold(title = "备份与恢复", onBack = onBack) {
@@ -299,7 +322,7 @@ private fun BackupSettingsScreen(
         item { SettingsSection("本机备份") {
             Text("完整备份包含每日目标、健康与生活记录、计划、收藏、采购进度和提醒。个人账号菜谱仍保存在服务端。",
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            SettingsAction("导出备份文件", "保存一份当前本机资料") {
+                SettingsAction("导出备份文件", "保存一份当前本机资料", enabled = !loading) {
                 scope.launch {
                     try {
                         pendingExport = viewModel.backupJson()
@@ -309,11 +332,7 @@ private fun BackupSettingsScreen(
                 }
             }
             SettingsAction("从备份恢复", "选择文件并先查看覆盖范围", enabled = !loading) {
-                viewModel.confirmedBackup.value = null
-                currentSnapshot = null
-                reminderRulesSnapshot = null
-                currentReminderSnapshot = null
-                acknowledged = false
+                viewModel.cancelRestore()
                 importLauncher.launch(arrayOf("application/json", "text/json", "application/octet-stream"))
             }
         } }
@@ -323,26 +342,28 @@ private fun BackupSettingsScreen(
         }
     }
 
-    LaunchedEffect(currentSnapshot, viewModel.snapshot()) {
-        if (currentSnapshot != null && currentSnapshot != viewModel.snapshot()) acknowledged = false
-    }
-
-    LaunchedEffect(backup, reminderRulesSnapshot) {
-        while (backup != null && reminderRulesSnapshot != null) {
-            currentReminderSnapshot = runCatching { ReminderEngine.restoreStateSnapshot(context) }.getOrNull()
-            if (currentReminderSnapshot != reminderRulesSnapshot) acknowledged = false
-            delay(1_000)
-        }
-    }
-
-    if (backup != null) {
+    if (preview != null) {
         val current = viewModel.snapshot()
-        val unchangedSincePreview = currentSnapshot == current && reminderRulesSnapshot != null && reminderRulesSnapshot == currentReminderSnapshot
-        val currentReminderCount = runCatching { ReminderEngine.validateBackup(ReminderEngine.exportRules(context)) }.getOrDefault(0)
-        val currentReminderSummary = runCatching { ReminderEngine.stateSummary(context) }.getOrNull()
-        val analysis = restoreAnalysis(backup, current, currentReminderCount, currentReminderSummary)
+        LaunchedEffect(preview, current, loading) {
+            while (!loading && !preview.stale && viewModel.restorePreview.value === preview) {
+                val reminders = withContext(Dispatchers.IO) {
+                    runCatching { ReminderEngine.restoreStateSnapshot(context) }.getOrNull()
+                }
+                if (current != preview.current || reminders != preview.reminders) {
+                    if (!viewModel.restoreBusy.value && viewModel.restorePreview.value === preview) {
+                        viewModel.restorePreview.value = preview.invalidate()
+                    }
+                    break
+                }
+                delay(1_000)
+            }
+        }
+        val analysis = remember(preview.backup, preview.current, preview.reminderSummary) {
+            restoreAnalysis(preview.backup, preview.current, preview.reminderSummary.rules, preview.reminderSummary)
+        }
+        val canConfirm = !loading && !preview.stale && current == preview.current
         AlertDialog(
-            onDismissRequest = { viewModel.cancelRestore(); acknowledged = false; currentSnapshot = null; reminderRulesSnapshot = null; currentReminderSnapshot = null },
+            onDismissRequest = viewModel::cancelRestore,
             title = { Text("覆盖本机资料？") },
             text = {
                 Column(
@@ -350,8 +371,8 @@ private fun BackupSettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("恢复会覆盖适用类别中的当前资料，且不可撤销。先导出本机资料可保留退路。")
-                    SettingsFactRow("备份文件", fileDisplayName.ifBlank { "所选备份" })
-                    SettingsFactRow("文件时间", fileModifiedAt?.let(::formatTimestamp) ?: "文件系统未提供时间")
+                    SettingsFactRow("备份文件", preview.fileName)
+                    SettingsFactRow("文件时间", preview.modifiedAt?.let(::formatTimestamp) ?: "文件系统未提供时间")
                     SettingsFactRow("备份内容", analysis.backupSummary)
                     SettingsFactRow("当前本机", analysis.currentSummary)
                     Text("恢复变化", style = MaterialTheme.typography.labelLarge)
@@ -360,10 +381,15 @@ private fun BackupSettingsScreen(
                     }
                     Text(analysis.versionNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = acknowledged, onCheckedChange = { acknowledged = it })
+                        Checkbox(checked = preview.acknowledged, enabled = canConfirm, onCheckedChange = { checked ->
+                            if (!viewModel.restoreBusy.value && viewModel.restorePreview.value === preview) {
+                                viewModel.restorePreview.value = preview.copy(acknowledged = checked)
+                            }
+                        })
                         Text("我已了解恢复后不可撤销", modifier = Modifier.weight(1f))
                     }
-                    if (!unchangedSincePreview) Text("预览后本机资料或提醒实例已变化，请重新选择备份并核对。", color = MaterialTheme.colorScheme.error)
+                    if (preview.stale) Text(RESTORE_CONFLICT, color = MaterialTheme.colorScheme.error)
+                    preview.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     TextAction("先导出当前数据", {
                         scope.launch {
                             try {
@@ -376,29 +402,14 @@ private fun BackupSettingsScreen(
                 }
             },
             confirmButton = {
-                TextAction("覆盖并恢复", {
-                    if (acknowledged && unchangedSincePreview) {
-                        viewModel.confirmRestore(
-                            acknowledgedIrreversible = true,
-                            previewSnapshot = currentSnapshot,
-                            reminderRulesSnapshot = reminderRulesSnapshot,
-                        )
-                        acknowledged = false
-                        currentSnapshot = null
-                        reminderRulesSnapshot = null
-                        currentReminderSnapshot = null
-                    }
-                }, enabled = acknowledged && unchangedSincePreview && !loading)
+                if (preview.stale) {
+                    TextAction("刷新预览", viewModel::refreshRestore, enabled = !loading)
+                } else {
+                    TextAction(if (loading) "恢复中…" else "覆盖并恢复", { viewModel.confirmRestore(preview) },
+                        enabled = canConfirm && preview.acknowledged)
+                }
             },
-            dismissButton = {
-                TextAction("取消", {
-                    viewModel.cancelRestore()
-                    acknowledged = false
-                    currentSnapshot = null
-                    reminderRulesSnapshot = null
-                    currentReminderSnapshot = null
-                })
-            },
+            dismissButton = { TextAction("取消", viewModel::cancelRestore, enabled = !loading) },
         )
     }
 }
@@ -448,6 +459,18 @@ private fun UsageRules() {
 }
 
 @Composable
+private fun SettingsReminderScreen(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Row(Modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp, bottom = 4.dp)) {
+            SettingsBackButton(onBack)
+        }
+        Text("提醒", Modifier.padding(horizontal = 20.dp), fontSize = 28.sp, lineHeight = 36.sp,
+            fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
+        Box(Modifier.fillMaxWidth().weight(1f).imePadding()) { ReminderSettings() }
+    }
+}
+
+@Composable
 private fun SettingsSubpage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
     SettingsSubpageScaffold(title, onBack) { item { content() } }
 }
@@ -463,11 +486,11 @@ private fun SettingsSubpageScaffold(title: String, onBack: () -> Unit, content: 
         }
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f).imePadding(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
-                Text(title, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                Text(title, fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
             }
             content()
         }
@@ -514,7 +537,7 @@ private fun SettingsListSection(title: String, content: @Composable () -> Unit) 
         )
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surface,
         ) {
             content()
@@ -533,9 +556,9 @@ private fun SettingsDivider() {
 
 @Composable
 private fun SettingsFactRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(label, modifier = Modifier.weight(0.8f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, modifier = Modifier.weight(1.2f))
+    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -549,7 +572,7 @@ private fun SettingsRow(
 ) {
     val chevronColor = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(4.dp))
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(4.dp))
             .clickable(enabled = enabled, onClick = onClick, role = Role.Button)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -762,7 +785,7 @@ private fun formatGoalDuration(minutes: Int): String = if (minutes % 60 == 0) {
 private fun formatWaterGoal(milliliters: Int): String =
     "${BigDecimal.valueOf(milliliters.toLong(), 3).stripTrailingZeros().toPlainString()} L"
 
-private fun backupMetadata(context: android.content.Context, uri: android.net.Uri): Pair<String, Long?> {
+internal fun backupMetadata(context: android.content.Context, uri: android.net.Uri): Pair<String, Long?> {
     val result = runCatching {
         context.contentResolver.query(uri,
             arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { cursor ->

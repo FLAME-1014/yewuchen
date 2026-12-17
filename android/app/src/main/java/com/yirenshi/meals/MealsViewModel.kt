@@ -13,22 +13,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-internal enum class AppPage { STARTING, WELCOME, AUTH, AUTH_DONE, TODAY, RECIPES, SHOPPING, STATS, HEALTH_HISTORY, SETTINGS, SETTINGS_ACCOUNT, SETTINGS_REMINDERS, SETTINGS_HEALTH, SETTINGS_BACKUP, SETTINGS_DATA, SETTINGS_PRIVACY, SETTINGS_RULES, PRIVATE_RECIPES, RECIPE_EDITOR }
+internal enum class AppPage { STARTING, WELCOME, AUTH, AUTH_DONE, TODAY, RECIPES, RECIPE_DETAIL, SHOPPING, COOKING, COOKED, STATS, HEALTH_HISTORY, SETTINGS, SETTINGS_ACCOUNT, SETTINGS_REMINDERS, SETTINGS_PLANS, SETTINGS_HEALTH, SETTINGS_BACKUP, SETTINGS_DATA, SETTINGS_PRIVACY, SETTINGS_RULES, RECIPE_EDITOR, RECIPE_PHOTO, PRIVATE_RECIPES }
 
 internal data class AppNotice(val text: String, val isError: Boolean = false)
-
-internal data class RecipeEditorState(
-    val recipeId: String?,
-    val name: String,
-    val category: String,
-    val servings: String,
-    val timeMinutes: String,
-    val ingredients: String,
-    val steps: String,
-    val source: ImportedRecipeSource?,
-    val difficulty: String?,
-    val mealSlots: List<String>,
-)
 
 internal class MealsViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = AppPreferences(application)
@@ -48,6 +35,38 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     private var recipeListRevision = 0L
     private var shoppingRevision = 0L
     private val photoRevisions = mutableMapOf<String, Long>()
+    private var latestResolvedCatalog: RecipeCatalog? = null
+    private var catalogEndpoint: String? = null
+
+    fun applyResolvedCatalog(catalog: RecipeCatalog?, endpoint: String) {
+        if (serviceAddress.value != endpoint) return
+        val previous = latestResolvedCatalog?.takeIf { catalogEndpoint == endpoint }
+        catalogEndpoint = endpoint
+        val merged = if (endpoint.isNotBlank() && catalog != null) {
+            if (previous == null) catalog else catalog.copy(legacyRecipes = (
+                catalog.legacyRecipes + previous.recipes + previous.legacyRecipes
+            ).filter { candidate -> catalog.recipes.none { it.id == candidate.id } }.distinctBy { it.id })
+        } else catalog
+        latestResolvedCatalog = merged?.let { available ->
+            val selected = life.value.basket.publicPicks.keys + life.value.kitchen?.dishes.orEmpty()
+            available.withSelectedRecipes((available.legacyRecipes.filter { it.name in selected }).map { it.id }.toSet() + life.value.basket.publicPicks.keys)
+        }
+    }
+    fun createShoppingList(
+        publicSelections: Map<String, Int>,
+        privateSelections: Map<String, Int>,
+    ) {
+        val catalog = latestResolvedCatalog ?: run {
+            shoppingError.value = "公共菜谱暂不可用，请检查目录更新后重试"
+            notice.value = AppNotice("公共菜谱暂不可用，请检查目录更新后重试", true)
+            page.value = AppPage.SHOPPING
+            return
+        }
+        createShoppingList(publicSelections, privateSelections, catalog)
+    }
+
+    fun resolvedCatalog(): RecipeCatalog? = latestResolvedCatalog
+    fun latestCatalogSnapshot(): RecipeCatalog? = latestResolvedCatalog
 
     val page = androidx.compose.runtime.mutableStateOf(AppPage.STARTING)
     val pendingReminderKind = androidx.compose.runtime.mutableStateOf<HealthKind?>(null)
@@ -65,6 +84,7 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     val sessionAuthenticated = androidx.compose.runtime.mutableStateOf(false)
     val authInProgress = androidx.compose.runtime.mutableStateOf(false)
     val logoutInProgress = androidx.compose.runtime.mutableStateOf(false)
+    val sessionError = androidx.compose.runtime.mutableStateOf<String?>(null)
     val privateRecipesLoading = androidx.compose.runtime.mutableStateOf(false)
     val privateRecipesError = androidx.compose.runtime.mutableStateOf<String?>(null)
     val privateRecipes = androidx.compose.runtime.mutableStateOf<List<PrivateRecipe>>(emptyList())
@@ -74,15 +94,104 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     fun updateLife(change: (LifeData) -> LifeData) {
         workScope.launch { healthAction(Unit) { persistHealth(snapshot().copy(life = change(life.value))) } }
     }
+    val plannerUndo = androidx.compose.runtime.mutableStateOf<PlannerUndoToken?>(null)
+    suspend fun expirePlannerUndo(id: String) {
+        val expected = plannerUndo.value?.takeIf { it.id == id } ?: return
+        kotlinx.coroutines.delay((expected.until - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+        if (plannerUndo.value?.id == id) plannerUndo.value = null
+    }
+    suspend fun changePlanner(message: String, change: (LifeData) -> LifeData): Boolean = healthAction(false) {
+        val before = life.value
+        val after = change(before).also(LifeData::validate)
+        persistHealth(snapshot().copy(life = after))
+        plannerUndo.value = plannerCreateUndo(before, after, message, android.os.SystemClock.elapsedRealtime())
+        notice.value = AppNotice(message)
+        true
+    }
+    fun updatePlanner(message: String, change: (LifeData) -> LifeData) {
+        workScope.launch { changePlanner(message, change) }
+    }
+    suspend fun undoPlanner(id: String): Boolean = healthAction(false) {
+        val token = plannerUndo.value
+        require(token != null && token.id == id) { "这次操作已被后续操作替代" }
+        val restored = try {
+            plannerRestoreUndo(life.value, token, android.os.SystemClock.elapsedRealtime())
+        } catch (error: Exception) {
+            plannerUndo.value = null
+            notice.value = AppNotice(error.message ?: "相关记录已变化，请重新查看", true)
+            return@healthAction false
+        }
+        persistHealth(snapshot().copy(life = restored))
+        plannerUndo.value = null
+        notice.value = AppNotice("已撤销这次生活记录操作")
+        true
+    }
+    val cookingInProgress = androidx.compose.runtime.mutableStateOf(false)
+    val completedMealId = androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    fun startCooking(catalog: RecipeCatalog?) {
+        if (cookingInProgress.value || shoppingLoading.value) return
+        val expected = basketForUser()
+        val origin = page.value
+        cookingInProgress.value = true
+        workScope.launch {
+            try {
+                val saved = healthAction(false) {
+                    require(basketForUser() == expected && life.value.kitchen == null && !shoppingLoading.value) { "采购状态已变，请重新查看" }
+                    require(expected.scheduledDay == null || expected.scheduledDay <= HealthDates.today()) { "这餐安排在 ${expected.scheduledDay}，当天才能开做" }
+                    require(!expected.dirty && expected.rows.isNotEmpty() && expected.rows.all { it.complete }) { "请先更新清单并买齐食材" }
+                    require(expected.privatePicks.isEmpty()) { "本餐含个人菜谱，请从我的菜谱查看做法" }
+                    val currentCatalog = latestResolvedCatalog ?: catalog
+                    require(currentCatalog?.requiresShoppingReview(expected) != true) { "菜谱用量已更新，请先更新采购清单并重新核对" }
+                    val available = currentCatalog?.let { (it.recipes + it.legacyRecipes).distinctBy { recipe -> recipe.id } }.orEmpty()
+                    val dishes = expected.publicPicks.keys.map { id ->
+                        requireNotNull(available.find { it.id == id }) { "本餐菜谱暂时无法读取，请先查看食谱" }
+                    }
+                    require(dishes.isNotEmpty() && dishes.all { it.steps.any(String::isNotBlank) }) { "本餐暂时没有可用做法，请先查看食谱" }
+                    val steps = dishes.flatMap { recipe -> recipe.steps.filter(String::isNotBlank).map { "${recipe.name} · $it" } }
+                    persistHealth(snapshot().copy(life = life.value.copy(
+                        kitchen = Kitchen(freshId(), dishes.map { it.name }, steps, 0, expected.scheduledDay, expected.rows), basket = Basket(),
+                    )))
+                    true
+                }
+                if (saved && page.value == origin) page.value = AppPage.COOKING
+            } finally { cookingInProgress.value = false }
+        }
+    }
+
+    fun advanceCooking() {
+        if (cookingInProgress.value) return
+        val expected = life.value.kitchen ?: return
+        cookingInProgress.value = true
+        workScope.launch {
+            try {
+                val finished = expected.step >= expected.steps.lastIndex
+                val saved = healthAction(false) {
+                    require(life.value.kitchen == expected) { "烹饪进度已变，请重新查看" }
+                    val next = if (!finished) life.value.copy(kitchen = expected.copy(step = expected.step + 1))
+                        else life.value.copy(kitchen = null, meals = (life.value.meals + CookedMeal(expected.id, expected.scheduledDay ?: HealthDates.today(), expected.dishes)).distinctBy { it.id })
+                    persistHealth(snapshot().copy(life = next))
+                    if (finished) completedMealId.value = expected.id
+                    true
+                }
+                if (saved && finished && page.value == AppPage.COOKING) page.value = AppPage.COOKED
+            } finally { cookingInProgress.value = false }
+        }
+    }
+
     fun basketForUser(): Basket {
         val b = life.value.basket
         return if (b.privatePicks.isEmpty() || (authUser.value != null && b.owner == basketOwner())) b
-            else Basket(publicPicks = b.publicPicks, dirty = true)
+            else Basket(publicPicks = b.publicPicks, dirty = true, scheduledDay = b.scheduledDay)
     }
     private fun basketOwner(): String = java.security.MessageDigest.getInstance("SHA-256").digest(
         (serviceAddress.value + "\u0000" + authUser.value?.username.orEmpty()).toByteArray(Charsets.UTF_8)
     ).joinToString("") { "%02x".format(it) }
     fun pick(id: String, delta: Int, privateRecipe: Boolean) {
+        if (privateRecipe && delta > 0 && privateRecipes.value.find { it.id == id }?.canPurchase != true) {
+            notice.value = AppNotice("请先补齐份数、食材用量和单位", true)
+            return
+        }
         shoppingRevision++
         shoppingLoading.value = false
         val owner = basketOwner()
@@ -96,9 +205,42 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
                 else basket.copy(publicPicks = next, dirty = true))
         }
     }
+    fun previousCookingStep() {
+        if (cookingInProgress.value) return
+        val expected = life.value.kitchen ?: return
+        if (expected.step <= 0) return
+        cookingInProgress.value = true
+        workScope.launch {
+            try {
+                healthAction(Unit) {
+                    require(life.value.kitchen == expected) { "烹饪进度已变，请重新查看" }
+                    persistHealth(snapshot().copy(life = life.value.copy(kitchen = expected.copy(step = expected.step - 1))))
+                }
+            } finally { cookingInProgress.value = false }
+        }
+    }
+    fun setPublicServings(id: String, servings: Int) {
+        require(servings in 0..12)
+        shoppingRevision++
+        shoppingLoading.value = false
+        updateLife { state ->
+            val basket = basketForUser()
+            val picks = basket.publicPicks.toMutableMap()
+            if (servings == 0) picks.remove(id) else picks[id] = servings
+            state.copy(basket = basket.copy(publicPicks = picks, dirty = true))
+        }
+    }
+    fun scheduleMeal(day: String?) = updateLife { state ->
+        require(day == null || HealthDates.validDay(day)) { "请选择有效日期" }
+        require(day == null || day >= HealthDates.today()) { "用餐日期不能早于今天" }
+        require(state.kitchen == null) { "当前餐食已在烹饪，不能更改安排日期" }
+        state.copy(basket = state.basket.copy(scheduledDay = day))
+    }
     fun toggleGrocery(key: String) = updateLife { state ->
         val b = basketForUser()
         require(!b.dirty) { "份数已变，请先更新清单" }
+        require(latestResolvedCatalog?.requiresShoppingReview(b) != true) { "菜谱用量已更新，请先更新采购清单并重新核对" }
+        require(state.kitchen == null && !shoppingLoading.value && !cookingInProgress.value) { "烹饪或更新清单时仅可核对食材" }
         state.copy(basket = b.copy(rows = b.rows.map { if (it.key == key) it.copy(purchased = if (it.complete) "0" else it.quantity) else it }))
     }
     val healthEntries = androidx.compose.runtime.mutableStateOf(emptyList<HealthEntry>())
@@ -107,10 +249,26 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     val serviceAddress = androidx.compose.runtime.mutableStateOf(endpointStore.read())
     val notice = androidx.compose.runtime.mutableStateOf<AppNotice?>(null)
     val shoppingItems = androidx.compose.runtime.mutableStateOf<List<ShoppingListItem>>(emptyList())
+    val shoppingIngredientNotes = androidx.compose.runtime.mutableStateOf<List<ShoppingIngredientNote>>(emptyList())
+    val shoppingPreviewNotes = androidx.compose.runtime.mutableStateOf<List<ShoppingIngredientNote>>(emptyList())
     val shoppingError = androidx.compose.runtime.mutableStateOf<String?>(null)
     val shoppingLoading = androidx.compose.runtime.mutableStateOf(false)
-    val confirmedBackup = androidx.compose.runtime.mutableStateOf<HealthBackup?>(null)
+    val restorePreview = androidx.compose.runtime.mutableStateOf<BackupRestorePreview?>(null)
+    val restoreBusy = androidx.compose.runtime.mutableStateOf(false)
+    val selectedPrivateId = androidx.compose.runtime.mutableStateOf<String?>(null)
+    private var editorOrigin = AppPage.RECIPES
+    private var editorOwner: RecipeOwner? = null
     val recipeEditor = androidx.compose.runtime.mutableStateOf<RecipeEditorState?>(null)
+    val recipeImportUrl = androidx.compose.runtime.mutableStateOf("")
+    val preparingPhoto = androidx.compose.runtime.mutableStateOf(false)
+    val recipePhotoDraft = androidx.compose.runtime.mutableStateOf<RecipePhotoDraft?>(null)
+    val reviewingImport = androidx.compose.runtime.mutableStateOf(false)
+    val photoRetry = androidx.compose.runtime.mutableStateOf(false)
+    private var reviewedDraft: RecipeEditorState? = null
+    val recipeEditorOriginal = androidx.compose.runtime.mutableStateOf<RecipeEditorState?>(null)
+    val recipeImportInProgress = androidx.compose.runtime.mutableStateOf(false)
+    val recipeSaveInProgress = androidx.compose.runtime.mutableStateOf(false)
+    val recipeMutationInProgress = androidx.compose.runtime.mutableStateOf(false)
     val discoveredImage = androidx.compose.runtime.mutableStateOf<SanitizedPhoto?>(null)
 
     val loadingHealth = androidx.compose.runtime.mutableStateOf(true)
@@ -166,7 +324,7 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
 
     fun openAuth() {
         page.value = AppPage.AUTH
-        notice.value = null
+        if (notice.value?.isError != true) notice.value = null
     }
 
     fun retrySavedSession() {
@@ -200,6 +358,7 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     }
 
     fun authenticate(username: String, password: String, register: Boolean, inviteCode: String? = null) {
+        if (authInProgress.value || logoutInProgress.value) return
         val operation = ++authAttemptRevision
         authInProgress.value = true
         notice.value = null
@@ -208,13 +367,25 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
                 val session = if (register) accountRepository.register(username, password, inviteCode?.trim()?.takeIf(String::isNotEmpty))
                     else accountRepository.login(username, password)
                 if (operation != authAttemptRevision) return@launch
+                sessionError.value = null
+                if (authUser.value?.id != session.user.id) {
+                    privateRecipes.value = emptyList()
+                    selectedPrivateId.value = null
+                    recipeImportUrl.value = ""
+                }
                 authUser.value = session.user
                 authExpiresAt.value = session.expiresAt
                 preferences.saveAccount(session.user.username, session.expiresAt)
                 sessionAuthenticated.value = true
                 preferences.completeWelcome()
-                page.value = AppPage.AUTH_DONE
-                notice.value = AppNotice("已登录 ${session.user.username}")
+                if (recipeEditor.value != null && editorOwner == recipeOwner(serviceAddress.value, session.user.id)) {
+                    page.value = if (recipePhotoDraft.value != null) AppPage.RECIPE_PHOTO else AppPage.RECIPE_EDITOR
+                } else {
+                    recipeEditor.value = null
+                    clearEditorHistory()
+                    page.value = AppPage.AUTH_DONE
+                }
+                notice.value = AppNotice(if (register) "账号已创建并登录" else "已登录 ${session.user.username}")
                 authInProgress.value = false
                 loadPrivateRecipes()
             } catch (error: CancellationException) {
@@ -222,6 +393,7 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
             } catch (error: Exception) {
                 if (operation == authAttemptRevision) {
                     notice.value = AppNotice(error.message ?: "连接服务失败", true)
+                    sessionError.value = error.message ?: "连接服务失败"
                 }
             } finally {
                 if (operation == authAttemptRevision) authInProgress.value = false
@@ -238,6 +410,8 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
                 if (operation == authAttemptRevision) {
                     saveRefreshedSessionUser(user)
                     sessionAuthenticated.value = true
+                    sessionError.value = null
+                    notice.value = null
                     preferences.completeWelcome()
                     if (page.value == AppPage.STARTING) page.value = AppPage.TODAY
                     loadPrivateRecipes()
@@ -249,6 +423,7 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
                     val unauthorized = error is ApiException && error.statusCode == 401
                     sessionAuthenticated.value = false
                     if (unauthorized) {
+                        sessionError.value = "登录状态已过期，请重新登录"
                         authUser.value = null
                         authExpiresAt.value = null
                         preferences.clearAccount()
@@ -258,6 +433,7 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
                         }
                         notice.value = AppNotice("登录状态已过期，请重新登录", true)
                     } else {
+                        sessionError.value = error.message ?: "暂时无法连接服务"
                         page.value = if (authUser.value != null) AppPage.AUTH_DONE
                             else if (preferences.hasCompletedWelcome()) AppPage.TODAY else AppPage.WELCOME
                         notice.value = AppNotice("暂时无法连接服务，本机离线功能仍可使用。${error.message.orEmpty()}", true)
@@ -272,6 +448,7 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     fun logout() {
         if (logoutInProgress.value) return
         logoutInProgress.value = true
+        resetRecipeRequests()
         val operation = ++authAttemptRevision
         val returnPage = if (page.value in listOf(
                 AppPage.SETTINGS,
@@ -299,6 +476,9 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
                     preferences.clearAccount()
                     sessionAuthenticated.value = false
                     privateRecipes.value = emptyList()
+                    selectedPrivateId.value = null
+                    recipeEditor.value = null
+                    clearEditorHistory()
                     page.value = returnPage
                 }
             }
@@ -311,15 +491,21 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
             notice.value = AppNotice(result.exceptionOrNull()?.message ?: "服务地址无效", true)
             return false
         }
+        recipeEditor.value = null
+        clearEditorHistory()
+        selectedPrivateId.value = null
         actionRevision += 1
         authAttemptRevision += 1
-        recipeListRevision += 1
+        resetRecipeRequests()
         shoppingRevision += 1
         authInProgress.value = false
         sessionCheckInProgress.value = false
         privateRecipesLoading.value = false
         privateRecipesError.value = null
         shoppingLoading.value = false
+        shoppingIngredientNotes.value = emptyList()
+        shoppingPreviewNotes.value = emptyList()
+        shoppingItems.value = emptyList()
         serviceAddress.value = result.getOrThrow()
         authUser.value = null
         authExpiresAt.value = null
@@ -414,11 +600,45 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     }
 
     suspend fun acceptTransfer(base: HealthData, merged: HealthData): Boolean = healthAction(false) {
-        require(snapshot() == base) { "预览后本机资料已变化，请重新核对后确认" }
+        val live = snapshot()
+        val persisted = withContext(Dispatchers.IO) { healthStorage.read() }
+        require(migrationPreviewFresh(base, live, persisted)) { "本机资料在迁移预览后已变化，请刷新预览并重新确认" }
         persistHealth(merged)
         undoEntries = null
         canUndoHealth.value = false
         true
+    }
+
+    suspend fun refreshHealthForTransfer(): Boolean {
+        initialHealthLoad.join()
+        return try {
+            healthLock.withLock {
+                check(healthError.value == null) { healthError.value.orEmpty() }
+                val data = withContext(Dispatchers.IO) { healthStorage.read() }
+                goals.value = data.goals
+                healthEntries.value = data.entries
+                life.value = data.life
+                healthError.value = null
+                clearRecordUndo()
+                notice.value = null
+                true
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            notice.value = AppNotice(error.message ?: "无法刷新本机资料，请检查存储后重试", true)
+            false
+        }
+    }
+
+    suspend fun currentHealthSnapshot(): HealthData {
+        initialHealthLoad.join()
+        return healthLock.withLock {
+            if (healthError.value != null) return@withLock snapshot()
+            val persisted = withContext(Dispatchers.IO) { healthStorage.read() }
+            check(persisted == snapshot()) { "本机资料已变化，请刷新预览后重新确认" }
+            persisted
+        }
     }
 
     suspend fun backupJson(): String {
@@ -430,57 +650,141 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
         }
     }
 
-    suspend fun inspectBackup(raw: String): Boolean = try {
-        confirmedBackup.value = withContext(Dispatchers.IO) { decodeBackup(raw) }
-        true
-    } catch (error: CancellationException) {
-        throw error
-    } catch (error: Exception) {
-        confirmedBackup.value = null
-        notice.value = AppNotice(error.message ?: "无法读取备份，现有资料已保留", true)
-        false
-    }
-
-    fun cancelRestore() {
-        confirmedBackup.value = null
-    }
-
-    fun confirmRestore(
-        acknowledgedIrreversible: Boolean = false,
-        previewSnapshot: HealthData? = null,
-        reminderRulesSnapshot: String? = null,
-    ) {
-        if (!acknowledgedIrreversible || previewSnapshot == null || reminderRulesSnapshot == null) return
-        val backup = confirmedBackup.value ?: return
-        confirmedBackup.value = null
-        workScope.launch {
-            healthAction(Unit, allowRecovery = backup.entries != null) {
-                check(snapshot() == previewSnapshot) { "预览后本机资料已变化，请重新选择备份并核对" }
-                shoppingRevision++
-                shoppingLoading.value = false
-                val data = HealthData(backup.goals, backup.entries ?: healthEntries.value, backup.life ?: life.value)
-                withContext(Dispatchers.IO) {
-                    ReminderEngine.restoreWithJournal(getApplication(), backup.reminderRules, reminderRulesSnapshot) {
-                        healthStorage.write(data)
-                    }
-                }
-                goals.value = data.goals
-                healthEntries.value = data.entries
-                life.value = data.life
-                healthError.value = null
-                undoEntries = null
-                canUndoHealth.value = false
-                notice.value = AppNotice(when {
-                    backup.reminderRules != null -> "已恢复本机资料。请在设置中重新启用需要的提醒"
-                    backup.entries == null -> "已恢复每日目标，保留本机健康记录"
-                    else -> "已恢复备份中的本机资料"
-                })
+    private suspend fun compareBackup(backup: HealthBackup, name: String, modifiedAt: Long?, current: HealthData): BackupRestorePreview {
+        initialHealthLoad.join()
+        return healthLock.withLock {
+            withContext(Dispatchers.IO) {
+                val revision = healthStorage.revision()
+                val data = if (healthError.value == null) healthStorage.read() else current
+                if (healthError.value == null) check(data == current) { "本机资料在预览时已变化，请刷新本机资料后重新选择" }
+                val (rules, summary) = ReminderEngine.restoreComparison(getApplication())
+                BackupRestorePreview(backup, name, modifiedAt, data, revision, rules, summary)
             }
         }
     }
 
+    private fun clearRecordUndo() {
+        undoEntries = null
+        canUndoHealth.value = false
+        plannerUndo.value = null
+    }
+
+    fun inspectBackup(uri: android.net.Uri) {
+        if (restoreBusy.value) return
+        restoreBusy.value = true
+        restorePreview.value = null
+        workScope.launch {
+            try {
+                val context = getApplication<Application>()
+                val (backup, metadata) = withContext(Dispatchers.IO) {
+                    val raw = requireNotNull(context.contentResolver.openInputStream(uri)) { "无法读取所选文件" }
+                        .use(::readHealthBackup)
+                    decodeBackup(raw) to backupMetadata(context, uri)
+                }
+                if (page.value == AppPage.SETTINGS_BACKUP) {
+                    val current = currentHealthSnapshot()
+                    val preview = compareBackup(backup, metadata.first, metadata.second, current)
+                    if (page.value == AppPage.SETTINGS_BACKUP) restorePreview.value = preview
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                notice.value = AppNotice("无法读取备份，请检查文件后重试。" + error.message.orEmpty(), true)
+            } finally { restoreBusy.value = false }
+        }
+    }
+
+    fun cancelRestore() {
+        if (!restoreBusy.value) restorePreview.value = null
+    }
+
+    fun refreshRestore() {
+        val old = restorePreview.value ?: return
+        if (restoreBusy.value) return
+        restoreBusy.value = true
+        workScope.launch {
+            try {
+                val current = refreshCurrentHealthSnapshot()
+                restorePreview.value = compareBackup(old.backup, old.fileName, old.modifiedAt, current)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                restorePreview.value = old.invalidate().copy(error = "无法读取当前资料，请稍后再刷新。")
+            } finally { restoreBusy.value = false }
+        }
+    }
+
+    private suspend fun refreshCurrentHealthSnapshot(): HealthData = healthAction(HealthData(goals.value, healthEntries.value, life.value)) {
+        val data = withContext(Dispatchers.IO) { healthStorage.read() }
+        goals.value = data.goals
+        healthEntries.value = data.entries
+        life.value = data.life
+        healthError.value = null
+        clearRecordUndo()
+        data
+    }
+
+    fun confirmRestore(preview: BackupRestorePreview) {
+        if (restoreBusy.value || restorePreview.value !== preview || !preview.acknowledged || preview.stale) return
+        restoreBusy.value = true
+        workScope.launch {
+            try {
+                val backup = preview.backup
+                val saved = healthAction(false, allowRecovery = backup.entries != null) {
+                    val live = snapshot()
+                    val data = withContext(Dispatchers.IO) {
+                        val result = preview.checkedData(live, healthStorage.revision())
+                        ReminderEngine.restoreWithJournal(getApplication(), backup.reminderRules, preview.reminders) {
+                            healthStorage.write(result)
+                        }
+                        result
+                    }
+                    shoppingRevision++
+                    shoppingLoading.value = false
+                    goals.value = data.goals
+                    healthEntries.value = data.entries
+                    life.value = data.life
+                    healthError.value = null
+                    clearRecordUndo()
+                    notice.value = AppNotice(when {
+                        backup.reminderRules != null -> "已恢复本机资料。请在设置中重新启用需要的提醒"
+                        backup.entries == null -> "已恢复每日目标，保留本机健康记录"
+                        else -> "已恢复备份中的本机资料"
+                    })
+                    true
+                }
+                restorePreview.value = when {
+                    saved -> null
+                    notice.value?.text == RESTORE_CONFLICT -> preview.invalidate()
+                    else -> preview.copy(error = "恢复失败，已保留预览。请检查本机存储后重试。")
+                }
+            } finally { restoreBusy.value = false }
+        }
+    }
+
+    private fun resetRecipeRequests() {
+        recipeImportUrl.value = ""
+        recipeListRevision++
+        photoRevisions.clear()
+        privateRecipesLoading.value = false
+        recipeMutationInProgress.value = false
+        recipeSaveInProgress.value = false
+        recipeImportInProgress.value = false
+        privateRecipesError.value = null
+    }
+
+    private fun expireSession() {
+        val pendingImportUrl = recipeImportUrl.value
+        resetRecipeRequests()
+        recipeImportUrl.value = pendingImportUrl
+        sessionAuthenticated.value = false
+        privateRecipes.value = emptyList()
+        privateRecipesError.value = "登录状态已过期，请重新登录"
+        notice.value = AppNotice("登录状态已过期，请重新登录", true)
+    }
+
     fun loadPrivateRecipes() {
-        if (authUser.value == null) return
+        if (!sessionAuthenticated.value || recipeSaveInProgress.value || recipeMutationInProgress.value || recipeImportInProgress.value) return
         val expectedRevision = transport.sessionRevision()
         val operation = ++recipeListRevision
         privateRecipesLoading.value = true
@@ -494,8 +798,13 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                if (operation == recipeListRevision && expectedRevision == transport.sessionRevision()) {
-                    privateRecipesError.value = error.message ?: "私有菜谱暂时无法读取"
+                if (operation == recipeListRevision && error is ApiException && error.statusCode == 401) {
+                    expireSession()
+                } else if (operation == recipeListRevision && expectedRevision == transport.sessionRevision()) {
+                    privateRecipesError.value = when {
+                        error is ApiException && error.statusCode >= 500 -> "服务暂时不可用（${error.statusCode}），稍后重试"
+                        else -> error.message ?: "私有菜谱暂时无法读取"
+                    }
                 }
             } finally {
                 if (operation == recipeListRevision) privateRecipesLoading.value = false
@@ -504,150 +813,235 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     }
 
     fun importRecipe(url: String) {
+        if (recipeImportInProgress.value || recipeMutationInProgress.value || privateRecipesLoading.value || !sessionAuthenticated.value || privateRecipes.value.size >= 500) return
+        val origin = page.value
         val operation = ++recipeListRevision
         val expectedRevision = transport.sessionRevision()
         notice.value = null
+        recipeImportInProgress.value = true
         workScope.launch {
             try {
                 val draft = importRepository.importDraft(url)
-                if (operation == recipeListRevision && expectedRevision == transport.sessionRevision()) editImportedDraft(draft)
+                if (page.value == origin && operation == recipeListRevision && expectedRevision == transport.sessionRevision()) editImportedDraft(draft)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 if (operation == recipeListRevision && expectedRevision == transport.sessionRevision()) {
-                    notice.value = AppNotice("导入菜谱失败：${error.message ?: "请检查服务连接"}", true)
+                    if (error is ApiException && error.statusCode == 401) {
+                        expireSession()
+                    } else {
+                        notice.value = AppNotice("导入菜谱失败：${error.message ?: "请检查服务连接"}", true)
+                    }
                 }
+            } finally {
+                if (operation == recipeListRevision) recipeImportInProgress.value = false
             }
         }
     }
 
     fun editImportedDraft(draft: ImportedRecipeDraft) {
-        recipeEditor.value = RecipeEditorState(
+        val editor = RecipeEditorState(
             recipeId = null,
             name = draft.name,
             category = draft.category.orEmpty(),
             servings = draft.servings?.toString().orEmpty(),
             timeMinutes = draft.timeMinutes?.toString().orEmpty(),
-            ingredients = draft.ingredients.joinToString("\n") { item ->
-                val quantity = item.quantity?.stripTrailingZeros()?.toPlainString().orEmpty()
-                listOf(item.name, quantity, item.unit.orEmpty(), if (item.pending) "待确认" else "").joinToString(" | ")
-            },
-            steps = draft.steps.joinToString("\n") { it.text },
+            ingredients = draft.ingredients.map { it.toInput() }.ifEmpty { listOf(IngredientInput()) },
+            steps = draft.steps,
             source = draft.source,
             difficulty = draft.difficulty,
             mealSlots = draft.mealSlots,
         )
-        page.value = AppPage.RECIPE_EDITOR
+        startEditor(editor)
     }
 
     fun newPrivateRecipe() {
-        recipeEditor.value = RecipeEditorState(null, "", "", "", "", "", "", null, null, emptyList())
-        page.value = AppPage.RECIPE_EDITOR
+        val editor = RecipeEditorState(null, "", "", "", "", listOf(IngredientInput()), emptyList(), null, null, emptyList())
+        startEditor(editor)
     }
 
     fun editPrivateRecipe(recipe: PrivateRecipe) {
-        recipeEditor.value = RecipeEditorState(
+        val editor = RecipeEditorState(
             recipeId = recipe.id,
             name = recipe.name,
             category = recipe.category.orEmpty(),
             servings = recipe.servings?.toString().orEmpty(),
             timeMinutes = recipe.timeMinutes?.toString().orEmpty(),
-            ingredients = recipe.ingredients.joinToString("\n") { item ->
-                val quantity = item.quantity?.stripTrailingZeros()?.toPlainString().orEmpty()
-                listOf(item.name, quantity, item.unit.orEmpty(), if (item.pending) "待确认" else "").joinToString(" | ")
-            },
-            steps = recipe.steps.joinToString("\n") { it.text },
+            ingredients = recipe.ingredients.map { it.toInput() }.ifEmpty { listOf(IngredientInput()) },
+            steps = recipe.steps,
             source = recipe.source,
             difficulty = recipe.difficulty,
             mealSlots = recipe.mealSlots,
         )
+        startEditor(editor)
+    }
+
+    private fun startEditor(editor: RecipeEditorState) {
+        if (!sessionAuthenticated.value || recipeMutationInProgress.value || logoutInProgress.value) return
+        clearEditorHistory()
+        reviewingImport.value = editor.imported
+        editorOrigin = page.value
+        editorOwner = recipeOwner(serviceAddress.value, authUser.value?.id)
+        notice.value = null
+        recipeEditor.value = editor
+        recipeEditorOriginal.value = editor
         page.value = AppPage.RECIPE_EDITOR
     }
 
+    private fun clearEditorHistory() {
+        recipePhotoDraft.value = null
+        preparingPhoto.value = false
+        recipeEditorOriginal.value = null
+        reviewedDraft = null
+        reviewingImport.value = false
+        photoRetry.value = false
+    }
+
+    fun editReviewedDraft() {
+        if (recipeSaveInProgress.value || !reviewingImport.value) return
+        reviewedDraft = recipeEditor.value
+        reviewingImport.value = false
+        notice.value = null
+    }
+
+    fun editorChanged(): Boolean {
+        val snapshot = if (reviewingImport.value) recipeEditorOriginal.value else reviewedDraft ?: recipeEditorOriginal.value
+        return recipeEditor.value != snapshot
+    }
+
+    fun discardEditorChanges() {
+        val snapshot = reviewedDraft
+        if (!reviewingImport.value && snapshot != null) {
+            recipeEditor.value = snapshot
+            reviewingImport.value = true
+            notice.value = null
+        } else closeRecipeEditor()
+    }
+
     fun updateRecipeEditor(state: RecipeEditorState) {
+        if (recipeSaveInProgress.value || recipeMutationInProgress.value) return
+        if (reviewingImport.value || state.recipeId != recipeEditor.value?.recipeId) return
+        notice.value = null
+        photoRetry.value = photoRetry.value && state.photoChange != null && state.copy(photoChange = null) == recipeEditorOriginal.value
         recipeEditor.value = state
     }
 
+    fun openRecipePhoto() {
+        val editor = recipeEditor.value ?: return
+        if (reviewingImport.value || recipeSaveInProgress.value || preparingPhoto.value || !sessionAuthenticated.value) return
+        recipePhotoDraft.value = RecipePhotoDraft(editor)
+        notice.value = null
+        page.value = AppPage.RECIPE_PHOTO
+    }
+
+    fun stageRecipePhoto(change: RecipePhotoChange?, opened: RecipePhotoDraft) {
+        val current = recipePhotoDraft.value ?: return
+        if (current.editor !== opened.editor || !sessionAuthenticated.value || editorOwner != recipeOwner(serviceAddress.value, authUser.value?.id)) return
+        recipePhotoDraft.value = current.copy(change = change)
+        notice.value = null
+    }
+
+    fun closeRecipePhoto(apply: Boolean) {
+        if (preparingPhoto.value || recipeSaveInProgress.value) return
+        val photo = recipePhotoDraft.value ?: return
+        val editor = recipeEditor.value ?: return
+        if (apply) {
+            if (!sessionAuthenticated.value || editorOwner != recipeOwner(serviceAddress.value, authUser.value?.id)) return
+            val updated = runCatching { photo.applyTo(editor) }.getOrElse {
+                notice.value = AppNotice(it.message ?: "请重新打开照片页", true)
+                return
+            }
+            updateRecipeEditor(updated)
+        }
+        recipePhotoDraft.value = null
+        notice.value = null
+        page.value = AppPage.RECIPE_EDITOR
+    }
+
     fun closeRecipeEditor() {
+        if (notice.value?.isError == true) notice.value = null
         recipeEditor.value = null
-        page.value = AppPage.RECIPES
+        clearEditorHistory()
+        page.value = editorOrigin
     }
 
     fun saveRecipeEditor() {
+        if (recipePhotoDraft.value != null || preparingPhoto.value || recipeSaveInProgress.value || recipeMutationInProgress.value) return
         val editor = recipeEditor.value ?: return
-        try {
-            val parsedIngredients = editor.ingredients.lineSequence().map(String::trim).filter(String::isNotEmpty).map { line ->
-                val fields = line.split('|').map(String::trim)
-                require(fields.size in 1..4) { "食材请按“名称 | 用量 | 单位 | 待确认”逐行填写" }
-                val name = fields[0]
-                require(name.isNotBlank()) { "食材名称不能为空" }
-                val quantity = fields.getOrNull(1)?.takeIf(String::isNotBlank)?.toBigDecimalOrNull()
-                val unit = fields.getOrNull(2)?.takeIf(String::isNotBlank)
-                val pending = fields.getOrNull(3)?.equals("待确认") == true || quantity == null
-                ImportedIngredientDraft(line, name, if (pending) null else quantity, unit, pending, null)
-            }.toList()
-            val draft = RecipeDraftReview(
-                ImportedRecipeDraft(
-                    name = editor.name,
-                    category = editor.category.takeIf(String::isNotBlank),
-                    difficulty = editor.difficulty,
-                    mealSlots = editor.mealSlots,
-                    servings = editor.servings.toIntOrNull(),
-                    servingsText = null,
-                    timeMinutes = editor.timeMinutes.toIntOrNull(),
-                    ingredients = parsedIngredients,
-                    steps = editor.steps.lineSequence().map(String::trim).filter(String::isNotEmpty)
-                        .map { ImportedStepDraft(it, null) }.toList(),
-                    source = editor.source ?: ImportedRecipeSource("", null, null, null, null),
-                    pendingFields = emptyList(),
-                    notes = emptyList(),
-                ),
-            ).confirm(
-                ConfirmedRecipeDraft(
-                    name = editor.name.trim(),
-                    category = editor.category.trim().takeIf(String::isNotEmpty),
-                    difficulty = editor.difficulty,
-                    mealSlots = editor.mealSlots,
-                    servings = editor.servings.toIntOrNull(),
-                    timeMinutes = editor.timeMinutes.toIntOrNull(),
-                    ingredients = parsedIngredients,
-                    steps = editor.steps.lineSequence().map(String::trim).filter(String::isNotEmpty)
-                        .map { ImportedStepDraft(it, null) }.toList(),
-                    source = editor.source,
-                ),
-            )
-            saveRecipe(draft, editor.recipeId) {
-                recipeEditor.value = null
-                page.value = AppPage.RECIPES
-            }
-        } catch (error: Exception) {
-            notice.value = AppNotice(error.message ?: "菜谱内容不完整", true)
+        if (editorOwner != recipeOwner(serviceAddress.value, authUser.value?.id) || !sessionAuthenticated.value) return
+        if (editor.imported && !reviewingImport.value) {
+            reviewingImport.value = true
+            notice.value = null
+            return
         }
-    }
-
-    fun saveRecipe(draft: ConfirmedRecipeDraft, recipeId: String?, onSaved: () -> Unit = {}) {
+        privateRecipesLoading.value = false
         val operation = ++recipeListRevision
         val expectedRevision = transport.sessionRevision()
+        recipeSaveInProgress.value = true
+        notice.value = null
         workScope.launch {
+            var savingPhoto = false
+            fun checkSession() {
+                if (operation != recipeListRevision || expectedRevision != transport.sessionRevision()) {
+                    throw CancellationException("菜谱会话已更改")
+                }
+            }
             try {
-                val saved = if (recipeId == null) privateRecipesRepository.create(draft)
-                    else privateRecipesRepository.update(recipeId, draft)
-                if (operation != recipeListRevision || expectedRevision != transport.sessionRevision()) return@launch
-                privateRecipes.value = privateRecipes.value.filterNot { it.id == saved.id } + saved
+                editor.save(
+                    acknowledged = recipeEditorOriginal.value,
+                    photoOnlyRetry = photoRetry.value,
+                    saveText = { id, draft ->
+                        val saved = if (id == null) privateRecipesRepository.create(draft)
+                            else privateRecipesRepository.update(id, draft)
+                        checkSession()
+                        if (privateRecipes.value.none { it.id == saved.id }) privateRecipes.value = listOf(saved) + privateRecipes.value
+                        else replacePrivateRecipe(saved)
+                        selectedPrivateId.value = saved.id
+                        if (saved.id in basketForUser().privatePicks) pick(saved.id, if (saved.canPurchase) 0 else -12, true)
+                        saved.id
+                    },
+                    onTextSaved = { saved ->
+                        recipeEditor.value = saved
+                        recipeEditorOriginal.value = saved.copy(photoChange = null)
+                        reviewingImport.value = false
+                        reviewedDraft = null
+                    },
+                    savePhoto = { id, change ->
+                        checkSession()
+                        savingPhoto = true
+                        photoRetry.value = true
+                        selectedPrivateId.value = id
+                        val updated = when (change) {
+                            is RecipePhotoChange.Replace -> privateRecipesRepository.uploadPhoto(id, change.photo)
+                            RecipePhotoChange.Remove -> privateRecipesRepository.deletePhoto(id)
+                        }
+                        checkSession()
+                        if (privateRecipes.value.none { it.id == updated.id }) privateRecipes.value = listOf(updated) + privateRecipes.value
+                        else replacePrivateRecipe(updated)
+                    },
+                )
                 privateRecipesError.value = null
-                notice.value = AppNotice("已保存 ${saved.name}")
-                onSaved()
+                if (editor.source != null) recipeImportUrl.value = ""
+                notice.value = AppNotice("已保存 ${editor.name}")
+                closeRecipeEditor()
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                if (operation == recipeListRevision && expectedRevision == transport.sessionRevision()) {
-                    notice.value = AppNotice("保存菜谱失败：${error.message ?: "请检查服务连接"}", true)
+                if (operation == recipeListRevision && error is ApiException && error.statusCode == 401) {
+                    expireSession()
+                } else if (operation == recipeListRevision && expectedRevision == transport.sessionRevision()) {
+                    val reason = error.message ?: "请检查服务连接"
+                    notice.value = AppNotice(if (savingPhoto) "菜谱已保存，照片未更新。可单独重试照片。$reason" else "保存菜谱失败：$reason", true)
                 }
+            } finally {
+                if (operation == recipeListRevision) recipeSaveInProgress.value = false
             }
         }
     }
 
     fun deleteRecipe(recipeId: String) {
+        if (recipeMutationInProgress.value || recipeSaveInProgress.value) return
+        recipeMutationInProgress.value = true
         val operation = ++recipeListRevision
         val expectedRevision = transport.sessionRevision()
         workScope.launch {
@@ -655,52 +1049,21 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
                 privateRecipesRepository.delete(recipeId)
                 if (operation != recipeListRevision || expectedRevision != transport.sessionRevision()) return@launch
                 privateRecipes.value = privateRecipes.value.filterNot { it.id == recipeId }
+                if (recipeId in basketForUser().privatePicks) pick(recipeId, -12, true)
+                if (selectedPrivateId.value == recipeId) selectedPrivateId.value = null
+                if (recipeEditor.value?.recipeId == recipeId) closeRecipeEditor()
                 privateRecipesError.value = null
                 notice.value = AppNotice("菜谱已删除")
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                if (operation == recipeListRevision && expectedRevision == transport.sessionRevision()) {
+                if (operation == recipeListRevision && error is ApiException && error.statusCode == 401) {
+                    expireSession()
+                } else if (operation == recipeListRevision && expectedRevision == transport.sessionRevision()) {
                     notice.value = AppNotice("删除菜谱失败：${error.message ?: "请检查服务连接"}", true)
                 }
-            }
-        }
-    }
-
-    fun uploadPhoto(recipeId: String, photo: SanitizedPhoto) {
-        val operation = ++recipeListRevision
-        val expectedRevision = transport.sessionRevision()
-        workScope.launch {
-            try {
-                val updated = privateRecipesRepository.uploadPhoto(recipeId, photo)
-                if (operation != recipeListRevision || expectedRevision != transport.sessionRevision()) return@launch
-                replacePrivateRecipe(updated)
-                notice.value = AppNotice("照片已上传")
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                if (operation == recipeListRevision && expectedRevision == transport.sessionRevision()) {
-                    notice.value = AppNotice("上传照片失败：${error.message ?: "请检查服务连接"}", true)
-                }
-            }
-        }
-    }
-
-    fun removePhoto(recipeId: String) {
-        val operation = ++recipeListRevision
-        val expectedRevision = transport.sessionRevision()
-        workScope.launch {
-            try {
-                val updated = privateRecipesRepository.deletePhoto(recipeId)
-                if (operation != recipeListRevision || expectedRevision != transport.sessionRevision()) return@launch
-                replacePrivateRecipe(updated)
-                notice.value = AppNotice("照片已删除")
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                if (operation == recipeListRevision && expectedRevision == transport.sessionRevision()) {
-                    notice.value = AppNotice("删除照片失败：${error.message ?: "请检查服务连接"}", true)
-                }
+            } finally {
+                if (operation == recipeListRevision) recipeMutationInProgress.value = false
             }
         }
     }
@@ -716,7 +1079,9 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                if (photoRevisions[recipeId] == operation && expectedRevision == transport.sessionRevision()) {
+                if (photoRevisions[recipeId] == operation && error is ApiException && error.statusCode == 401) {
+                    expireSession()
+                } else if (photoRevisions[recipeId] == operation && expectedRevision == transport.sessionRevision()) {
                     notice.value = AppNotice("获取照片失败：${error.message ?: "请检查服务连接"}", true)
                 }
             }
@@ -740,24 +1105,41 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
         }
     }
 
-    fun createShoppingList(
+    private fun createShoppingList(
         publicSelections: Map<String, Int>,
         privateSelections: Map<String, Int>,
         catalog: RecipeCatalog,
     ) {
         val operation = ++shoppingRevision
         val expectedRevision = transport.sessionRevision()
-        fun publish(rows: List<ShoppingListItem>) = updateLife { state ->
-            val b = basketForUser()
-            if (operation == shoppingRevision && expectedRevision == transport.sessionRevision() && b.publicPicks == publicSelections && b.privatePicks == privateSelections)
-                state.copy(basket = b.regenerate(rows)) else state
+        val selectedPublicIds = publicSelections.keys + basketForUser().publicPicks.keys + (life.value.kitchen?.let { currentKitchen ->
+            (latestResolvedCatalog ?: catalog).recipes.filter { it.name in currentKitchen.dishes }.map { it.id }.toSet()
+        } ?: emptySet())
+        val resolvedCatalog = (latestResolvedCatalog ?: catalog).withSelectedRecipes(selectedPublicIds)
+        fun publish(rows: List<ShoppingListItem>, notes: List<ShoppingIngredientNote> = emptyList()) {
+            updateLife { state ->
+                val b = basketForUser()
+                if (operation == shoppingRevision && expectedRevision == transport.sessionRevision() &&
+                    b.publicPicks == publicSelections && b.privatePicks == privateSelections
+                ) {
+                    shoppingIngredientNotes.value = notes
+                    state.copy(basket = b.regenerate(rows))
+                } else state
+            }
         }
         page.value = AppPage.SHOPPING
         shoppingError.value = null
         shoppingLoading.value = false
         if (privateSelections.isEmpty()) {
-            runCatching { catalog.shoppingList(publicSelections).map { ShoppingListItem(it.name, it.quantity, it.unit) } }
-                .onSuccess { rows -> shoppingItems.value = rows; publish(rows) }
+            runCatching {
+                resolvedCatalog.shoppingList(publicSelections).map { ShoppingListItem(it.name, it.quantity, it.unit) } to
+                    resolvedCatalog.ingredientNotes(publicSelections)
+            }
+                .onSuccess { (rows, notes) ->
+                    shoppingItems.value = rows
+                    shoppingPreviewNotes.value = notes
+                    publish(rows, notes)
+                }
                 .onFailure { shoppingError.value = it.message ?: "无法计算公共菜谱清单" }
             return
         }
@@ -777,13 +1159,15 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
                 val response = shoppingRepository.create(request)
                 if (operation == shoppingRevision && expectedRevision == transport.sessionRevision()) {
                     shoppingItems.value = response.items
-                    publish(response.items)
+                    shoppingPreviewNotes.value = response.ingredientNotes
+                    publish(response.items, response.ingredientNotes)
                     shoppingError.value = null
                 }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 if (operation == shoppingRevision && expectedRevision == transport.sessionRevision()) {
+                    shoppingPreviewNotes.value = resolvedCatalog.ingredientNotes(publicSelections)
                     shoppingError.value = "本次清单未生成。${error.message.orEmpty()}"
                 }
             } finally {

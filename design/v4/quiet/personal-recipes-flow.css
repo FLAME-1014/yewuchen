@@ -1,0 +1,108 @@
+.personal-review { max-width:1260px; margin:auto; padding:0 clamp(20px,3.6vw,56px) 48px }
+.personal-review .workspace { grid-template-columns:256px minmax(0,1fr) }
+.personal-review .stage { justify-content:center }
+.personal-review .stage > article { width:min(100%,var(--review-width,390px)) }
+.personal-review .controls select { width:184px }
+.personal-review .controls details p { line-height:1.75 }
+.personal-review .controls details a { display:block }
+.private-flow { position:relative; --warm:#f1eee5; --paper:#fcfaf4; --soft:#f6f3eb; --line:#dcddd6; --blue:#24567e; --seal:#a04029; --good:#276247; --danger:#a04029 }
+.private-flow[data-theme="dark"] { --warm:#202d39; --paper:#141c25; --soft:#1a2631; --line:#35424e; --blue:#add5f5; --seal:#f2ac94; --good:#9bd5b0; --danger:#f2ac94 }
+.private-flow .private-head { display:flex; align-items:center; min-height:56px; padding:0 var(--side); gap:8px }
+.private-flow .private-head h1 { font-size:1.5rem; line-height:1.25; letter-spacing:-.02em; font-weight:700; overflow-wrap:anywhere }
+.private-flow .private-head .head-action { margin-left:auto; min-width:44px; color:var(--blue); font-size:.9rem; white-space:nowrap }
+.private-flow .bare { flex:none; display:inline-flex; align-items:center; justify-content:center; width:44px; min-width:44px; min-height:44px; border-radius:50%; margin-left:-10px }
+.private-flow .private-scroll { flex:1; min-height:0; overflow:auto; padding:0 var(--side) 22px; scrollbar-width:none }
+.private-flow .private-scroll::-webkit-scrollbar { display:none }
+.private-flow .private-scroll h2 { font-size:1.125rem; line-height:1.4; font-weight:650 }
+.private-flow .lead { margin:5px 0 18px; color:var(--muted); font-size:.9rem; line-height:1.65 }
+.private-flow .list-tools { display:flex; align-items:center; gap:9px; padding:4px 0 13px; border-bottom:1px solid var(--rule) }
+.private-flow .search { flex:1; min-width:0; height:44px; padding:0 12px; border:1px solid var(--outline); border-radius:10px; color:var(--ink); background:transparent; font:inherit }
+.private-flow .filter { min-width:72px; padding:0 10px; border:1px solid var(--outline); border-radius:10px; font-size:.875rem }
+.private-flow .recipe-row { display:grid; grid-template-columns:76px minmax(0,1fr) 20px; align-items:center; gap:13px; width:100%; min-height:101px; padding:12px 0; border-bottom:1px solid var(--rule); text-align:left }
+.private-flow .recipe-row img { width:76px; height:76px; border-radius:10px; object-fit:cover; background:var(--warm) }
+.private-flow .recipe-row strong { display:block; font-size:1.02rem; line-height:1.4; overflow-wrap:anywhere }
+.private-flow .recipe-row small { display:block; margin-top:5px; color:var(--muted); line-height:1.5; font-size:.8125rem }
+.private-flow .recipe-row .ic { color:var(--muted) }
+.private-flow .count { padding:12px 0 2px; color:var(--muted); font-size:.8125rem }
+.private-flow .no-photo { display:flex; align-items:center; justify-content:center; flex-direction:column; gap:4px; background:var(--warm); color:var(--muted); font-size:.75rem }
+.private-flow .import-link { width:100%; justify-content:flex-start; gap:8px; min-height:54px; margin-top:6px; color:var(--blue); font-size:.9375rem; border-bottom:1px solid var(--rule) }
+.private-flow .source-note { margin-top:17px; padding:12px 0; border-top:1px solid var(--rule); color:var(--muted); font-size:.8125rem; line-height:1.7 }
+.private-flow .cover { width:100%; height:190px; object-fit:cover; border-radius:12px; background:var(--warm) }
+.private-flow .detail-title { margin:15px 0 5px; font-size:1.6rem; line-height:1.35; letter-spacing:-.02em; overflow-wrap:anywhere }
+.private-flow .meta-line { color:var(--muted); font-size:.875rem; line-height:1.8 }
+.private-flow .source-line { margin:12px 0 20px; padding:12px 0; border-block:1px solid var(--rule); font-size:.8125rem; line-height:1.65; color:var(--muted); overflow-wrap:anywhere }
+.private-flow .section { padding:16px 0; border-bottom:1px solid var(--rule) }
+.private-flow .section h2 { margin-bottom:10px }
+.private-flow .ingredient { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; padding:7px 0; font-size:.9375rem; line-height:1.5 }
+.private-flow .ingredient small { color:var(--muted); text-align:right }
+.private-flow .ingredient-form { min-width:0; margin:12px 0 16px; padding:12px 0; border:0; border-bottom:1px solid var(--rule) }
+.private-flow .ingredient-form legend,.private-flow .step-form legend { float:left; width:100%; margin-bottom:9px; font-size:.875rem; font-weight:600 }
+.private-flow .ingredient-form .row-head,.private-flow .step-form .row-head { display:flex; justify-content:flex-end; min-height:30px; margin-top:-22px }
+.private-flow .pending-check { display:flex; align-items:center; gap:9px; min-height:44px; color:var(--muted); font-size:.8125rem }
+.private-flow .pending-check input,.private-flow .meal-slots input { width:20px; min-width:20px; height:20px; min-height:20px; accent-color:var(--blue) }
+.private-flow .meal-slots { display:flex; gap:8px; flex-wrap:wrap; clear:both; padding:8px 0 14px; border:0 }
+.private-flow .meal-slots legend { float:none; width:auto; margin:0 0 8px; border:0; font-size:.875rem; font-weight:600 }
+.private-flow .meal-slots label { display:flex; align-items:center; gap:7px; min-height:44px; padding:0 10px; border:1px solid var(--outline); border-radius:10px; font-size:.85rem }
+.private-flow .raw-copy { color:var(--muted); font-size:.78rem; line-height:1.5; padding:5px 0 }
+.private-flow .ingredient-form input { margin:3px 0 }
+.private-flow .ingredient-form .two-fields label { color:var(--muted); font-size:.78rem }
+.private-flow .step-form { min-width:0; margin:12px 0; padding:12px 0; border:0; border-bottom:1px solid var(--rule) }
+.private-flow .step-form textarea { margin-top:7px }
+.private-flow .photo-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin:18px 0 }
+.private-flow .photo-choice { display:block; min-width:0; min-height:0; padding:3px; border:1px solid transparent; border-radius:12px }
+.private-flow .photo-choice[aria-pressed="true"] { border-color:var(--blue); background:var(--tint) }
+.private-flow .photo-choice img { display:block; width:100%; height:82px; object-fit:cover; border-radius:9px }
+.private-flow .photo-choice span { display:block; overflow:hidden; padding-top:5px; color:var(--muted); font-size:.7rem; text-overflow:ellipsis; white-space:nowrap }
+.private-flow .photo-title { margin:18px 0 5px }
+.private-flow .photo-actions { margin-top:15px; border-top:1px solid var(--rule) }
+.private-flow .photo-actions .import-link { color:var(--blue); text-decoration:none }
+.private-flow .prototype-note { color:var(--muted); font-size:.75rem; margin-top:14px }
+.private-flow .source-card a { display:flex; align-items:center; min-height:44px; gap:5px; color:var(--blue); text-decoration:underline; text-underline-offset:3px }
+.private-flow .source-card small { display:block; overflow-wrap:anywhere }
+.private-flow .step { display:grid; grid-template-columns:27px minmax(0,1fr); gap:10px; padding:8px 0; font-size:.9375rem; line-height:1.7 }
+.private-flow .step b { color:var(--blue); font-weight:650 }
+.private-flow .form-row { display:grid; gap:7px; margin:16px 0 }
+.private-flow .form-row label { font-size:.875rem; color:var(--muted) }
+.private-flow input,.private-flow textarea,.private-flow select { width:100%; min-height:46px; padding:10px 12px; border:1px solid var(--outline); border-radius:10px; color:var(--ink); background:transparent; font:inherit; line-height:1.5 }
+.private-flow textarea { min-height:100px; resize:vertical }
+.private-flow .two-fields { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+.private-flow .photo-edit { display:grid; grid-template-columns:84px minmax(0,1fr); align-items:center; gap:13px; padding:14px 0; border-block:1px solid var(--rule) }
+.private-flow .photo-edit img { width:84px; height:84px; border-radius:10px; object-fit:cover; background:var(--warm) }
+.private-flow .photo-edit p { color:var(--muted); font-size:.8125rem; line-height:1.55; margin:0 0 7px }
+.private-flow .text-action { min-height:44px; color:var(--blue); font-size:.9rem; justify-content:flex-start }
+.private-flow .notice { padding:12px 0; color:var(--muted); font-size:.85rem; line-height:1.7 }
+.private-flow .notice.error { color:var(--danger) }
+.private-flow .notice.good { color:var(--good) }
+.private-flow .source-card { padding:13px 0; border-block:1px solid var(--rule); color:var(--muted); font-size:.8125rem; line-height:1.7; overflow-wrap:anywhere }
+.private-flow .pending { margin:13px 0; padding:12px; border-radius:10px; background:var(--warm); font-size:.84rem; line-height:1.7 }
+.private-flow .pending strong { display:block; margin-bottom:4px; font-weight:650 }
+.private-flow .sticky-actions { display:flex; gap:10px; padding:12px var(--side) calc(12px + var(--safe,0px)); border-top:1px solid var(--rule); background:var(--paper) }
+.private-flow .sticky-actions .primary { flex:1; min-width:0; min-height:50px; padding:0 14px; border-radius:12px; background:var(--primary); color:var(--on); font-weight:600; justify-content:center }
+.private-flow .sticky-actions .secondary { min-width:82px; min-height:50px; padding:0 12px; border:1px solid var(--outline); border-radius:12px; justify-content:center; color:var(--ink) }
+.private-flow .empty-state { padding:52px 0 36px; text-align:center }
+.private-flow .empty-mark { width:48px; height:48px; margin:0 auto 17px; color:var(--blue) }
+.private-flow .empty-state p { margin:8px auto 18px; max-width:28ch; color:var(--muted); font-size:.9rem; line-height:1.7 }
+.private-flow .empty-state .primary { min-height:48px; padding:0 18px; border-radius:12px; background:var(--primary); color:var(--on) }
+.private-flow .confirm-layer { position:absolute; inset:36px 0 28px; z-index:4; display:flex; align-items:flex-end; padding:14px; background:#10182055 }
+.private-flow .confirm-box { width:100%; padding:20px; border-radius:14px; background:var(--paper); box-shadow:0 12px 36px #1018202e }
+.private-flow .confirm-box h2 { margin-bottom:8px }
+.private-flow .confirm-box p { color:var(--muted); font-size:.9rem; line-height:1.6 }
+.private-flow .confirm-box .sticky-actions { padding:15px 0 0; border:0 }
+.private-flow .status-message { padding:10px 0; color:var(--muted); font-size:.875rem; line-height:1.6 }
+.private-flow .status-message.error { color:var(--danger) }
+.private-flow .status-message a { color:var(--blue); text-underline-offset:3px }
+.private-flow .bottom-tabs { display:grid; grid-template-columns:repeat(4,1fr); min-height:58px; padding-bottom:var(--safe,0px); border-top:1px solid var(--rule); background:var(--paper) }
+.private-flow .bottom-tabs a { min-width:0; min-height:54px; color:var(--muted); font-size:.7rem; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:2px; text-decoration:none }
+.private-flow .bottom-tabs a[aria-current="page"] { color:var(--blue); font-weight:600 }
+.private-flow .bottom-tabs .ic { width:19px; height:19px }
+.private-flow .phone-system { height:28px; flex:none; background:var(--paper) }
+.private-flow .ic { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+.private-flow :focus-visible { outline:2px solid var(--blue); outline-offset:2px }
+.private-flow .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0 }
+@media (max-width:1040px) { .personal-review { padding-inline:16px } .personal-review .workspace { display:block } .personal-review .controls { position:static; display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; padding:0 0 4px } .personal-review .controls h2,.personal-review .guide { display:none } .personal-review .tools { display:flex; gap:8px; margin:0; width:auto; flex:1 } .personal-review .controls label { gap:6px } .personal-review .controls select { width:155px } .personal-review .stage { margin-top:8px } }
+@media (max-width:600px) { .personal-review { padding-inline:10px } .personal-review .mast { min-height:62px } .personal-review .identity { gap:8px } .personal-review .identity span { display:none } .personal-review .edition { font-size:11px } .personal-review .tools { order:1; flex-basis:100% } .personal-review .controls .options { order:2 } .personal-review .controls details { flex:1; min-width:120px } .personal-review .stage { gap:12px } .personal-review .stage .phone { height:min(844px,calc(100dvh - 168px)); min-height:650px; border-radius:25px } }
+@container (max-width:350px) { .private-flow .recipe-row { grid-template-columns:64px minmax(0,1fr) 18px; gap:10px } .private-flow .recipe-row img { width:64px; height:64px } .private-flow .two-fields { gap:8px } .private-flow .sticky-actions .secondary { min-width:72px; padding-inline:8px } }
+.private-flow.large-type { font-size:19px }
+.private-flow.large-type .private-head h1 { font-size:1.7rem }
+.private-flow.large-type .recipe-row strong,.private-flow.large-type .private-scroll h2 { font-size:1.22rem }
+.private-flow.large-type .meta-line,.private-flow.large-type .lead,.private-flow.large-type .notice,.private-flow.large-type .step,.private-flow.large-type .ingredient { font-size:1rem }

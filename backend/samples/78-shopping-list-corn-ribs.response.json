@@ -1,0 +1,58 @@
+{
+  "status": 200,
+  "body": {
+    "items": [
+      {
+        "name": "玉米",
+        "quantity": 0.33,
+        "unit": "根"
+      },
+      {
+        "name": "胡萝卜",
+        "quantity": 0.33,
+        "unit": "根"
+      },
+      {
+        "name": "香葱",
+        "quantity": 0.33,
+        "unit": "根"
+      },
+      {
+        "name": "食用油",
+        "quantity": 3.33,
+        "unit": "毫升"
+      },
+      {
+        "name": "黑胡椒粉",
+        "quantity": 1.33,
+        "unit": "克"
+      },
+      {
+        "name": "料酒",
+        "quantity": 3.33,
+        "unit": "毫升"
+      },
+      {
+        "name": "醋",
+        "quantity": 3.33,
+        "unit": "毫升"
+      },
+      {
+        "name": "开水",
+        "quantity": 333.33,
+        "unit": "毫升"
+      }
+    ],
+    "ingredientNotes": [
+      {
+        "recipeId": "corn-ribs-soup",
+        "name": "玉米排骨汤",
+        "servings": 1,
+        "baseServings": 3,
+        "notes": [
+          "排骨500–800克；大葱小半根、姜数片；盐10–15克，按汤量调节。"
+        ]
+      }
+    ]
+  }
+}

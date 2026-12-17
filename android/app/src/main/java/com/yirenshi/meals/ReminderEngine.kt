@@ -191,6 +191,8 @@ internal object ReminderEngine {
         }),
     )
 
+    @Synchronized fun restoreComparison(context: Context) = restoreStateSnapshot(context) to stateSummary(context)
+
     @Synchronized fun stateSummary(context: Context): ReminderStateSummary {
         val current = rows(context)
         return ReminderStateSummary(
@@ -218,15 +220,15 @@ internal object ReminderEngine {
         expectedRulesSnapshot: String,
         saveJournal: () -> Unit,
     ) {
-        check(restoreStateSnapshot(context) == expectedRulesSnapshot) { "提醒规则或待处理提醒在预览后已变化，请重新选择备份并核对" }
+        check(restoreStateSnapshot(context) == expectedRulesSnapshot) { RESTORE_CONFLICT }
+        if (raw == null) return saveJournal()
         val old = rows(context)
-        val restored = raw?.let { encoded -> decodeBackup(encoded).map { fresh(it.copy(enabled = false)) } } ?: old
+        val restored = decodeBackup(raw).map { fresh(it.copy(enabled = false)) }
         write(context, restored)
         try { saveJournal() } catch (failure: Exception) {
             write(context, old)
             throw failure
         }
-        if (raw == null) return
         old.forEach { runCatching { ReminderPlatform.cancel(context, it.rule.id) } }
     }
 }

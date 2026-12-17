@@ -8,150 +8,67 @@
     "count": 15,
     "recipes": [
       {
-        "id": "garlic-greens",
-        "name": "蒜蓉青菜",
-        "category": "素菜",
-        "difficulty": "easy",
-        "mealSlots": [
-          "lunch",
-          "dinner"
-        ],
-        "timeMinutes": 8,
-        "matched": [],
-        "missing": [],
-        "ready": false
-      },
-      {
-        "id": "cucumber-salad",
-        "name": "拍黄瓜",
-        "category": "凉菜",
-        "difficulty": "easy",
-        "mealSlots": [
-          "lunch",
-          "dinner"
-        ],
-        "timeMinutes": 10,
-        "matched": [],
-        "missing": [],
-        "ready": false
-      },
-      {
-        "id": "potato-shreds",
-        "name": "清炒土豆丝",
-        "category": "素菜",
-        "difficulty": "easy",
-        "mealSlots": [
-          "lunch",
-          "dinner"
-        ],
-        "timeMinutes": 10,
-        "matched": [],
-        "missing": [],
-        "ready": false
-      },
-      {
-        "id": "tomato-egg",
-        "name": "番茄炒蛋",
+        "id": "onion-egg",
+        "name": "洋葱炒鸡蛋",
         "category": "炒菜",
         "difficulty": "easy",
         "mealSlots": [
           "lunch",
           "dinner"
         ],
+        "timeMinutes": 5,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      },
+      {
+        "id": "microwave-egg-custard",
+        "name": "微波炉鸡蛋羹",
+        "category": "蒸菜",
+        "difficulty": "easy",
+        "mealSlots": [
+          "breakfast",
+          "lunch",
+          "dinner"
+        ],
         "timeMinutes": 10,
         "matched": [],
         "missing": [],
         "ready": false
       },
       {
-        "id": "corn-peas",
-        "name": "玉米炒豌豆",
-        "category": "素菜",
+        "id": "blanched-choy",
+        "name": "白灼菜心",
+        "category": "蔬菜",
         "difficulty": "easy",
         "mealSlots": [
           "lunch",
           "dinner"
         ],
-        "timeMinutes": 12,
+        "timeMinutes": 15,
         "matched": [],
         "missing": [],
         "ready": false
       },
       {
-        "id": "egg-fried-rice",
-        "name": "蛋炒饭",
-        "category": "主食",
-        "difficulty": "easy",
-        "mealSlots": [
-          "breakfast",
-          "lunch"
-        ],
-        "timeMinutes": 12,
-        "matched": [],
-        "missing": [],
-        "ready": false
-      },
-      {
-        "id": "mushroom-greens",
-        "name": "香菇油菜",
-        "category": "素菜",
+        "id": "snow-peas-sausage",
+        "name": "荷兰豆炒腊肠",
+        "category": "炒菜",
         "difficulty": "easy",
         "mealSlots": [
           "lunch",
           "dinner"
         ],
-        "timeMinutes": 12,
-        "matched": [],
-        "missing": [],
-        "ready": false
-      },
-      {
-        "id": "shrimp-egg",
-        "name": "虾仁蒸蛋",
-        "category": "蒸菜",
-        "difficulty": "medium",
-        "mealSlots": [
-          "breakfast",
-          "dinner"
-        ],
         "timeMinutes": 15,
         "matched": [],
         "missing": [],
         "ready": false
       },
       {
-        "id": "steamed-egg",
-        "name": "蒸水蛋",
-        "category": "蒸菜",
-        "difficulty": "medium",
-        "mealSlots": [
-          "breakfast",
-          "dinner"
-        ],
-        "timeMinutes": 15,
-        "matched": [],
-        "missing": [],
-        "ready": false
-      },
-      {
-        "id": "tomato-noodle",
-        "name": "番茄鸡蛋面",
-        "category": "主食",
-        "difficulty": "medium",
-        "mealSlots": [
-          "breakfast",
-          "lunch"
-        ],
-        "timeMinutes": 15,
-        "matched": [],
-        "missing": [],
-        "ready": false
-      },
-      {
-        "id": "tomato-tofu-soup",
-        "name": "番茄豆腐汤",
-        "category": "汤",
-        "difficulty": "medium",
+        "id": "spinach-egg",
+        "name": "菠菜炒鸡蛋",
+        "category": "炒菜",
+        "difficulty": "easy",
         "mealSlots": [
           "lunch",
           "dinner"
@@ -162,38 +79,38 @@
         "ready": false
       },
       {
-        "id": "pork-pepper",
-        "name": "青椒肉丝",
-        "category": "肉类",
-        "difficulty": "medium",
+        "id": "sweet-tomato",
+        "name": "糖拌西红柿",
+        "category": "凉菜",
+        "difficulty": "easy",
         "mealSlots": [
           "lunch",
           "dinner"
         ],
-        "timeMinutes": 18,
+        "timeMinutes": 15,
         "matched": [],
         "missing": [],
         "ready": false
       },
       {
-        "id": "tofu-braise",
-        "name": "家常豆腐",
-        "category": "家常菜",
-        "difficulty": "medium",
+        "id": "zucchini-egg",
+        "name": "西葫芦炒鸡蛋",
+        "category": "炒菜",
+        "difficulty": "easy",
         "mealSlots": [
           "lunch",
           "dinner"
         ],
-        "timeMinutes": 18,
+        "timeMinutes": 15,
         "matched": [],
         "missing": [],
         "ready": false
       },
       {
-        "id": "chicken-mushroom",
-        "name": "香菇鸡丁",
-        "category": "肉类",
-        "difficulty": "hard",
+        "id": "pepper-lotus",
+        "name": "小炒藕丁",
+        "category": "炒菜",
+        "difficulty": "medium",
         "mealSlots": [
           "lunch",
           "dinner"
@@ -204,8 +121,79 @@
         "ready": false
       },
       {
-        "id": "beef-noodle",
-        "name": "番茄牛肉面",
+        "id": "shredded-cabbage",
+        "name": "手撕包菜",
+        "category": "炒菜",
+        "difficulty": "medium",
+        "mealSlots": [
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 20,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      },
+      {
+        "id": "tomato-noodle",
+        "name": "西红柿鸡蛋挂面",
+        "category": "主食",
+        "difficulty": "easy",
+        "mealSlots": [
+          "breakfast",
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 20,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      },
+      {
+        "id": "braised-melon",
+        "name": "红烧冬瓜",
+        "category": "烧菜",
+        "difficulty": "medium",
+        "mealSlots": [
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 25,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      },
+      {
+        "id": "mapo-duck-egg",
+        "name": "麻婆豆腐（咸鸭蛋版）",
+        "category": "烧菜",
+        "difficulty": "medium",
+        "mealSlots": [
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 40,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      },
+      {
+        "id": "butter-shrimp",
+        "name": "黄油煎虾",
+        "category": "海鲜",
+        "difficulty": "medium",
+        "mealSlots": [
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 60,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      },
+      {
+        "id": "ham-onigiri",
+        "name": "火腿饭团",
         "category": "主食",
         "difficulty": "hard",
         "mealSlots": [
@@ -213,7 +201,21 @@
           "lunch",
           "dinner"
         ],
-        "timeMinutes": 25,
+        "timeMinutes": 60,
+        "matched": [],
+        "missing": [],
+        "ready": false
+      },
+      {
+        "id": "corn-ribs-soup",
+        "name": "玉米排骨汤",
+        "category": "汤",
+        "difficulty": "medium",
+        "mealSlots": [
+          "lunch",
+          "dinner"
+        ],
+        "timeMinutes": 90,
         "matched": [],
         "missing": [],
         "ready": false

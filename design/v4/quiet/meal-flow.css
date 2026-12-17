@@ -1,0 +1,133 @@
+/* V4.1 食谱与做菜，延续已确认两页的颜色、按钮和列表规格。 */
+#meal-review { max-width:1380px; margin:auto; padding:0 clamp(16px,3vw,40px) 48px }
+#meal-review .workspace { grid-template-columns:220px minmax(0,1fr); gap:30px }
+#meal-review .stage { gap:28px }
+#meal-review .stage .phone { height:var(--height,844px) }
+.flow { --warm:#f2eee3 }
+.flow[data-theme="dark"] { --warm:#222c37 }
+.flow ::selection { background:var(--tint); color:var(--ink) }
+.flow button:disabled { cursor:default; opacity:.45 }
+.flow button:hover:enabled { background-color:var(--tint) }
+.flow button.primary:hover:enabled { background:var(--primary); filter:brightness(1.08) }
+.flow input { font:inherit; color:var(--ink); caret-color:var(--accent); accent-color:var(--accent) }
+.flow input:focus-visible,.flow a:focus-visible { outline:2px solid var(--accent); outline-offset:3px }
+.flow .page-head { min-height:56px; gap:4px 8px; flex-wrap:nowrap }
+.flow .page-head > .meta { margin-left:auto }
+.flow .page-head .heading { font-size:1.05rem; font-weight:600; overflow-wrap:anywhere }
+.flow .back { width:44px; height:44px; margin-left:-10px; flex:none; border-radius:50% }
+.flow .page-head .right-action { margin-left:auto; color:var(--accent); font-size:.875rem; white-space:nowrap }
+.flow .bookmark { width:44px; margin-left:auto; margin-right:-9px; flex:none }
+.flow .bookmark[aria-pressed="true"] { color:var(--accent) }
+.flow .bookmark[aria-pressed="true"] svg { fill:var(--tint) }
+.flow .search-field { display:flex; align-items:center; gap:9px; background:var(--warm); border-radius:12px; padding-left:12px; min-height:48px; margin:8px 0 6px }
+.flow .search-field svg { color:var(--muted); width:20px }
+.flow .search-field input { min-width:0; flex:1; width:100%; border:0; background:none; height:48px; outline:0; font-size:.9375rem }
+.flow .search-field:focus-within { box-shadow:inset 0 0 0 2px var(--accent) }
+.flow input::placeholder { color:var(--muted); opacity:1 }
+.flow .filters { display:flex; gap:20px; padding:0; margin:0 0 8px; border-bottom:1px solid var(--rule) }
+.flow .filters button { font-size:.9375rem; color:var(--muted); position:relative; min-width:0; min-height:48px; padding:0 2px }
+.flow .filters button[aria-pressed="true"] { color:var(--ink); font-weight:650 }
+.flow .filters button[aria-pressed="true"]::after { content:''; position:absolute; inset:auto 0 0; height:2px; background:var(--accent); border-radius:2px }
+.flow .pantry-entry { display:flex; align-items:center; gap:8px; width:100%; min-height:48px; color:var(--accent); justify-content:flex-start; font-size:.9375rem }
+.flow .pantry-entry .right { margin-left:auto }
+.flow .resume { display:flex; align-items:center; gap:10px; text-align:left; width:100%; background:var(--tint); border-radius:12px; padding:12px; margin:10px 0 18px }
+.flow .resume span { display:block }
+.flow .resume strong { font-size:1rem; font-weight:600 }
+.flow .resume small { font-size:.8125rem; color:var(--muted) }
+.flow .resume > .ic { margin-left:auto; color:var(--accent) }
+.flow .featured { display:block; width:100%; margin:10px 0 16px; text-align:left }
+.flow .featured .cover { height:clamp(138px,40cqw,176px) }
+.flow .featured .dish-line { margin-top:9px }
+.flow .featured .brush { font-size:1.8rem }
+.flow .featured .meta { display:block }
+.flow .section-title { margin-top:8px }
+.flow .recipe-row { width:100%; display:flex; gap:12px; align-items:center; padding:13px 0; min-height:84px; border-bottom:1px solid var(--rule); text-align:left; justify-content:flex-start }
+.flow .recipe-row img { width:66px; height:66px; object-fit:cover; border-radius:10px; flex:none }
+.flow .recipe-row .row-copy { flex:1; min-width:0 }
+.flow .recipe-row strong { display:block; font-size:1.0625rem; font-weight:600; overflow-wrap:anywhere }
+.flow .recipe-row small { display:block; font-size:.8125rem; color:var(--muted); margin-top:5px }
+.flow .recipe-row .match { color:var(--success); margin-top:4px }
+.flow .catalog-note { display:flex; align-items:center; gap:8px; font-size:.8125rem; color:var(--muted); padding:6px 0 12px }
+.flow .catalog-note button { margin-left:auto; color:var(--accent); padding-inline:6px; font-size:.875rem }
+.flow .state { min-height:260px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:12px; padding:28px 0 }
+.flow .state .ic { width:32px; height:32px; color:var(--muted) }
+.flow .state h2 { font-size:1.25rem }
+.flow .state p { color:var(--muted); font-size:.9375rem; line-height:1.7 }
+.flow .text-button { color:var(--accent); padding-inline:8px; font-size:.9375rem }
+.flow .tray { padding:10px var(--side) 12px; border-top:1px solid var(--rule) }
+.flow .tray .primary { display:flex; gap:12px; justify-content:space-between; padding-inline:16px }
+.flow .tray .primary small { font-size:.875rem; font-weight:400 }
+.flow .tray .primary small { display:flex; align-items:center; gap:8px }
+.flow .detail-title { margin:15px 0 6px; font-size:2.1rem; font-weight:400 }
+.flow .flow-title { margin:15px 0 6px; font-size:1.625rem; font-weight:700 }
+.flow .detail-cover { height:clamp(150px,48cqw,210px); margin-top:4px }
+.flow .portion { margin-top:22px; border-bottom:1px solid var(--rule); padding-bottom:10px }
+.flow .portion-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:space-between }
+.flow .portion-head h2 { font-size:1.125rem }
+.flow .stepper { display:inline-flex; align-items:center; gap:0; background:var(--warm); border-radius:10px; flex:none }
+.flow .stepper button { width:44px; border-radius:10px }
+.flow .stepper .ic { width:17px; height:17px }
+.flow .stepper span { min-width:64px; font-size:.9375rem; text-align:center; font-weight:600 }
+.flow .portion > p { font-size:.8125rem; color:var(--muted); margin-top:9px; line-height:1.65 }
+.flow .ingredient { display:flex; gap:12px; align-items:baseline; min-height:44px; padding:11px 0; border-bottom:1px solid var(--rule); font-size:.9375rem }
+.flow .ingredient > span:first-child { min-width:0; overflow-wrap:anywhere }
+.flow .ingredient .quantity { font-size:.875rem }
+.flow .ingredient .quantity b { font-size:1.125rem; font-weight:600 }
+.flow .note { font-size:.8125rem; color:var(--muted); line-height:1.8; padding:12px 0 }
+.flow .method { margin:20px 0 0; padding-left:24px; font-size:.9375rem; line-height:1.8 }
+.flow .method li { padding-left:5px; margin-bottom:13px }
+.flow .method li::marker { color:var(--accent); font-weight:600 }
+.flow .source-note { border-top:1px solid var(--rule); margin-top:20px; padding-top:14px; color:var(--muted); font-size:.8125rem; line-height:1.8 }
+.flow .source-note a { display:inline-flex; min-height:44px; align-items:center; color:var(--accent); text-underline-offset:4px }
+.flow .legacy-note { background:var(--warm); color:var(--muted); font-size:.8125rem; line-height:1.8; padding:12px; border-radius:10px; margin-top:12px }
+.flow .primary-row { padding:10px var(--side) 14px; display:flex; gap:10px }
+.flow .primary-row .secondary { flex:none; min-width:88px; padding:8px 14px; color:var(--accent); border:1px solid var(--outline); border-radius:12px }
+.flow .primary-row .primary { flex:1; min-width:0 }
+.flow .plan-row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; border-bottom:1px solid var(--rule); padding:18px 0 }
+.flow .plan-row .plan-name { flex:1; min-width:150px }
+.flow .plan-row strong { display:block; font-size:1.05rem; font-weight:600 }
+.flow .plan-row .meta { display:block; margin-top:5px }
+.flow .plan-row .text-button { font-size:.8125rem; padding:0; justify-content:flex-start }
+.flow .date-field { display:flex; align-items:center; gap:12px; margin:20px 0; justify-content:space-between; flex-wrap:wrap }
+.flow .date-field input { border:1px solid var(--outline); border-radius:10px; background:transparent; min-height:44px; min-width:0; max-width:100%; padding:8px 10px; font-size:.9375rem }
+.flow .check-summary { padding:14px 0; color:var(--muted); font-size:.875rem; line-height:1.8 }
+.flow .chips { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0 24px }
+.flow .chip { padding:8px 13px; border:1px solid var(--outline); border-radius:10px; min-height:44px; font-size:.9375rem }
+.flow .chip[aria-pressed="true"] { background:var(--check); color:var(--on); border-color:var(--check) }
+.flow .cooking-meta { padding:12px 0 18px; border-bottom:1px solid var(--rule) }
+.flow .cooking-meta .brush { font-size:1.9rem; line-height:1.3 }
+.flow .cooking-meta > p { margin-top:5px; font-size:.875rem; color:var(--muted) }
+.flow .step-meter { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:28px; font-size:.9375rem; color:var(--accent) }
+.flow .step-meter b { font-size:1.5rem; font-weight:600 }
+.flow .step-progress { display:flex; gap:5px; margin-top:14px }
+.flow .step-progress span { flex:1; height:3px; border-radius:3px; background:var(--rule) }
+.flow .step-progress .visited { background:var(--check) }
+.flow .instruction { margin:28px 0 32px; font-size:1.625rem; line-height:1.75; font-weight:550; overflow-wrap:anywhere }
+.flow .next-preview { border-top:1px solid var(--rule); padding:18px 0 16px }
+.flow .next-preview > p { color:var(--muted); font-size:.875rem; line-height:1.75; margin-top:7px }
+.flow .next-preview > strong { font-size:.875rem; font-weight:600 }
+.flow .cooking-ingredients { border-top:1px solid var(--rule); margin-top:12px }
+.flow .cooking-ingredients summary { display:flex; align-items:center; justify-content:space-between; min-height:52px; cursor:pointer; font-size:.9375rem; color:var(--accent); list-style:none }
+.flow .cooking-ingredients summary::-webkit-details-marker { display:none }
+.flow .cooking-ingredients[open] .down { transform:rotate(180deg) }
+.flow .step-footer { padding:12px var(--side) 14px; display:flex; align-items:center; gap:16px }
+.flow .step-footer > button:first-child { min-width:72px; flex:none; font-size:1rem; color:var(--accent) }
+.flow .step-footer .primary { flex:1 }
+.flow .save-caption { font-size:.8125rem; color:var(--muted); text-align:center; padding:0 var(--side) 7px }
+.flow .complete { text-align:center; padding:35px 0 20px }
+.flow .complete .circle { width:48px; height:48px; margin-bottom:20px }
+.flow .complete .ic { width:28px; height:28px }
+.flow .complete h1 { font-size:1.625rem; margin-bottom:12px }
+.flow .complete > p { font-size:.9375rem; color:var(--muted) }
+.flow .complete img { width:100%; height:190px; object-fit:cover; border-radius:12px; margin:26px 0 18px }
+.flow .complete .brush { font-size:1.8rem; color:var(--ink) }
+.flow .complete .done-dish { margin-top:9px; color:var(--ink) }
+.flow .notice { margin:4px var(--side) 8px; border-radius:10px; padding:12px; background:var(--tint); font-size:.875rem; line-height:1.5; color:var(--ink) }
+.flow .notice.error { color:var(--seal) }
+.flow .locked-note { padding:12px 0; color:var(--muted); font-size:.875rem; line-height:1.8 }
+.flow .scaled-note { font-size:.8125rem; line-height:1.65; color:var(--muted); padding-top:14px }
+.flow .today-preview { padding-top:14px }
+.flow .skeleton { background:var(--warm); height:68px; margin:14px 0; border-radius:10px }
+@media (max-width:1180px) { #meal-review .workspace { display:block } #meal-review .controls { position:static; display:flex; flex-wrap:wrap; gap:10px; padding:0 } #meal-review .controls h2 { display:none } #meal-review .tools { display:flex; margin:0 } #meal-review .views { min-width:200px } #meal-review .tools label { gap:8px } #meal-review .guide { width:100%; margin:0; padding:4px 0 10px; border:0 } #meal-review .guide > p:first-child { display:none } #meal-review .controls details { border:0; margin-right:10px } #meal-review .controls details[open] { flex-basis:100% } }
+@media (max-width:760px) { #meal-review { padding:0 10px 28px } #meal-review .controls { display:contents } #meal-review .tools { width:100% } #meal-review .tools label { display:block; flex:1 } #meal-review .guide { order:2; padding:14px 0 } #meal-review .stage { gap:18px } #meal-review .stage .phone { height:min(var(--height,844px),max(650px,92dvh)) } }
+@container (max-width:345px) { .flow .filters { gap:16px } .flow .instruction { font-size:1.5rem } .flow .page-head > .meta { font-size:.8125rem } }

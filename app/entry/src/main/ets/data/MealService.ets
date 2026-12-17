@@ -1,6 +1,6 @@
 import { MealDetail } from './Catalog';
 import { http } from '@kit.NetworkKit';
-import { MealRecipe, RecipeIngredient, RecipeSelection } from './Recipes';
+import { CatalogRecipe, MealRecipe, RecipeIngredient, RecipeSelection, hasText, validCatalogMetadata, validDraft } from './Recipes';
 
 interface RecipeResponse { recipes: MealRecipe[]; }
 interface ShoppingResponse { items: RecipeIngredient[]; }
@@ -59,9 +59,9 @@ async function requestList(port: number, body: ShoppingRequest): Promise<RecipeI
 interface RecipeDetailResponse { recipe: MealDetail; }
 export async function fetchDetail(port: number, id: string): Promise<MealDetail> {
   const payload = JSON.parse(await request(port, '/recipes/' + encodeURIComponent(id), http.RequestMethod.GET)) as RecipeDetailResponse;
-  const recipe = payload.recipe;
-  if (!recipe || recipe.id !== id || !Array.isArray(recipe.steps) || !recipe.steps.length ||
-    !recipe.steps.every((s: string): boolean => typeof s === 'string' && s.trim().length > 0) ||
-    !Array.isArray(recipe.ingredients) || !recipe.ingredients.every(validIngredient)) { throw new Error('菜谱详情无效'); }
+  const recipe = payload.recipe as CatalogRecipe;
+  if (!recipe || recipe.id !== id || !validDraft(recipe) || !hasText(recipe.source) || !validCatalogMetadata(recipe, true) ||
+    !recipe.ingredients.every(validIngredient)) { throw new Error('菜谱详情无效'); }
+  recipe.localPhotoPath = undefined;
   return recipe;
 }

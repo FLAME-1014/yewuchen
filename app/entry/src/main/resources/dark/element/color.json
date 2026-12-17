@@ -107,6 +107,86 @@
     {
       "name": "v3_run",
       "value": "#30D158"
+    },
+    {
+      "name": "v4_bg",
+      "value": "#141C25"
+    },
+    {
+      "name": "v4_surface",
+      "value": "#1D2934"
+    },
+    {
+      "name": "v4_ink",
+      "value": "#F4EFE3"
+    },
+    {
+      "name": "v4_muted",
+      "value": "#B3BDC5"
+    },
+    {
+      "name": "v4_accent",
+      "value": "#ADD5F5"
+    },
+    {
+      "name": "v4_primary",
+      "value": "#EAE6D9"
+    },
+    {
+      "name": "v4_on_primary",
+      "value": "#142432"
+    },
+    {
+      "name": "v4_rule",
+      "value": "#35424E"
+    },
+    {
+      "name": "v4_tint",
+      "value": "#25394A"
+    },
+    {
+      "name": "v4_check",
+      "value": "#A3CBE7"
+    },
+    {
+      "name": "v4_success",
+      "value": "#9BD5B0"
+    },
+    {
+      "name": "v4_seal",
+      "value": "#F2AC94"
+    },
+    {
+      "name": "v4_focus",
+      "value": "#ADD5F5"
+    },
+    {
+      "name": "v4_outline",
+      "value": "#AAB8C3"
+    },
+    {
+      "name": "v4_water",
+      "value": "#85B7E3"
+    },
+    {
+      "name": "v4_sleep",
+      "value": "#B9A8E7"
+    },
+    {
+      "name": "v4_run",
+      "value": "#8BC7A4"
+    },
+    {
+      "name": "v4_warm",
+      "value": "#222C37"
+    },
+    {
+      "name": "v4_warning",
+      "value": "#F2AC94"
+    },
+    {
+      "name": "v4_on_warning",
+      "value": "#141C25"
     }
   ]
 }

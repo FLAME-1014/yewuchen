@@ -1,0 +1,386 @@
+/* 贪狼化忌 · 统一风格 · 外壳、卡纸、排字与控件。依赖 tokens.css。 */
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--desk);
+  color: var(--ink);
+  font-family: var(--font-kai);
+  font-size: var(--fs-body);
+  line-height: 22px;
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+::selection { background: var(--select); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.screen {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  height: 100%;
+  min-height: 780px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--desk);
+  color: var(--ink);
+}
+
+/* ---------- 系统状态栏（鸿蒙模板尺寸，系统字体） ---------- */
+.sb {
+  flex: none;
+  height: var(--sb-h);
+  padding: 8px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink);
+  font-family: var(--font-sys);
+}
+.sb-time { width: 40px; font-size: 15px; line-height: 20px; font-weight: 500; white-space: nowrap; }
+.sb-icons { width: 96px; height: 13px; position: relative; flex: none; }
+.sb-icon { position: absolute; display: block; background-repeat: no-repeat; background-position: center; background-size: contain; }
+.sb-icon.wifi { left: .401px; top: calc(50% + .296px); width: 15.344px; height: 12.001px; background-image: var(--sb-wifi); }
+.sb-icon.card1 { left: 21.398px; top: calc(50% + .297px); width: 21.5px; height: 12px; background-image: var(--sb-card1); }
+.sb-icon.card2 { left: 47.398px; top: calc(50% + .297px); width: 17.5px; height: 12px; background-image: var(--sb-card2); }
+.sb-icon.battery { left: 70.25px; top: 50%; width: 25.75px; height: 13px; background-image: var(--sb-battery); }
+
+/* ---------- 台面、盒里垫在后面的那张卡、卡纸 ---------- */
+.desk {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 32px var(--desk-pad) 0;
+  display: flex;
+  flex-direction: column;
+}
+.stack {
+  position: absolute;
+  left: 10px;
+  right: 4px;
+  top: 33px;
+  bottom: 61px;
+  border-radius: 2px;
+  background: var(--paper-back);
+  transform: rotate(1.1deg);
+  pointer-events: none;
+}
+.paper {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  box-shadow: 0 8px 18px rgba(52, 42, 24, .16);
+}
+.paper::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 14px;
+  width: 1px;
+  background: var(--margin);
+  opacity: .6;
+  pointer-events: none;
+}
+.card-tab {
+  position: absolute;
+  top: -25px;
+  left: 30px;
+  height: 26px;
+  padding: 0 14px;
+  border: 1px solid var(--rule-strong);
+  border-bottom: 0;
+  border-radius: var(--r-tab) var(--r-tab) 0 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--fs-tab);
+  line-height: 25px;
+  letter-spacing: .12em;
+  white-space: nowrap;
+}
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px var(--paper-pad-r) var(--sp-4) var(--paper-pad-l);
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent);
+}
+.scroll::-webkit-scrollbar { display: none; }
+
+/* ---------- 排字 ---------- */
+.brand { font-size: var(--fs-brand); line-height: 28px; letter-spacing: .1em; white-space: nowrap; color: var(--ink-deep); }
+.head { display: flex; align-items: center; gap: var(--sp-1); min-height: var(--tap); }
+.head .quick:first-of-type { margin-left: auto; }
+
+/* 次要动作：蓝黑墨字，下面一道手画的线；箭头是同一笔画的矢量图 */
+.quick, .link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: var(--fs-small);
+  line-height: 24px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.quick::after, .link::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 7px;
+  height: 1px;
+  background: currentColor;
+  opacity: .42;
+  transform: rotate(-.6deg);
+}
+.link:has(svg)::after { right: 27px; }
+.link svg, .fold svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+.streak { display: flex; align-items: baseline; min-height: 30px; }
+.streak .num { font-size: var(--fs-metric); margin: 0 2px; color: var(--ink-deep); }
+.streak .count { margin-left: auto; font-size: var(--fs-small); color: var(--pencil); }
+
+.sec { display: flex; align-items: baseline; gap: var(--sp-2); min-height: var(--tap); }
+.sec h3 { margin: 0; font-size: var(--fs-section); line-height: 24px; font-weight: 400; white-space: nowrap; color: var(--ink-deep); }
+.sec .sub { font-size: var(--fs-small); color: var(--pencil); white-space: nowrap; }
+.sec .sub.ok, .ok { color: var(--ok); }
+.sec .link { align-self: baseline; height: auto; margin: -10px 0 -10px auto; padding: 10px var(--sp-1); }
+
+.page-head { display: flex; align-items: baseline; gap: var(--sp-2); min-height: var(--tap); }
+.page-head h2 { margin: 0; font-size: var(--fs-page); line-height: 28px; font-weight: 400; color: var(--ink-deep); }
+.page-head .count { margin-left: auto; font-size: var(--fs-metric); font-variant-numeric: tabular-nums; color: var(--ink-deep); }
+.source { margin: 0 0 var(--sp-1); font-size: var(--fs-small); color: var(--pencil); }
+.note { margin: var(--sp-2) 0 0; font-size: var(--fs-small); color: var(--pencil); }
+
+/* ---------- 墨圈：没做时只有一圈铅笔灰的浅圈，做了就用墨画上一圈 ---------- */
+.ring { position: relative; display: inline-block; vertical-align: -5px; width: 22px; height: 22px; flex: none; }
+.ring svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; fill: none; overflow: visible; stroke-linecap: round; stroke-linejoin: round; }
+/* 铅笔圈是「还没做」的控件边界，对纸面保持 3:1 以上，所以不能太淡 */
+.ring .guide { stroke: var(--pencil); stroke-width: 1; opacity: .82; }
+.ring .stroke { stroke: var(--ink); stroke-width: 1.7; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.done > .ring .stroke, .ring.done .stroke, .row.bought .ring .stroke { stroke-dashoffset: 0; transition: stroke-dashoffset .3s ease-out; }
+
+.meals { display: flex; align-items: flex-end; gap: var(--sp-1); border-bottom: 1px solid var(--rule); }
+.meal { display: inline-flex; align-items: center; gap: 6px; height: var(--tap); padding: 0 10px 8px 0; border: 0; background: none; cursor: pointer; }
+.meal.done { color: var(--pencil); }
+
+/* ---------- 菜与照片 ---------- */
+.dish { margin-top: var(--sp-3); }
+.dish h2 { margin: 0; font-size: var(--fs-dish); line-height: 40px; font-weight: 400; letter-spacing: .02em; color: var(--ink-deep); }
+.dish .meta { margin: 2px 0 0; font-size: var(--fs-small); line-height: 19px; color: var(--pencil); }
+.photo {
+  position: relative;
+  display: block;
+  margin: 18px 4px 12px 2px;
+  padding: 6px;
+  background: var(--print);
+  box-shadow: 0 6px 14px rgba(52, 42, 24, .24);
+  transform: rotate(-1.2deg);
+}
+.photo img { display: block; width: 100%; height: 146px; object-fit: cover; object-position: center 58%; }
+.photo-tag {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  padding: 2px 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--fs-tag);
+  line-height: 18px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .28);
+}
+.tape { position: absolute; width: 56px; height: 18px; background: var(--tape); box-shadow: 0 1px 1px rgba(52, 42, 24, .12); pointer-events: none; clip-path: polygon(0 14%, 5% 0, 97% 3%, 100% 22%, 99% 88%, 95% 100%, 4% 97%, 0 82%); }
+.tape.a { left: -16px; top: -9px; transform: rotate(-40deg); }
+.tape.b { right: -16px; bottom: -9px; transform: rotate(-40deg); }
+.photo.empty {
+  display: block;
+  width: calc(100% - 6px);
+  height: 136px;
+  margin-top: 20px;
+  padding: 0;
+  border: 1px dashed var(--rule-strong);
+  background: none;
+  box-shadow: none;
+  transform: none;
+  cursor: pointer;
+}
+
+/* ---------- 横线上的行：字贴着线写；清单行的数量在右端，是这一行最大的字 ---------- */
+.row {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 56px;
+  padding: 0 0 4px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.row::after { content: ""; position: absolute; left: 0; right: 0; bottom: 5px; height: 1px; background: var(--rule); }
+.row .ring { margin-bottom: 2px; }
+.row .name { flex: 1; min-width: 0; font-size: var(--fs-body); line-height: 24px; }
+.qty { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink); }
+.qty b { font-weight: 400; font-size: var(--fs-qty); line-height: 30px; color: var(--ink-deep); }
+.qty span { margin-left: 1px; font-size: var(--fs-body); }
+.row .sub { font-size: var(--fs-small); color: var(--pencil); white-space: nowrap; }
+.row .sub.ok { color: var(--ok); }
+.row.done .name, .row.done .qty, .row.done .qty b { color: var(--pencil); }
+.row.rec { cursor: default; min-height: 50px; }
+.row.rec .sub { margin-left: auto; }
+.row.rec .dot { width: 6px; height: 6px; border-radius: 50%; align-self: center; margin-bottom: 8px; flex: none; }
+.row.rec .qty b { font-size: var(--fs-record); line-height: 26px; }
+.row.bought { cursor: default; min-height: 44px; }
+.row.bought .name, .row.bought .qty, .row.bought .qty b { color: var(--pencil); }
+.row.bought .qty b { font-size: var(--fs-body); line-height: 22px; }
+.row.bought .qty span { font-size: var(--fs-small); }
+.rows.bought { margin-top: var(--sp-1); }
+
+.fold {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  height: 50px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--rule-strong);
+  background: none;
+  font-size: var(--fs-small);
+  color: var(--pencil);
+  cursor: pointer;
+}
+.fold b { font-weight: 400; font-size: var(--fs-body); color: var(--ink); }
+.fold > .label { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; color: var(--ink); }
+
+/* 进度：不超过十二项时一项一圈，买好一项画实一圈；更多时换成一条墨线，画到哪儿就是买了多少 */
+.tally { display: flex; align-items: center; gap: 5px; height: 26px; margin-bottom: 2px; }
+.tally .ring { width: 16px; height: 16px; }
+.tally .ring .guide { stroke-width: 1.4; }
+.tally .ring .stroke { stroke-width: 2.2; }
+.tally.line svg { display: block; width: 100%; height: 12px; fill: none; overflow: visible; stroke-linecap: round; }
+.tally.line .guide { stroke: var(--pencil); stroke-width: 1; opacity: .82; }
+.tally.line .stroke { stroke: var(--ink); stroke-width: 2.4; transition: stroke-dasharray .3s ease-out; }
+
+/* ---------- 待办 ---------- */
+.todo { margin-top: var(--sp-2); }
+.remind { display: flex; align-items: baseline; gap: var(--sp-2); padding: 6px 0 2px; }
+.remind .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); align-self: center; flex: none; }
+.remind b { font-weight: 400; }
+.remind span { font-size: var(--fs-small); color: var(--pencil); }
+.acts { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); padding-bottom: var(--sp-2); }
+.chip {
+  height: var(--tap);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-chip);
+  background: none;
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chip:active { background: var(--tint); }
+
+/* ---------- 纸底的主操作 ---------- */
+.paper-foot { flex: none; padding: 10px var(--paper-pad-r) 14px var(--paper-pad-l); }
+.payoff b { display: block; font-size: var(--fs-btn); line-height: 26px; font-weight: 400; color: var(--ink-deep); }
+.payoff p { margin: 0 0 10px; font-size: var(--fs-small); color: var(--pencil); }
+.btn {
+  display: block;
+  width: 100%;
+  height: 48px;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: var(--pen-deep);
+  color: var(--on-pen);
+  font-size: var(--fs-btn);
+  line-height: 48px;
+  letter-spacing: .3em;
+  text-indent: .3em;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.btn:active { opacity: .88; }
+
+/* ---------- 文件夹分格页签 ---------- */
+.folders { flex: none; height: var(--tabs-h); display: flex; align-items: flex-end; gap: var(--sp-1); padding: 0 var(--desk-pad); }
+.tab {
+  flex: 1;
+  height: 44px;
+  border: 1px solid var(--rule-strong);
+  border-bottom: 0;
+  border-radius: var(--r-tab) var(--r-tab) 0 0;
+  background: var(--tab);
+  color: var(--tab-ink);
+  font-size: var(--fs-tab);
+  line-height: 43px;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tab.on { height: var(--tabs-h); margin-top: -1px; line-height: 52px; background: var(--paper); border-color: var(--paper); color: var(--ink); }
+.sysbar { flex: none; height: var(--sys-h); display: flex; align-items: center; justify-content: center; border-top: 1px solid var(--rule-strong); background: var(--desk-deep); }
+.sysbar i { width: 112px; height: 5px; border-radius: 2.5px; background: var(--sys-pill); }
+
+/* ---------- 撤销纸条：一张斜贴在卡纸上的纸，出现时滑入 ---------- */
+.toast {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 84px;
+  z-index: 5;
+  display: none;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 48px;
+  padding: 0 4px 0 var(--sp-3);
+  border: 0;
+  background: var(--slip);
+  box-shadow: 0 7px 14px rgba(52, 42, 24, .3);
+  transform: rotate(-1.8deg);
+  font-size: var(--fs-small);
+}
+.screen.dark .toast { box-shadow: 0 8px 18px rgba(0, 0, 0, .65); }
+.toast.show { display: flex; animation: slip-in .24s ease-out both; }
+@keyframes slip-in {
+  from { opacity: 0; transform: translateY(12px) rotate(-1.8deg); }
+  to { opacity: 1; transform: translateY(0) rotate(-1.8deg); }
+}
+.toast.high { bottom: 148px; }
+.toast .undo {
+  margin: 0 -4px 0 auto;
+  min-width: var(--tap);
+  height: var(--tap);
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: var(--fs-body);
+  cursor: pointer;
+}
+/* ---------- 采购页：内容不满一屏时，卡纸剩下的部分接着画空横线；没有清单时字居中 ---------- */
+.scroll.fill { display: flex; flex-direction: column; }
+.blank { flex: 1 1 0; min-height: 0; background: repeating-linear-gradient(to bottom, transparent 0 55px, var(--rule) 55px 56px); }
+.scroll.fill > .empty-wrap { flex: 1; display: flex; }
+.empty { flex: 1; display: grid; place-content: center; text-align: center; }
+.empty b { font-size: var(--fs-btn); line-height: 26px; font-weight: 400; color: var(--ink-deep); }

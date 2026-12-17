@@ -1,0 +1,122 @@
+/* 贪狼化忌 · 统一风格 · 样式源（令牌）
+   所有页面只从这里取色值、字体、字号、圆角和间距；页面文件不自带样式。
+   改一处，全部页面生效。 */
+
+/* 楷体：霞鹜文楷屏幕版（SIL OFL 1.1），按字符分片加载；断网时回退到系统楷体 */
+@import url("https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/lxgwwenkaiscreen.css");
+
+:root {
+  --font-kai: "LXGW WenKai Screen", "Kaiti SC", "STKaiti", "KaiTi", "FangSong", serif;
+  --font-sys: "HarmonyOS Sans SC", "HarmonyOS Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+
+  /* 字号：从大到小 30 / 24 / 22 / 20 / 17 / 16 / 15 / 13 / 12，层级只靠字号和墨色 */
+  --fs-dish: 30px;      /* 菜名 */
+  --fs-qty: 24px;       /* 数量的数字，一行里最大的字 */
+  --fs-metric: 22px;    /* 主指标：连续自炊的天数、采购进度计数 */
+  --fs-brand: 20px;     /* 应用名 */
+  --fs-page: 20px;      /* 页面名 */
+  --fs-record: 20px;    /* 身体记录的数值，比主指标小一档 */
+  --fs-btn: 17px;       /* 主按钮、结语 */
+  --fs-section: 16px;   /* 小节标题 */
+  --fs-body: 15px;      /* 正文、单位 */
+  --fs-small: 13px;     /* 次要文字 */
+  --fs-tab: 13px;       /* 页签 */
+  --fs-tag: 12px;       /* 照片角标 */
+
+  /* 圆角 */
+  --r-btn: 6px;
+  --r-chip: 6px;
+  --r-tab: 6px;
+
+  /* 间距 */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+
+  /* 触控与外壳 */
+  --tap: 44px;
+  --sb-h: 36px;
+  --tabs-h: 58px;
+  --sys-h: 28px;
+  --desk-pad: 8px;
+  --paper-pad-l: 30px;
+  --paper-pad-r: 14px;
+}
+
+/* 浅色：奶油卡纸放在牛皮台面上，钢笔蓝黑写字，铅笔灰做次要。
+   令牌同时挂在根节点上，屏幕外的页面底色也从这里取；深色由 state.js 同时切到根节点和 .screen。 */
+:root,
+.screen {
+  --desk: #E4DAC7;
+  --desk-deep: #D8CDB8;
+  --paper: #FBF7EC;
+  --paper-back: #F3EBDC;
+  --slip: #FFFFFF;
+  --print: #FFFFFF;
+  --tab: #DDD3BE;
+  --tab-ink: #5F5A4E;
+  --ink: #22304A;
+  --ink-deep: #141C2C;
+  --pencil: #6B665A;
+  --rule: rgba(43, 58, 85, .16);
+  --rule-strong: rgba(43, 58, 85, .66);
+  --margin: #C44A3A;
+  --pen: #2F63A8;
+  --pen-deep: #24405F;
+  --on-pen: #FBF7EC;
+  --tape: rgba(236, 219, 166, .84);
+  --tint: rgba(47, 99, 168, .08);
+  --ok: #2E7D4F;
+  --water: #4A90E2;
+  --sleep: #8B7CF6;
+  --run: #34C759;
+  --select: rgba(47, 99, 168, .2);
+  --focus: #2F63A8;
+  --sys-pill: rgba(34, 48, 74, .28);
+  --sb-wifi: url("../../v3-mock/assets/statusbar-wifi-light.png");
+  --sb-card1: url("../../v3-mock/assets/statusbar-single-card-light.png");
+  --sb-card2: url("../../v3-mock/assets/statusbar-dual-card-light.png");
+  --sb-battery: url("../../v3-mock/assets/statusbar-battery-light.png");
+}
+
+/* 深色：深蓝黑的卡纸，骨白墨水写字；不是反色。主按钮是骨白纸配深色字 */
+:root.dark,
+.screen.dark {
+  --desk: #090A0D;
+  --desk-deep: #101216;
+  --paper: #1E232D;
+  --paper-back: #171B22;
+  --slip: #2A303B;
+  --print: #E9E2D2;
+  --tab: #14171D;
+  --tab-ink: #AFA898;
+  --ink: #EFE7D6;
+  --ink-deep: #F7F1E3;
+  --pencil: #AFA898;
+  --rule: rgba(239, 231, 214, .14);
+  --rule-strong: rgba(239, 231, 214, .40);
+  --margin: #D9654F;
+  --pen: #86B2EA;
+  --pen-deep: #EFE7D6;
+  --on-pen: #14171D;
+  --tape: rgba(214, 196, 150, .5);
+  --tint: rgba(134, 178, 234, .12);
+  --ok: #7CD3A0;
+  --water: #6FA8EE;
+  --sleep: #A79BF5;
+  --run: #4CD477;
+  --select: rgba(134, 178, 234, .32);
+  --focus: #86B2EA;
+  --sys-pill: rgba(239, 231, 214, .5);
+  --sb-wifi: url("../../v3-mock/assets/statusbar-wifi-dark.png");
+  --sb-card1: url("../../v3-mock/assets/statusbar-single-card-dark.png");
+  --sb-card2: url("../../v3-mock/assets/statusbar-dual-card-dark.png");
+  --sb-battery: url("../../v3-mock/assets/statusbar-battery-dark.png");
+}
+
+.screen.dark .paper { box-shadow: 0 8px 18px rgba(0, 0, 0, .6); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

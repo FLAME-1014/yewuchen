@@ -1,205 +1,147 @@
 package com.yirenshi.meals
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-private val weekdayLabels = listOf("一", "二", "三", "四", "五", "六", "日")
-
 @Composable
-internal fun PlannerDayRows(vm: MealsViewModel, day: String) {
+internal fun PlannerDayRows(vm: MealsViewModel, day: String, filter: String = "all") {
     val life = vm.life.value
-    val items = plannerAgenda(life, day)
-    var movingSeriesId by rememberSaveable { mutableStateOf<String?>(null) }
-    var moveDay by rememberSaveable { mutableStateOf(HealthDates.shift(day, 1)) }
-    var moveError by rememberSaveable { mutableStateOf<String?>(null) }
+    val items = plannerAgenda(life, day).filter { filter == "all" || it.kind == filter }
+    val canRecord = day <= HealthDates.today()
+    var deletePlan by rememberSaveable { mutableStateOf("") }
+    var moving by rememberSaveable { mutableStateOf("") }
+    var moveDay by rememberSaveable { mutableStateOf(day) }
+    var moveOrigin by rememberSaveable { mutableStateOf(day) }
     if (items.isEmpty()) Text("当天没有安排")
     items.forEach { item ->
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(item.title, style = MaterialTheme.typography.bodyLarge)
-            if (item.seriesId == null) {
-                Text("单次计划 · ${if (item.status == "done") "已完成" else "待完成"}", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row {
-                    TextAction(if (item.status == "done") "撤销完成" else "完成", {
-                        vm.updateLife { state -> state.copy(plans = state.plans.map { plan ->
-                            if (plan.id == item.id) plan.copy(done = !plan.done) else plan
-                        }) }
-                    })
-                    TextAction("删除", { vm.updateLife { state -> state.copy(plans = state.plans.filterNot { it.id == item.id }) } })
-                }
-            } else {
-                Text("${if (item.kind == "habit") "习惯" else "重复计划"} · ${plannerStatusLabel(item.status)}",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row {
-                    TextAction(if (item.status == "done") "撤销完成" else "完成", {
-                        vm.updateLife { state -> plannerSetOccurrence(state, item.seriesId, day,
-                            if (item.status == "done") "pending" else "done") }
-                    })
+            Text((if (item.seriesId == null) "单次计划" else if (item.kind == "habit") "习惯" else "重复计划") + " · " + plannerStatusLabel(item.status), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                TextAction(if (item.status == "done") "撤销完成" else "完成", {
+                    val expectedPlan = life.plans.find { it.id == item.id }
+                    val expectedSeries = life.series.find { it.id == item.seriesId }
+                    vm.updatePlanner(if (item.status == "done") "已撤销一次完成" else "已完成这一次") { current ->
+                        if (item.seriesId == null) {
+                            plannerCheckPlan(current, item.id, expectedPlan)
+                            plannerSetPlanDone(current, item.id, item.status != "done")
+                        } else {
+                            require(current.series.find { it.id == item.seriesId } == expectedSeries && plannerAgenda(current, day).any { it.id == item.id && it.status == item.status }) { "这次安排已变化，请重新查看" }
+                            plannerSetOccurrence(current, item.seriesId, day, if (item.status == "done") "pending" else "done")
+                        }
+                    }
+                }, enabled = canRecord || item.status == "done")
+                if (item.seriesId == null) TextAction("删除", {
+                    life.plans.find { it.id == item.id }?.let { deletePlan = journalJson.encodeToString(Plan.serializer(), it) }
+                }) else {
                     TextAction(if (item.status == "skipped") "撤销跳过" else "跳过", {
-                        vm.updateLife { state -> plannerSetOccurrence(state, item.seriesId, day,
-                            if (item.status == "skipped") "pending" else "skipped") }
-                    })
+                        val expectedSeries = life.series.find { it.id == item.seriesId }
+                        vm.updatePlanner(if (item.status == "skipped") "已恢复一次待办" else "已跳过这一次") { current ->
+                            require(current.series.find { it.id == item.seriesId } == expectedSeries && plannerAgenda(current, day).any { it.id == item.id && it.status == item.status }) { "这次安排已变化，请重新查看" }
+                            plannerSetOccurrence(current, item.seriesId, day, if (item.status == "skipped") "pending" else "skipped")
+                        }
+                    }, enabled = canRecord || item.status == "skipped")
                     TextAction("单次改期", {
-                        movingSeriesId = item.seriesId
-                        moveDay = HealthDates.shift(day, 1)
-                        moveError = null
-                    })
+                        life.series.find { it.id == item.seriesId }?.let {
+                            moving = journalJson.encodeToString(LifeSeries.serializer(), it); moveOrigin = day; moveDay = HealthDates.shift(day, 1)
+                        }
+                    }, enabled = item.status == "pending")
                 }
             }
         }
     }
-    movingSeriesId?.let { seriesId ->
-        AlertDialog(
-            onDismissRequest = { movingSeriesId = null },
-            title = { Text("单次改期") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("原日期 $day 会记为跳过，新日期会生成一条单次计划。")
-                    OutlinedTextField(moveDay, { moveDay = it }, label = { Text("新日期 YYYY-MM-DD") })
-                    moveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    if (deletePlan.isNotEmpty()) {
+        val expected = journalJson.decodeFromString(Plan.serializer(), deletePlan)
+        PlannerDeleteDialog(vm, "删除单次安排？", "删除「" + expected.title + "」（" + expected.day + "），其他日期安排不受影响。", "单次安排已删除", { deletePlan = "" }) { current ->
+            plannerCheckPlan(current, expected.id, expected)
+            current.copy(plans = current.plans.filterNot { it.id == expected.id })
+        }
+    }
+    if (moving.isNotEmpty()) {
+        val expected = journalJson.decodeFromString(LifeSeries.serializer(), moving)
+        PlannerFormDialog(vm, "单次改期", moveDay != HealthDates.shift(moveOrigin, 1), HealthDates.validDay(moveDay) && moveDay != moveOrigin,
+            { moving = "" }, "确认改期", save = {
+                val target = moveDay
+                vm.changePlanner("这一次已改期") { current ->
+                    require(current.series.find { it.id == expected.id } == expected) { "系列已变化，请返回重新打开" }
+                    plannerMoveOnce(current, expected.id, moveOrigin, target)
                 }
-            },
-            confirmButton = {
-                TextAction("确认改期", {
-                    vm.updateLife { state -> plannerMoveOnce(state, seriesId, day, moveDay) }
-                    movingSeriesId = null
-                }, enabled = HealthDates.validDay(moveDay) && moveDay != day)
-            },
-            dismissButton = { TextAction("取消", { movingSeriesId = null }) },
-        )
+            }) {
+            Text("原日期 " + moveOrigin + " 会记为跳过，新日期生成独立单次计划。其他重复日期不变。")
+            PlannerDateAction("选择新日期", moveDay, { moveDay = it })
+        }
     }
 }
 
 @Composable
 internal fun PlannerSeriesEditor(vm: MealsViewModel, selectedDay: String) {
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
-    var title by rememberSaveable { mutableStateOf("") }
-    var kind by rememberSaveable { mutableStateOf("plan") }
-    var startDay by rememberSaveable { mutableStateOf(selectedDay) }
-    var endDay by rememberSaveable { mutableStateOf("") }
-    var weekdaySelection by rememberSaveable { mutableStateOf("") }
-    var error by rememberSaveable { mutableStateOf<String?>(null) }
-    val weekdays = weekdaySelection.split(',').mapNotNull(String::toIntOrNull).distinct().sorted()
-
-    fun open(series: LifeSeries?) {
-        editingId = series?.id ?: ""
-        title = series?.title.orEmpty()
-        kind = series?.kind ?: "plan"
-        startDay = series?.startDay ?: selectedDay
-        endDay = series?.endDay.orEmpty()
-        weekdaySelection = series?.weekdays.orEmpty().joinToString(",")
-        error = null
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    var editSession by rememberSaveable { mutableStateOf("") }
+    var baseline by rememberSaveable { mutableStateOf("") }
+    var deleting by rememberSaveable { mutableStateOf("") }
+    fun snapshot(series: LifeSeries) = journalJson.encodeToString(LifeData.serializer(), LifeData(series = listOf(series), occurrences = vm.life.value.occurrences.filter { it.seriesId == series.id }))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         vm.life.value.series.sortedBy { it.title }.forEach { series ->
-            val historyCount = vm.life.value.occurrences.count { it.seriesId == series.id }
-            Text("${series.title} · ${if (series.kind == "habit") "习惯" else "计划"} · ${series.weekdays.joinToString("、")}")
+            val count = vm.life.value.occurrences.count { it.seriesId == series.id }
+            Text(series.title + " · " + (if (series.kind == "habit") "习惯" else "计划"), style = MaterialTheme.typography.titleSmall)
+            Text(if (series.weekdays.size == 7) "每天 · " + count + " 条打卡" else "周 " + series.weekdays.joinToString("、") + " · " + count + " 条打卡", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row {
-                TextAction("编辑系列", { open(series) })
-                if (historyCount == 0) {
-                    TextAction("删除系列", { vm.updateLife { plannerRemoveSeries(it, series.id) } })
-                } else {
-                    Text("已有 $historyCount 条历史，编辑结束日期可停止后续安排", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                TextAction("编辑系列", { baseline = snapshot(series); editSession = freshId(); editingId = series.id })
+                TextAction("删除系列", { deleting = snapshot(series) })
             }
         }
-        TextAction("新建重复事项", { open(null) })
+        TextAction("新建重复事项", { baseline = ""; editSession = freshId(); editingId = freshId() })
     }
-
     editingId?.let { id ->
-        AlertDialog(
-            onDismissRequest = { editingId = null },
-            title = { Text(if (id.isEmpty()) "新建重复事项" else "编辑重复事项") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(title, { title = it }, label = { Text("标题") }, modifier = Modifier.fillMaxWidth())
-                    Row {
-                        TextAction(if (kind == "plan") "计划 ✓" else "计划", { kind = "plan" })
-                        TextAction(if (kind == "habit") "习惯 ✓" else "习惯", { kind = "habit" })
-                    }
-                    OutlinedTextField(startDay, { startDay = it }, label = { Text("开始日期 YYYY-MM-DD") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(endDay, { endDay = it }, label = { Text("结束日期，可留空") }, modifier = Modifier.fillMaxWidth())
-                    Text("重复星期", style = MaterialTheme.typography.bodyMedium)
-                    Row {
-                        weekdayLabels.forEachIndexed { index, label ->
-                            val value = index + 1
-                            TextAction(if (value in weekdays) "$label ✓" else label, {
-                                weekdaySelection = (if (value in weekdays) weekdays - value else weekdays + value).sorted().joinToString(",")
-                            })
-                        }
-                    }
-                    TextAction(if (weekdays.size == 7) "每日 ✓" else "设为每日", { weekdaySelection = (1..7).joinToString(",") })
-                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        val old = baseline.takeIf(String::isNotEmpty)?.let { journalJson.decodeFromString(LifeData.serializer(), it) }
+        val expected = old?.series?.single()
+        var title by rememberSaveable(editSession) { mutableStateOf(expected?.title.orEmpty()) }
+        var kind by rememberSaveable(editSession) { mutableStateOf(expected?.kind ?: "plan") }
+        var start by rememberSaveable(editSession) { mutableStateOf(expected?.startDay ?: selectedDay) }
+        var end by rememberSaveable(editSession) { mutableStateOf(expected?.endDay.orEmpty()) }
+        var selected by rememberSaveable(editSession) { mutableStateOf(expected?.weekdays.orEmpty().joinToString(",")) }
+        val weekdays = selected.split(',').mapNotNull(String::toIntOrNull).distinct().sorted()
+        val dirty = title != expected?.title.orEmpty() || kind != (expected?.kind ?: "plan") || start != (expected?.startDay ?: selectedDay) || end != expected?.endDay.orEmpty() || weekdays != expected?.weekdays.orEmpty().sorted()
+        PlannerFormDialog(vm, if (expected == null) "新建重复事项" else "编辑重复事项", dirty,
+            title.isNotBlank() && weekdays.isNotEmpty() && HealthDates.validDay(start) && (end.isEmpty() || HealthDates.validDay(end) && end >= start), { editingId = null }, save = {
+                val candidate = LifeSeries(id, title.trim(), kind, start, end, weekdays)
+                vm.changePlanner("重复系列已保存") { current ->
+                    plannerCheckSeries(current, id, expected, old?.occurrences.orEmpty())
+                    plannerSaveSeries(current, candidate)
                 }
-            },
-            confirmButton = {
-                TextAction("保存", {
-                    val candidate = LifeSeries(
-                        id = id.ifEmpty(::freshId), title = title.trim(), kind = kind, startDay = startDay,
-                        endDay = endDay, weekdays = weekdays,
-                    )
-                    val failure = runCatching { plannerSaveSeries(vm.life.value, candidate) }
-                        .exceptionOrNull()
-                    if (failure == null) {
-                        vm.updateLife { plannerSaveSeries(it, candidate) }
-                        editingId = null
-                    } else error = failure.message ?: "请核对标题、日期和重复星期"
-                }, enabled = title.isNotBlank() && HealthDates.validDay(startDay) && weekdays.isNotEmpty() &&
-                    (endDay.isEmpty() || HealthDates.validDay(endDay) && endDay >= startDay))
-            },
-            dismissButton = { TextAction("取消", { editingId = null }) },
-        )
-    }
-}
-
-@Composable
-internal fun PlannerStateEditor(vm: MealsViewModel, day: String) {
-    val saved = vm.life.value.states.find { it.day == day }
-    var mood by rememberSaveable(day) { mutableStateOf(saved?.mood ?: 0) }
-    var energy by rememberSaveable(day) { mutableStateOf(saved?.energy ?: 0) }
-    var note by rememberSaveable(day) { mutableStateOf(saved?.note.orEmpty()) }
-    LaunchedEffect(day, saved) {
-        mood = saved?.mood ?: 0
-        energy = saved?.energy ?: 0
-        note = saved?.note.orEmpty()
-    }
-    ContentCard {
-        Text("心情、精力与短记", style = MaterialTheme.typography.titleMedium)
-        PlannerScoreRow("心情", mood) { mood = it }
-        PlannerScoreRow("精力", energy) { energy = it }
-        OutlinedTextField(note, { note = it }, label = { Text("当天短记") }, modifier = Modifier.fillMaxWidth())
-        Row {
-            TextAction("保存", {
-                vm.updateLife { plannerSaveState(it, LifeState(day, mood.takeIf { it > 0 }, energy.takeIf { it > 0 }, note.trim())) }
-            }, enabled = mood > 0 || energy > 0 || note.isNotBlank())
-            if (saved != null) TextAction("删除", { vm.updateLife { plannerDeleteState(it, day) } })
+            }) {
+            OutlinedTextField(title, { title = it }, label = { Text("标题") }, modifier = Modifier.fillMaxWidth())
+            Row {
+                FilterChip(kind == "plan", { kind = "plan" }, { Text("计划") }); Spacer(Modifier.width(8.dp))
+                FilterChip(kind == "habit", { kind = "habit" }, { Text("习惯") })
+            }
+            PlannerDateAction("开始日期", start, { start = it }, enabled = expected == null)
+            if (expected != null) Text("已有系列的开始日期保留。新规则须覆盖全部已完成和已跳过日期。", style = MaterialTheme.typography.bodySmall)
+            PlannerDateAction("结束日期", end, { end = it }, { end = "" })
+            Text("重复星期")
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("一", "二", "三", "四", "五", "六", "日").forEachIndexed { index, label ->
+                    val value = index + 1
+                    FilterChip(value in weekdays, { selected = (if (value in weekdays) weekdays - value else weekdays + value).sorted().joinToString(",") }, { Text(label, maxLines = 1) }, modifier = Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp))
+                }
+            }
+            TextAction(if (weekdays.size == 7) "每日已选" else "设为每日", { selected = (1..7).joinToString(",") })
         }
     }
-}
-
-@Composable
-private fun PlannerScoreRow(label: String, value: Int, update: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row {
-            (1..5).forEach { score -> TextAction(if (score == value) "$score ✓" else "$score", { update(score) }) }
-            if (value > 0) TextAction("清空", { update(0) })
+    if (deleting.isNotEmpty()) {
+        val snapshot = journalJson.decodeFromString(LifeData.serializer(), deleting)
+        val expected = snapshot.series.single()
+        val done = snapshot.occurrences.count { it.status == "done" }
+        val skipped = snapshot.occurrences.count { it.status == "skipped" }
+        PlannerDeleteDialog(vm, "删除整个系列？", "将删除「" + expected.title + "」和 " + done + " 条完成、" + skipped + " 条跳过记录。独立改期的单次计划会保留。", "系列与打卡已删除", { deleting = "" }) { current ->
+            plannerCheckSeries(current, expected.id, expected, snapshot.occurrences)
+            plannerRemoveSeries(current, expected.id)
         }
     }
 }
@@ -208,21 +150,13 @@ private fun PlannerScoreRow(label: String, value: Int, update: (Int) -> Unit) {
 internal fun PlannerReviewCard(life: LifeData, day: String, month: Boolean, onToggle: () -> Unit, onDay: (String) -> Unit) {
     val review = plannerReview(life, day, month)
     ContentCard {
-        Row(Modifier.fillMaxWidth()) {
-            Text(if (month) "本月生活复盘" else "本周生活复盘", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            TextAction(if (month) "切换到周" else "切换到月", onToggle)
-        }
-        Text("${review.firstDay} 至 ${review.lastDay}")
-        Text("完成计划 ${review.completedPlans} 项 · 完成习惯 ${review.completedHabits} 次 · 跳过 ${review.skipped} 次")
-        Text("状态记录 ${review.stateDays} 天 · 平均心情 ${review.averageMood?.let { "%.1f".format(it) } ?: "—"} · 平均精力 ${review.averageEnergy?.let { "%.1f".format(it) } ?: "—"}")
-        review.days.filter { target ->
-            plannerAgenda(life, target).isNotEmpty() || life.states.any { it.day == target }
-        }.forEach { target -> TextAction("$target · 查看明细", { onDay(target) }) }
+        Text(if (month) "本月生活复盘" else "本周生活复盘", style = MaterialTheme.typography.titleMedium)
+        TextAction(if (month) "切换到周" else "切换到月", onToggle)
+        Text(review.firstDay + " 至 " + review.lastDay)
+        Text("完成计划 " + review.completedPlans + " 项 · 完成习惯 " + review.completedHabits + " 次 · 跳过 " + review.skipped + " 次")
+        Text("状态记录 " + review.stateDays + " 天 · 平均心情 " + (review.averageMood?.let { "%.1f".format(it) } ?: "—") + " · 平均精力 " + (review.averageEnergy?.let { "%.1f".format(it) } ?: "—"))
+        review.days.filter { target -> plannerAgenda(life, target).isNotEmpty() || life.states.any { it.day == target } }.forEach { target -> TextAction(target + " · 查看明细", { onDay(target) }) }
     }
 }
 
-private fun plannerStatusLabel(status: String): String = when (status) {
-    "done" -> "已完成"
-    "skipped" -> "已跳过"
-    else -> "待完成"
-}
+private fun plannerStatusLabel(status: String) = when (status) { "done" -> "已完成"; "skipped" -> "已跳过"; else -> "待完成" }

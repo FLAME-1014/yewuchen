@@ -232,7 +232,8 @@ class PrivateRecipeRepository(
         require(draft.steps.size <= 60 && draft.steps.all { it.text.isNotBlank() && it.text.length <= 400 }) {
             "步骤须为 1 到 400 个字符，最多 60 步"
         }
-        require(draft.steps.all { it.section == null || it.section.length <= 60 }) { "步骤分节不能超过 60 个字符" }
+        require(draft.steps.all { it.section == null || it.section.trim().length <= 60 }) { "步骤分节不能超过 60 个字符" }
+        require(draft.steps.all { it.section == null || it.section == it.section.trim() }) { "请删除小节名开头或结尾的空格" }
         val sourceUrl = draft.source?.url.orEmpty()
         require(sourceUrl.isBlank() || sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://")) { "来源须为 http(s) 地址" }
         val source = draft.source

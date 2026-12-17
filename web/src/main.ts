@@ -1,7 +1,9 @@
 import './style.css'
+import './v41.css'
 
 import {
   ApiConnectionError,
+  ApiError,
   deleteMyRecipe,
   deleteMyRecipePhoto,
   importRecipeDraft,
@@ -43,10 +45,13 @@ import {
   createShoppingList,
   filterPublicRecipes,
   maxServings,
+  privateShoppingBlock,
   readCatalog,
   validatePrivateShoppingSelections,
+  readCatalogPhoto,
+  shoppingNotesFromSelections,
 } from './recipes'
-import type { PublicRecipe, RecipeSummary, Selection } from './recipes'
+import type { PublicCatalog, PublicRecipe, RecipeSummary, Selection, ShoppingIngredientNote } from './recipes'
 import {
   loadShoppingState,
   retainedBoughtKeys,
@@ -104,11 +109,19 @@ function currentShoppingOwner(): string {
 let shoppingOwner = currentShoppingOwner()
 let shoppingState = loadShoppingState(shoppingOwner)
 let authMode: AuthMode = 'login'
+let authReturnRoute: Route = 'welcome'
+let authFromMyRecipes = false
+let serviceReturnRoute: Route | null = null
 const initialSession = currentSession()
 let authExpired = takeSessionNotice() === 'expired'
 let authConnectionUnavailable = false
+let authServiceUnavailable = false
+let authRateLimited = false
 let authRequestBusy = false
 let catalogRecipes: PublicRecipe[] = []
+let legacyCatalogRecipes: PublicRecipe[] = []
+let catalogLoadError: string | null = null
+let catalogInstalled = false
 let catalogPromise: Promise<void> | null = null
 let privateRecipes: PrivateRecipe[] = []
 let privateLoadEpoch = 0
@@ -125,19 +138,113 @@ let healthEditorKind: HealthKind | null = null
 let healthEditorEntryId: string | null = null
 let pendingSleepConfirmation: HealthEntryDraft | null = null
 let healthUndoEntries: HealthEntry[] | null = null
-let statsWeekOffset = 0
 let statsAnchorDay = localDayKey()
 let statsPeriod: 'week' | 'month' = 'week'
+let statsMetric: HealthKind = 'water'
 let recipeTab: 'public' | 'private' = 'public'
 let selectedPublicRecipeId: string | null = null
+let recipeDetailServingId: string | null = null
+let recipeDetailServings = 1
 let cookingPaused = false
 let selectedTodayDay = localDayKey()
 let pantryIngredients = new Set<string>()
 let toastTimer: number | null = null
 const photoUrls = new Map<string, string>()
+const pendingCatalogPhotos = new Map<string, Promise<string | null>>()
+let shoppingIngredientNotes: ShoppingIngredientNote[] = []
+const catalogPhotoObserver = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((entries) => {
+  const pending: Array<{ image: HTMLImageElement; recipe: PublicRecipe }> = []
+  for (const entry of entries) {
+    if (!entry.isIntersecting || !(entry.target instanceof HTMLImageElement)) continue
+    const image = entry.target
+    const recipe = catalogRecipes.concat(legacyCatalogRecipes).find((item) => item.id === image.dataset.recipeId)
+    if (recipe) pending.push({ image, recipe })
+    catalogPhotoObserver?.unobserve(image)
+  }
+  window.setTimeout(() => {
+    for (const { image, recipe } of pending) void loadCatalogPhoto(recipe).then((url) => {
+      if (url) image.src = url
+      else {
+        const cover = image.parentElement
+        if (cover) { cover.classList.add('recipe-photo-empty'); cover.append(node('span', '', recipe.category), node('small', '', '照片暂不可用')) }
+      }
+    })
+  }, 0)
+}, { rootMargin: '160px' })
 
 const welcomePhoto = required<HTMLImageElement>('#welcome-photo')
 welcomePhoto.src = new URL('./assets/dish-tomato-egg.jpg', import.meta.url).href
+
+// Only map photos to dishes already present in the Web catalog. Catalog data and IDs stay unchanged.
+const publicRecipePhotos: Record<string, string> = {
+  'tomato-egg': new URL('./assets/dish-tomato-egg.jpg', import.meta.url).href,
+  'tomato-noodle': new URL('./assets/tomato-noodle.jpg', import.meta.url).href,
+}
+const bundledRecipePhotos: Record<string, string> = {
+  'tomato-noodle': new URL('./assets/tomato-noodle.jpg', import.meta.url).href,
+  'spinach-egg': new URL('./assets/spinach-egg.jpg', import.meta.url).href,
+  'microwave-egg-custard': new URL('./assets/microwave-egg-custard.jpg', import.meta.url).href,
+  'mapo-duck-egg': new URL('./assets/mapo-duck-egg.jpg', import.meta.url).href,
+  'onion-egg': new URL('./assets/onion-egg.jpg', import.meta.url).href,
+  'zucchini-egg': new URL('./assets/zucchini-egg.jpg', import.meta.url).href,
+  'braised-melon': new URL('./assets/braised-melon.jpg', import.meta.url).href,
+  'snow-peas-sausage': new URL('./assets/snow-peas-sausage.jpg', import.meta.url).href,
+  'butter-shrimp': new URL('./assets/butter-shrimp.jpg', import.meta.url).href,
+  'sweet-tomato': new URL('./assets/sweet-tomato.jpg', import.meta.url).href,
+  'pepper-lotus': new URL('./assets/pepper-lotus.jpg', import.meta.url).href,
+  'blanched-choy': new URL('./assets/blanched-choy.jpg', import.meta.url).href,
+  'ham-onigiri': new URL('./assets/ham-onigiri.jpg', import.meta.url).href,
+  'corn-ribs-soup': new URL('./assets/corn-ribs-soup.jpg', import.meta.url).href,
+  'shredded-cabbage': new URL('./assets/shredded-cabbage.jpg', import.meta.url).href,
+  'tomato-egg': new URL('./assets/dish-tomato-egg.jpg', import.meta.url).href,
+}
+
+function recipeCover(recipe: PublicRecipe, className = 'recipe-photo'): HTMLElement {
+  const cover = node('div', className)
+  const photo = bundledRecipePhotos[recipe.id] ?? publicRecipePhotos[recipe.id]
+  if (photo || recipe.photoSha256) {
+    const image = node('img')
+    if (photo) image.src = photo
+    image.alt = recipe.name
+    image.loading = 'lazy'
+    image.decoding = 'async'
+    cover.append(image)
+    if (!photo && recipe.photoSha256) {
+      image.dataset.recipeId = recipe.id
+      if (catalogPhotoObserver) catalogPhotoObserver.observe(image)
+      else void loadCatalogPhoto(recipe).then((url) => {
+        if (url) image.src = url
+        else { cover.classList.add('recipe-photo-empty'); cover.append(node('span', '', recipe.category), node('small', '', '照片暂不可用')) }
+      })
+    }
+  } else {
+    cover.classList.add('recipe-photo-empty')
+    cover.append(node('span', '', recipe.category), node('small', '', '暂无成品照片'))
+  }
+  return cover
+}
+
+function formatRecipeQuantity(value: number): string {
+  return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(Math.round((value + Number.EPSILON) * 100) / 100)
+}
+
+function loadCatalogPhoto(recipe: PublicRecipe): Promise<string | null> {
+  const hash = recipe.photoSha256
+  if (!hash) return Promise.resolve(null)
+  const key = `catalog:${hash}`
+  const cached = photoUrls.get(key)
+  if (cached) return Promise.resolve(cached)
+  const pending = pendingCatalogPhotos.get(key)
+  if (pending) return pending
+  const request = readCatalogPhoto(hash).then(async (blob) => {
+    if (recipe.photoBytes !== undefined && blob.size !== recipe.photoBytes) throw new Error('菜谱图片字节数不符。')
+    const url = URL.createObjectURL(blob)
+    photoUrls.set(key, url)
+    return url
+  }).catch(() => null).finally(() => pendingCatalogPhotos.delete(key))
+  pendingCatalogPhotos.set(key, request)
+  return request
+}
 
 function settingsSnapshot(): string {
   return JSON.stringify({ localData, shoppingOwner, shoppingState })
@@ -159,6 +266,12 @@ function clearRestorePreview(close = true): void {
   }
 }
 
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return
+  for (const dialog of Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]'))) dialog.close()
+  if (routeFromHash() === 'recipes' && !recipePhotoPanel.hidden) { event.preventDefault(); closeRecipePhotoPanel() }
+})
+
 const lifeUI = new LifeUI({
   get: () => localData,
   commit: (next) => { saveLocalData(next); localData = next; renderGoals(); renderHealthToday(); renderHealthStats(); renderSettingsSummaries() },
@@ -178,12 +291,21 @@ function applyTheme(): void {
   const theme = resolvedTheme()
   document.documentElement.dataset.theme = theme
   themeToggle.textContent = theme === 'dark' ? '浅色' : '深色'
-  themeMeta.content = theme === 'dark' ? '#0c1016' : '#f1f3f5'
+  themeMeta.content = document.documentElement.dataset.ui === 'quiet'
+    ? theme === 'dark' ? '#141c25' : '#fcfaf4'
+    : theme === 'dark' ? '#0c1016' : '#f1f3f5'
   const summary = document.getElementById('settings-theme-summary')
   if (summary) summary.textContent = `当前${theme === 'dark' ? '深色' : '浅色'} · 点击切换`
   const settingsToggle = document.getElementById('settings-theme-action')
   if (settingsToggle instanceof HTMLButtonElement) settingsToggle.setAttribute('aria-label', `切换为${theme === 'dark' ? '浅色' : '深色'}主题`)
 }
+
+const systemTheme = matchMedia('(prefers-color-scheme: dark)')
+systemTheme.addEventListener('change', () => {
+  if (localData.theme !== 'system') return
+  applyTheme()
+  renderSettingsSummaries()
+})
 
 function toast(message: string): void {
   toastNode.textContent = message
@@ -225,6 +347,9 @@ function updateAccountUi(): void {
 }
 
 function renderRoute(route: Route): void {
+  document.documentElement.dataset.ui = route === 'welcome' || route === 'auth' ? 'account' : 'quiet'
+  document.documentElement.dataset.route = route
+  applyTheme()
   closeHealthEditor()
   for (const [name, screen] of screens) screen.hidden = name !== route
   if (route !== 'settings') {
@@ -242,6 +367,7 @@ function renderRoute(route: Route): void {
   updateAccountUi()
   renderGoals()
   refreshShoppingOwner()
+  applyTheme()
   if (route === 'auth') renderAuth()
   if (route === 'recipes') void loadRecipeData()
   if (route === 'shopping') void loadShoppingData()
@@ -249,7 +375,14 @@ function renderRoute(route: Route): void {
   if (route === 'stats') renderHealthStats()
   if (route === 'weekly') lifeUI.openAgenda(selectedTodayDay)
   if (route === 'settings') renderSettings()
-  if (route === 'today') lifeUI.refresh(selectedTodayDay)
+  if (route !== 'settings') serviceReturnRoute = null
+  if (route === 'today') {
+    lifeUI.refresh(selectedTodayDay)
+    renderTodaySummary()
+    void ensureCatalog().then(() => { renderTodaySummary(); renderResumeCooking() }).catch((error) => {
+      required<HTMLElement>('#today-feature-description').textContent = errorMessage(error)
+    })
+  }
   window.scrollTo({ top: 0, behavior: 'auto' })
 }
 
@@ -261,8 +394,8 @@ const settingsPageIds: Record<SettingsPage, string> = {
 function renderSettingsSummaries(): void {
   const session = currentSession()
   const life = localData.life
-  required<HTMLElement>('#settings-my-recipes-summary').textContent = session ? '登录后可查看、编辑与分享' : '登录后可用 · 点按前往登录'
-  required<HTMLElement>('#settings-plans-summary').textContent = `单次 ${life.plans.length} 项 · 重复计划与习惯 ${life.series.length} 项`
+  required<HTMLElement>('#settings-my-recipes-summary').textContent = session ? '查看、编辑与分享' : '登录后可用 · 点按前往登录'
+  required<HTMLElement>('#settings-plans-summary').textContent = `计划 ${life.plans.length} 项 · 习惯 ${life.series.filter((series) => series.kind === 'habit').length} 项 · 重复计划 ${life.series.filter((series) => series.kind === 'plan').length} 项`
   const bought = shoppingState.items.filter((item) => shoppingState.boughtKeys.includes(shoppingItemKey(item))).length
   required<HTMLElement>('#settings-shopping-summary').textContent = shoppingState.items.length
     ? `已买 ${bought}/${shoppingState.items.length} 项` : '查看当前采购清单'
@@ -292,13 +425,17 @@ settingsScreen.addEventListener('click', (event) => {
   const open = target.closest<HTMLElement>('[data-settings-open]')
   const requestedPage = open?.dataset.settingsOpen as SettingsPage | undefined
   if (requestedPage && requestedPage in settingsPageIds) { showSettingsPage(requestedPage); return }
-  if (target.closest('[data-settings-back]')) { showSettingsPage('root'); return }
+  if (target.closest('[data-settings-back]')) {
+    if (serviceReturnRoute) { authReturnRoute = serviceReturnRoute; go('auth', true) }
+    else showSettingsPage('root')
+    return
+  }
   const destination = target.closest<HTMLElement>('[data-settings-destination]')?.dataset.settingsDestination
   if (destination && routes.includes(destination as Route)) { go(destination as Route); return }
 })
 
 required<HTMLButtonElement>('#settings-my-recipes').addEventListener('click', () => {
-  if (!currentSession()) { go('auth'); return }
+  if (!currentSession()) { authReturnRoute = 'settings'; authFromMyRecipes = true; go('auth'); return }
   recipeTab = 'private'
   go('recipes')
 })
@@ -309,6 +446,8 @@ function toggleTheme(): void {
   try {
     saveLocalData(localData)
     applyTheme()
+    renderGoals()
+    renderHealthToday()
     renderSettingsSummaries()
   } catch (error) { localData = previous; required<HTMLElement>('#settings-status').textContent = errorMessage(error) }
 }
@@ -316,12 +455,12 @@ function toggleTheme(): void {
 document.addEventListener('click', (event) => {
   const target = event.target
   if (!(target instanceof Element)) return
-  const routeButton = target.closest<HTMLElement>('[data-route]')
+  const routeButton = target.closest<HTMLButtonElement>('button[data-route]')
   const route = routeButton?.dataset.route
   if (route && routes.includes(route as Route)) go(route as Route)
 })
 
-required('#welcome-auth').addEventListener('click', () => go('auth'))
+required('#welcome-auth').addEventListener('click', () => { authReturnRoute = 'welcome'; authFromMyRecipes = false; go('auth') })
 required('#welcome-skip').addEventListener('click', () => {
   localData = { ...localData, welcomeSeen: true }
   saveLocalData(localData)
@@ -332,18 +471,36 @@ required('#auth-skip').addEventListener('click', () => {
   saveLocalData(localData)
   go('today')
 })
+required<HTMLButtonElement>('#auth-back').addEventListener('click', () => {
+  go(authReturnRoute, true)
+  if (authReturnRoute === 'settings' && !authFromMyRecipes) showSettingsPage('account')
+  authFromMyRecipes = false
+})
 function openDataSettings(): void {
+  serviceReturnRoute = authReturnRoute
   go('settings', true)
   showSettingsPage('data')
   required<HTMLInputElement>('#api-base-url').focus()
 }
 required('#auth-settings').addEventListener('click', openDataSettings)
 required('#auth-offline-settings').addEventListener('click', openDataSettings)
-required('#auth-enter').addEventListener('click', () => go('today'))
+required('#auth-enter').addEventListener('click', () => {
+  const destination = authReturnRoute === 'settings' && authFromMyRecipes ? 'recipes' : authReturnRoute === 'welcome' ? 'today' : authReturnRoute
+  if (destination === 'recipes' && authReturnRoute === 'settings') recipeTab = 'private'
+  go(destination, true)
+  if (destination === 'settings') showSettingsPage('account')
+  authFromMyRecipes = false
+})
 accountChip.addEventListener('click', () => go('settings'))
 themeToggle.addEventListener('click', toggleTheme)
 required<HTMLButtonElement>('#settings-theme-action').addEventListener('click', toggleTheme)
-window.addEventListener('hashchange', () => renderRoute(routeFromHash() ?? 'today'))
+window.addEventListener('hashchange', () => {
+  const route = routeFromHash() ?? 'today'
+  if (document.documentElement.dataset.route === 'recipes' && route !== 'recipes' && !recipeEditor.hidden && currentSession()) {
+    history.replaceState(null, '', '#recipes')
+    requestEditorClose(() => go(route, true))
+  } else renderRoute(route)
+})
 
 const authForm = required<HTMLFormElement>('#auth-form')
 const authTitle = required<HTMLElement>('#auth-title')
@@ -383,6 +540,15 @@ function setAuthMode(mode: AuthMode): void {
   authError.hidden = true
 }
 
+function clearAuthFeedback(): void {
+  authRateLimited = false
+  authServiceUnavailable = false
+  authConnectionUnavailable = false
+  required<HTMLElement>('#auth-rate').hidden = true
+  required<HTMLElement>('#auth-unavailable').hidden = true
+  authError.hidden = true
+}
+
 function validatePasswordConfirmation(): void {
   authConfirm.setCustomValidity(authMode === 'register' && authConfirm.value !== authPassword.value
     ? '两次输入的密码不一致。' : '')
@@ -407,9 +573,12 @@ function renderAuth(): void {
   const session = currentSession()
   authExpiredBanner.hidden = !authExpired || Boolean(session)
   authOfflineBanner.hidden = Boolean(session) || (navigator.onLine && !authConnectionUnavailable)
+  required<HTMLElement>('#auth-rate').hidden = !authRateLimited || Boolean(session)
+  required<HTMLElement>('#auth-unavailable').hidden = !authServiceUnavailable || Boolean(session)
   authForm.hidden = Boolean(session)
   authDone.hidden = !session
   required<HTMLElement>('.auth-foot').hidden = Boolean(session)
+  required<HTMLButtonElement>('#auth-back').hidden = Boolean(session)
   authSubmit.disabled = authRequestBusy || !navigator.onLine
   if (session) {
     authOfflineBanner.hidden = true
@@ -432,8 +601,8 @@ window.addEventListener('online', () => {
   required<HTMLElement>('#offline-note').hidden = true
 })
 
-required('#auth-mode-login').addEventListener('click', () => setAuthMode('login'))
-required('#auth-mode-register').addEventListener('click', () => setAuthMode('register'))
+required('#auth-mode-login').addEventListener('click', () => { clearAuthFeedback(); setAuthMode('login') })
+required('#auth-mode-register').addEventListener('click', () => { clearAuthFeedback(); setAuthMode('register') })
 authPassword.addEventListener('input', validatePasswordConfirmation)
 authConfirm.addEventListener('input', validatePasswordConfirmation)
 document.querySelectorAll<HTMLButtonElement>('[data-password-target]').forEach((button) => {
@@ -452,6 +621,8 @@ authForm.addEventListener('submit', async (event) => {
   if (!authForm.reportValidity()) return
   setAuthBusy(true)
   authConnectionUnavailable = !navigator.onLine
+  authServiceUnavailable = false
+  authRateLimited = false
   authError.hidden = true
   renderAuth()
   try {
@@ -473,8 +644,15 @@ authForm.addEventListener('submit', async (event) => {
       authOfflineBanner.hidden = false
       required<HTMLElement>('#offline-note').hidden = false
     } else {
-      authError.textContent = errorMessage(error)
-      authError.hidden = false
+      if (error instanceof ApiError && error.status === 429) {
+        authRateLimited = true
+      } else if (error instanceof ApiError && error.status >= 500) {
+        authServiceUnavailable = true
+      } else {
+        authError.textContent = errorMessage(error)
+        authError.hidden = false
+      }
+      renderAuth()
     }
   } finally {
     setAuthBusy(false)
@@ -485,6 +663,8 @@ async function signOut(statusTarget: HTMLElement): Promise<void> {
   activityEpoch += 1
   privateLoadEpoch += 1
   clearPhotoUrls()
+  closeEditor()
+  clearImport()
   privateRecipes = []
   let message: string
   try {
@@ -505,12 +685,15 @@ async function signOut(statusTarget: HTMLElement): Promise<void> {
 required('#auth-signout').addEventListener('click', () => void signOut(authError))
 
 onSessionExpired(() => {
+  const sourceRoute = routeFromHash()
+  authReturnRoute = sourceRoute && sourceRoute !== 'auth' && sourceRoute !== 'welcome' ? sourceRoute : 'welcome'
+  authFromMyRecipes = false
   activityEpoch += 1
   privateLoadEpoch += 1
   authExpired = true
   privateRecipes = []
   clearPhotoUrls()
-  go('auth')
+  go('auth', true)
 })
 
 const goalBounds: Record<GoalName, { key: keyof DailyGoals; min: number; max: number; step: number }> = {
@@ -550,6 +733,10 @@ function renderHealthToday(day = selectedTodayDay): void {
   selectedTodayDay = day
   required<HTMLInputElement>('#health-view-day').value = day
   required<HTMLElement>('#health-date').textContent = formatDay(day)
+  required<HTMLElement>('#today-date').textContent = formatDay(todayKey())
+  required<HTMLButtonElement>('[data-quick-water]').disabled = day !== todayKey()
+  if (day !== todayKey()) required<HTMLButtonElement>('[data-quick-water]').setAttribute('aria-description', '请先切回今天，再记录饮水。')
+  else required<HTMLButtonElement>('[data-quick-water]').removeAttribute('aria-description')
   const totals = {
     water: entriesFor('water', day).reduce((sum, entry) => sum + entry.amount, 0),
     sleep: entriesFor('sleep', day).at(-1)?.amount ?? 0,
@@ -565,6 +752,62 @@ function renderHealthToday(day = selectedTodayDay): void {
   renderHealthEntries('workout', '#health-workout-list', day)
   renderTodayMeals(day)
   renderResumeCooking()
+}
+
+function renderTodaySummary(): void {
+  const selections = shoppingState.publicSelections
+  const selectedRecipes = selections.flatMap((selection) => {
+    const recipe = getRecipe(selection.recipeId)
+    return recipe ? [{ recipe, servings: selection.servings }] : []
+  })
+  const totalSelected = selections.length + shoppingState.privateSelections.length
+  const historicalSelection = selections.some((selection) => legacyCatalogRecipes.some((recipe) => recipe.id === selection.recipeId))
+  const first = selectedRecipes[0]
+  const cooking = localData.life.cooking
+  const canResume = Boolean(cooking && cooking.phase !== 'recorded')
+  const image = required<HTMLImageElement>('#today-feature-photo')
+  const photo = first
+    ? bundledRecipePhotos[first.recipe.id] ?? publicRecipePhotos[first.recipe.id]
+    : totalSelected ? undefined : publicRecipePhotos['tomato-egg']
+  image.hidden = !photo
+  if (photo) { image.src = photo; image.alt = first ? first.recipe.name : '一盘番茄炒蛋' }
+  if (first && first.recipe.photoSha256 && !publicRecipePhotos[first.recipe.id]) {
+    image.hidden = false
+    image.alt = first.recipe.name
+    const photoKey = `catalog:${first.recipe.photoSha256}`
+    const cached = photoUrls.get(photoKey)
+    if (cached) image.src = cached
+    else void loadCatalogPhoto(first.recipe).then((url) => { if (url) image.src = url })
+  }
+  required<HTMLElement>('#today-feature-kicker').textContent = totalSelected
+    ? shoppingState.dirty ? '这餐已选 · 清单待更新' : '这餐已选' : '在家选菜'
+  required<HTMLElement>('#today-feature-title').textContent = first
+    ? `${first.recipe.name}${totalSelected > 1 ? `等 ${totalSelected} 道` : ''}`
+    : totalSelected ? `这餐已选 ${totalSelected} 道菜` : '今晚吃什么？'
+  required<HTMLElement>('#today-feature-description').textContent = historicalSelection
+    ? '这份历史清单可继续查看，无法生成新的采购单。'
+    : first
+    ? `${first.servings} 人份 · ${first.recipe.timeMinutes} 分钟${totalSelected > 1 ? ' · 按各道菜的份量准备食材' : ` · ${first.recipe.category}`}`
+    : totalSelected ? '到采购页核对选菜、份数和食材。' : '从手边食材开始，选一道菜，再把要买的食材带去市场。'
+  const action = required<HTMLButtonElement>('#today-feature-action')
+  action.dataset.route = canResume || totalSelected ? 'shopping' : 'recipes'
+  action.textContent = canResume ? cooking?.phase === 'complete' ? '完成并记下这餐' : '继续这餐' : totalSelected ? '查看这餐' : '去选一道菜'
+  if (canResume) action.dataset.openCooking = 'true'
+  else delete action.dataset.openCooking
+  const pending = shoppingState.items.filter((item) => !shoppingState.boughtKeys.includes(shoppingItemKey(item)))
+  const count = shoppingState.items.length
+  const summary = required<HTMLElement>('#today-shopping-summary')
+  summary.textContent = shoppingState.dirty ? '选菜或份数有变化，重新生成后再核对。'
+    : count ? `已买 ${count - pending.length} / ${count} 项${pending.length ? ` · 还差 ${pending.length} 样` : ' · 食材已备齐'}`
+      : '选好菜，食材会列在这里。'
+  const list = required<HTMLUListElement>('#today-shopping-preview')
+  list.replaceChildren(...pending.slice(0, 3).map((item) => {
+    const row = node('li')
+    row.append(node('span', '', item.name), node('strong', '', `${item.quantity} ${item.unit}`))
+    return row
+  }))
+  const shoppingAction = required<HTMLButtonElement>('#today-shopping-action')
+  shoppingAction.textContent = shoppingState.dirty ? '更新采购清单' : count ? pending.length ? '去采购' : '查看清单 · 开始做菜' : '去选菜并生成清单'
 }
 
 function mealSlotLabel(slot: CookedMealSlot): string {
@@ -636,19 +879,26 @@ function renderHealthStats(): void {
   }))
   const cookedMeals = localData.cookedMeals.filter((meal) => days.includes(meal.day))
   required<HTMLOutputElement>('#weekly-cook-count').value = `${cookedMeals.length} 餐`
+  renderStatsOverview(summaries)
   lifeUI.review(days)
   required<HTMLButtonElement>('#stats-previous-week').textContent = statsPeriod === 'month' ? '上一月' : '上一周'
   required<HTMLButtonElement>('#stats-next-week').textContent = statsPeriod === 'month' ? '下一月' : '下一周'
   required<HTMLElement>('#weekly-cook-title').textContent = statsPeriod === 'month' ? '本月做过几餐' : '本周做过几餐'
   root.replaceChildren(...summaries.map((summary) => {
     const row = node('article', 'weekly-row')
+    row.tabIndex = -1
+    row.dataset.daySummary = summary.day
     row.append(node('h2', '', formatDay(summary.day)))
     const details = node('dl', 'weekly-values')
-    details.append(
-      node('dt', '', '饮水'), node('dd', '', `${summary.water} ml`),
-      node('dt', '', '睡眠'), node('dd', '', summary.sleep ? `${(summary.sleep / 60).toFixed(1)} 小时` : '—'),
-      node('dt', '', '运动'), node('dd', '', `${summary.workout} 分钟`),
-    )
+    for (const [label, value] of [
+      ['饮水', summary.water ? `${summary.water} mL` : '未记录'],
+      ['睡眠', summary.sleep ? `${(summary.sleep / 60).toFixed(1)} 小时` : '未记录'],
+      ['运动', summary.workout ? `${summary.workout} 分钟` : '未记录'],
+    ]) {
+      const group = node('div')
+      group.append(node('dt', '', label), node('dd', '', value))
+      details.append(group)
+    }
     row.append(details)
     const history = node('ul', 'health-entry-list weekly-entry-list')
     history.append(...summary.entries.map((entry) => {
@@ -674,15 +924,69 @@ function renderHealthStats(): void {
   }))
 }
 
+function renderStatsOverview(summaries: Array<{ day: string; entries: HealthEntry[]; water: number; sleep: number; workout: number }>): void {
+  const root = required<HTMLElement>('#stats-health-overview')
+  const labels: Record<HealthKind, string> = { water: '饮水', sleep: '睡眠', workout: '运动' }
+  const tabs = node('div', 'stats-metric-tabs')
+  tabs.setAttribute('role', 'group')
+  tabs.setAttribute('aria-label', '查看健康指标')
+  for (const kind of ['water', 'sleep', 'workout'] as const) {
+    const tab = node('button', 'text-button', labels[kind])
+    tab.type = 'button'
+    tab.setAttribute('aria-pressed', String(statsMetric === kind))
+    tab.addEventListener('click', () => {
+      statsMetric = kind
+      renderStatsOverview(summaries)
+      root.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true })
+    })
+    tabs.append(tab)
+  }
+  const recorded = summaries.filter((summary) => summary.entries.some((entry) => entry.kind === statsMetric))
+  const total = recorded.reduce((sum, day) => sum + day[statsMetric], 0)
+  const value = statsMetric === 'sleep' ? recorded.length ? total / recorded.length / 60 : 0 : total
+  const unit = statsMetric === 'water' ? 'mL' : statsMetric === 'sleep' ? '小时' : '分钟'
+  const metric = node('div', 'stats-total')
+  metric.append(node('span', '', statsMetric === 'sleep' ? '已记睡眠日平均' : `${labels[statsMetric]}累计`),
+    node('strong', '', statsMetric === 'sleep' ? value.toFixed(1) : String(value)), node('span', '', unit))
+  const caption = node('p', 'health-date', recorded.length
+    ? `已记录 ${recorded.length} 天 · 点选日期查看明细${statsMetric === 'sleep' ? ' · 未记录日不计入平均' : ''}`
+    : '这段时间还没有记录 · 可点选日期开始记录')
+  const chart = node('div', statsPeriod === 'month' ? 'stats-day-chart is-month' : 'stats-day-chart')
+  chart.setAttribute('role', 'group')
+  chart.setAttribute('aria-label', `${labels[statsMetric]}逐日记录`)
+  const max = Math.max(1, ...summaries.map((summary) => summary[statsMetric]))
+  if (statsPeriod === 'month' && summaries.length) {
+    const weekday = (new Date(`${summaries[0].day}T12:00:00`).getDay() + 6) % 7
+    for (let day = 0; day < weekday; day++) chart.append(node('span'))
+  }
+  for (const summary of summaries) {
+    const amount = summary[statsMetric]
+    const display = statsMetric === 'sleep' ? (amount / 60).toFixed(1) : String(amount)
+    const day = node('button', 'stats-chart-day')
+    day.type = 'button'
+    day.dataset.historyDay = summary.day
+    day.dataset.recorded = String(summary.entries.some((entry) => entry.kind === statsMetric))
+    day.setAttribute('aria-label', `${formatDay(summary.day)}，${amount ? `${labels[statsMetric]} ${display} ${unit}` : '未记录'}，查看这一天`)
+    if (summary.day === todayKey()) day.setAttribute('aria-current', 'date')
+    const bar = node('span', `stats-bar${amount ? '' : ' is-empty'}`)
+    bar.style.setProperty('--bar-height', `${amount ? Math.max(4, Math.round(amount / max * 100)) : 2}%`)
+    const well = node('span', 'stats-bar-well')
+    well.setAttribute('aria-hidden', 'true')
+    well.append(bar)
+    day.append(node('small', 'stats-chart-value', amount ? display : '—'), well,
+      node('span', '', statsPeriod === 'month' ? String(Number(summary.day.slice(-2))) : '一二三四五六日'[(new Date(`${summary.day}T12:00:00`).getDay() + 6) % 7]))
+    chart.append(day)
+  }
+  root.replaceChildren(tabs, metric, caption, chart)
+}
+
 required<HTMLButtonElement>('#stats-previous-week').addEventListener('click', () => {
   statsAnchorDay = statsPeriod === 'week' ? shiftDay(statsAnchorDay, -7) : shiftMonthDay(statsAnchorDay, -1)
-  statsWeekOffset += 1
   renderHealthStats()
 })
 required<HTMLButtonElement>('#stats-next-week').addEventListener('click', () => {
   if (statsAnchorDay >= todayKey()) return
   statsAnchorDay = statsPeriod === 'week' ? shiftDay(statsAnchorDay, 7) : shiftMonthDay(statsAnchorDay, 1)
-  statsWeekOffset = Math.max(0, statsWeekOffset - 1)
   renderHealthStats()
 })
 
@@ -701,17 +1005,49 @@ required<HTMLSelectElement>('#stats-period').addEventListener('change', (event) 
   statsAnchorDay = todayKey(); renderHealthStats()
 })
 
+function openHistoryDay(day: string): void {
+  selectedTodayDay = day
+  go('today')
+  window.setTimeout(() => {
+    const recordTarget = required<HTMLElement>('#health-title')
+    recordTarget.tabIndex = -1
+    recordTarget.focus({ preventScroll: true })
+    recordTarget.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, 0)
+}
+
 document.addEventListener('click', (event) => {
   const target = event.target
   if (!(target instanceof Element)) return
   const historyDay = target.closest<HTMLElement>('[data-history-day]')?.dataset.historyDay
-  if (historyDay) { selectedTodayDay = historyDay; go('today') }
+  if (historyDay) openHistoryDay(historyDay)
+})
+
+document.addEventListener('keydown', (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  if (!(event.target instanceof HTMLElement)) return
+  const day = event.target.closest<HTMLElement>('[data-day-summary]')?.dataset.daySummary
+  if (!day || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return
+  const row = event.target.closest<HTMLElement>('[data-day-summary]')
+  if (!row) return
+  event.preventDefault()
+  const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-day-summary]'))
+  const next = rows[Math.min(rows.length - 1, Math.max(0, rows.indexOf(row) + (event.key === 'ArrowRight' ? 1 : -1)))]
+  next?.focus()
 })
 
 required<HTMLInputElement>('#health-view-day').addEventListener('change', (event) => {
   const day = (event.currentTarget as HTMLInputElement).value
   if (!day) return
   renderHealthToday(day); lifeUI.refresh(day)
+})
+
+required('[data-quick-water]').addEventListener('click', () => {
+  if (selectedTodayDay !== todayKey()) return
+  selectedTodayDay = todayKey()
+  renderHealthToday()
+  lifeUI.refresh(selectedTodayDay)
+  required<HTMLButtonElement>('#quick-water').click()
 })
 
 function closeHealthEditor(): void {
@@ -788,6 +1124,7 @@ function commitHealthEntries(entries: HealthEntry[], successMessage: string): vo
     healthUndoEntries = previous
     renderHealthToday()
     renderHealthStats()
+    renderTodaySummary()
     if (!required<HTMLFormElement>('#health-entry-form').hidden) {
       required<HTMLElement>('#health-entry-status').textContent = successMessage
     }
@@ -812,6 +1149,7 @@ function toastWithUndo(message: string): void {
       saveLocalData(localData)
       renderHealthToday()
       renderHealthStats()
+      renderTodaySummary()
       toastNode.replaceChildren(document.createTextNode('已撤销'))
     } catch (error) {
       localData = { ...localData, entries: prior }
@@ -944,6 +1282,7 @@ required<HTMLButtonElement>('#confirm-goal-reset').addEventListener('click', () 
     renderGoals()
     renderSettingsSummaries()
     renderHealthToday()
+      renderTodaySummary()
     goalResetDialog.close()
     required<HTMLElement>('#settings-status').textContent = '默认目标已恢复：饮水 2 L、睡眠 8 小时、运动 30 分钟。'
   } catch (error) {
@@ -965,7 +1304,7 @@ function renderSettings(): void {
 
 required('#settings-account').addEventListener('click', () => {
   if (currentSession()) required<HTMLElement>('#logout-panel').hidden = false
-  else go('auth')
+  else { authReturnRoute = 'settings'; authFromMyRecipes = false; go('auth') }
 })
 required('#cancel-logout').addEventListener('click', () => { required<HTMLElement>('#logout-panel').hidden = true })
 required('#confirm-logout').addEventListener('click', () => {
@@ -979,6 +1318,7 @@ required<HTMLFormElement>('#api-form').addEventListener('submit', (event) => {
   if (!(form instanceof HTMLFormElement) || !form.reportValidity()) return
   const status = required<HTMLElement>('#settings-status')
   const before = currentSession()
+  const previousBaseUrl = getApiBaseUrl()
   try {
     const saved = saveApiBaseUrl(required<HTMLInputElement>('#api-base-url').value)
     authConnectionUnavailable = false
@@ -989,6 +1329,7 @@ required<HTMLFormElement>('#api-form').addEventListener('submit', (event) => {
     takeSessionNotice()
     clearPhotoUrls()
     privateRecipes = []
+    if (saved !== previousBaseUrl) { closeEditor(); clearImport() }
     updateAccountUi()
     renderPrivateRecipes()
     renderShoppingSelections()
@@ -1090,6 +1431,7 @@ required('#confirm-restore').addEventListener('click', () => {
     saveShoppingState(shoppingOwner, confirmedBackup.shopping)
     localData = confirmedBackup.data
     shoppingState = confirmedBackup.shopping
+    shoppingIngredientNotes = []
     applyTheme()
     renderGoals()
     renderHealthToday()
@@ -1099,6 +1441,7 @@ required('#confirm-restore').addEventListener('click', () => {
     renderPublicRecipes()
     renderCookSession()
     renderSettingsSummaries()
+    renderTodaySummary()
     shoppingRequestRevision += 1
     healthUndoEntries = null
     toastNode.hidden = true
@@ -1107,6 +1450,7 @@ required('#confirm-restore').addEventListener('click', () => {
   } catch (error) {
     localData = previousLocalData
     shoppingState = previousShoppingState
+    shoppingIngredientNotes = []
     try {
       saveLocalData(previousLocalData)
       saveShoppingState(shoppingOwner, previousShoppingState)
@@ -1121,6 +1465,13 @@ required('#confirm-restore').addEventListener('click', () => {
 })
 
 const recipeEditor = required<HTMLElement>('#recipe-editor')
+const recipeEditorPhoto = required<HTMLElement>('#recipe-editor-photo')
+const recipePhotoPanel = required<HTMLElement>('#recipe-photo-panel')
+type RecipePhotoDraft = File | 'remove' | null
+let recipePhotoDraft: RecipePhotoDraft = null
+let recipePhotoSelection: RecipePhotoDraft = null
+let recipePhotoPreviewUrl: string | null = null
+let recipeEditorSaving = false
 const recipeForm = required<HTMLFormElement>('#recipe-form')
 const ingredientRows = required<HTMLElement>('#ingredient-rows')
 const stepRows = required<HTMLElement>('#step-rows')
@@ -1130,6 +1481,20 @@ const publicRecipeDetail = required<HTMLElement>('#public-recipe-detail')
 const cookPanel = required<HTMLElement>('#cook-panel')
 const privateRecipesNode = required<HTMLElement>('#private-recipes')
 const privateEmpty = required<HTMLElement>('#private-recipes-empty')
+const recipeDeleteDialog = required<HTMLDialogElement>('#recipe-delete-dialog')
+let pendingRecipeDeleteId: string | null = null
+let selectedPrivateRecipeId: string | null = null
+let pendingEditorClose: (() => void) | null = null
+let importPreview: ImportedRecipeDraft | null = null
+let editorOwner = ''
+const privateDetail = required<HTMLElement>('#private-detail')
+const privateList = required<HTMLElement>('#private-list')
+const privateStart = required<HTMLElement>('#private-start')
+const privateSearch = required<HTMLInputElement>('#private-search')
+const privateCategory = required<HTMLSelectElement>('#private-category')
+const privateTools = required<HTMLElement>('#private-tools')
+const recipeLeaveDialog = required<HTMLDialogElement>('#recipe-leave-dialog')
+let editorBaseline = ''
 
 function clearPhotoUrls(): void {
   for (const url of photoUrls.values()) URL.revokeObjectURL(url)
@@ -1265,6 +1630,16 @@ function openEditor(recipe?: RecipeWriteInput, notes: string[] = []): void {
   stepRows.replaceChildren()
   for (const step of value.steps) addStepRow(step)
   editingSource = value.source ? { ...value.source } : null
+  const currentRecipe = editingRecipeId ? privateRecipes.find((item) => item.id === editingRecipeId) : null
+  recipeEditorPhoto.hidden = false
+  required<HTMLElement>('#recipe-editor-photo-copy').textContent = currentRecipe?.photo
+    ? '此菜谱已有照片；上传新照片会替换原照片。'
+    : '可添加一张 JPEG、PNG 或 WebP 照片（最多 5 MiB）。'
+  required<HTMLInputElement>('#recipe-editor-photo-input').value = ''
+  recipePhotoDraft = recipePhotoSelection = null
+  recipePhotoPanel.hidden = true
+  recipeForm.hidden = false
+  clearRecipePhotoPreview()
   const sourceNode = required<HTMLElement>('#editor-source')
   sourceNode.hidden = !editingSource
   sourceNode.textContent = editingSource?.url ? `来源：${editingSource.url}` : ''
@@ -1274,6 +1649,9 @@ function openEditor(recipe?: RecipeWriteInput, notes: string[] = []): void {
   required<HTMLElement>('#editor-title').textContent = editingRecipeId ? '编辑个人菜谱' : '保存前核对'
   required<HTMLButtonElement>('#recipe-save').textContent = editingRecipeId ? '保存修改' : '确认保存'
   recipeEditor.hidden = false
+  editorOwner = currentShoppingOwner()
+  editorBaseline = JSON.stringify(readEditorRecipe())
+  syncPrivateView()
   recipeEditor.scrollIntoView({ block: 'start', behavior: 'smooth' })
   required<HTMLInputElement>('#recipe-name').focus({ preventScroll: true })
 }
@@ -1285,7 +1663,34 @@ function closeEditor(): void {
   recipeForm.reset()
   ingredientRows.replaceChildren()
   stepRows.replaceChildren()
+  editorOwner = ''
+  recipePhotoDraft = recipePhotoSelection = null
+  recipePhotoPanel.hidden = true
+  recipeForm.hidden = false
+  clearRecipePhotoPreview()
+  syncPrivateView()
 }
+
+function editorChanged(): boolean {
+  return !recipeEditor.hidden && (editorBaseline !== JSON.stringify(readEditorRecipe()) || recipePhotoDraft !== null || (!recipePhotoPanel.hidden && recipePhotoSelection !== recipePhotoDraft))
+}
+
+function requestEditorClose(after = () => {}): void {
+  if (recipeEditorSaving) { required<HTMLElement>('#recipes-status').textContent = '正在保存，请稍候再离开。'; return }
+  if (!editorChanged()) { closeEditor(); after(); return }
+  pendingEditorClose = after
+  recipeLeaveDialog.returnValue = ''
+  recipeLeaveDialog.showModal()
+}
+
+recipeLeaveDialog.addEventListener('close', () => {
+  const after = pendingEditorClose
+  pendingEditorClose = null
+  if (recipeLeaveDialog.returnValue === 'discard') { closeEditor(); after?.() }
+})
+window.addEventListener('beforeunload', (event) => {
+  if (editorChanged()) { event.preventDefault(); event.returnValue = true }
+})
 
 function nullableInteger(input: HTMLInputElement): number | null {
   return input.value.trim() ? input.valueAsNumber : null
@@ -1328,12 +1733,116 @@ function readEditorRecipe(): RecipeWriteInput {
 
 required('#add-ingredient').addEventListener('click', () => addIngredientRow())
 required('#add-step').addEventListener('click', () => addStepRow())
-required('#editor-close').addEventListener('click', closeEditor)
-required('#recipe-cancel').addEventListener('click', closeEditor)
+required('#editor-close').addEventListener('click', () => {
+  if (!recipePhotoPanel.hidden) closeRecipePhotoPanel()
+  else requestEditorClose()
+})
+required('#private-login').addEventListener('click', () => { authReturnRoute = 'recipes'; authFromMyRecipes = false; go('auth') })
+required('#recipe-cancel').addEventListener('click', () => requestEditorClose())
 required('#new-recipe').addEventListener('click', () => {
+  if (!currentSession()) { recipeTab = 'private'; authReturnRoute = 'recipes'; authFromMyRecipes = false; go('auth'); return }
   setRecipeTab('private')
   editingRecipeId = null
   openEditor()
+})
+
+required<HTMLButtonElement>('#private-new-recipe').addEventListener('click', () => {
+  if (!currentSession()) { authReturnRoute = 'recipes'; authFromMyRecipes = false; go('auth'); return }
+  editingRecipeId = null
+  openEditor()
+})
+
+function clearRecipePhotoPreview(): void {
+  if (recipePhotoPreviewUrl) URL.revokeObjectURL(recipePhotoPreviewUrl)
+  recipePhotoPreviewUrl = null
+  required<HTMLElement>('#recipe-photo-preview').replaceChildren()
+}
+
+function renderRecipePhotoSelection(): void {
+  clearRecipePhotoPreview()
+  const preview = required<HTMLElement>('#recipe-photo-preview')
+  const placeholder = required<HTMLElement>('#recipe-photo-placeholder')
+  const currentRecipe = privateRecipes.find(item => item.id === editingRecipeId)
+  const storedUrl = editingRecipeId ? photoUrls.get(editingRecipeId) : undefined
+  const hasPhoto = recipePhotoSelection instanceof File || (recipePhotoSelection !== 'remove' && Boolean(currentRecipe?.photo))
+  let src: string | undefined
+  if (recipePhotoSelection instanceof File) {
+    recipePhotoPreviewUrl = URL.createObjectURL(recipePhotoSelection)
+    src = recipePhotoPreviewUrl
+  } else if (recipePhotoSelection !== 'remove' && storedUrl) src = storedUrl
+  if (src) {
+    const image = node('img')
+    image.alt = '所选菜谱照片'
+    image.src = src
+    preview.append(image)
+  }
+  preview.hidden = !src
+  placeholder.hidden = Boolean(src)
+  placeholder.textContent = recipePhotoSelection === 'remove' ? '保存后将移除照片' : hasPhoto ? '现有照片暂时无法预览，可重新选择。' : '还没有照片'
+  required<HTMLButtonElement>('#recipe-photo-remove').hidden = !hasPhoto
+  const apply = required<HTMLButtonElement>('#recipe-photo-apply')
+  apply.disabled = recipePhotoSelection === recipePhotoDraft
+  apply.textContent = recipePhotoSelection === 'remove' ? '确认移除照片' : '使用这张照片'
+}
+
+function openRecipePhotoPanel(): void {
+  recipePhotoSelection = recipePhotoDraft
+  recipePhotoPanel.hidden = false
+  recipeForm.hidden = true
+  required<HTMLElement>('#editor-notes').hidden = true
+  required<HTMLElement>('#recipe-photo-status').textContent = ''
+  required<HTMLElement>('#editor-title').textContent = '菜谱照片'
+  renderRecipePhotoSelection()
+  required<HTMLElement>('#editor-title').focus()
+}
+
+function closeRecipePhotoPanel(): void {
+  recipePhotoSelection = recipePhotoDraft
+  recipePhotoPanel.hidden = true
+  recipeForm.hidden = false
+  required<HTMLElement>('#editor-notes').hidden = !required<HTMLElement>('#editor-notes').textContent
+  clearRecipePhotoPreview()
+  required<HTMLElement>('#editor-title').textContent = editingRecipeId ? '编辑个人菜谱' : '保存前核对'
+  required<HTMLButtonElement>('#recipe-manage-photo').focus()
+}
+
+required('#recipe-manage-photo').addEventListener('click', openRecipePhotoPanel)
+required('#recipe-photo-cancel').addEventListener('click', closeRecipePhotoPanel)
+required('#recipe-photo-remove').addEventListener('click', () => {
+  const currentRecipe = privateRecipes.find(item => item.id === editingRecipeId)
+  recipePhotoSelection = currentRecipe?.photo ? 'remove' : null
+  required<HTMLElement>('#recipe-photo-status').textContent = '照片尚未移除，确认后保存菜谱才会生效。'
+  renderRecipePhotoSelection()
+})
+required('#recipe-photo-apply').addEventListener('click', () => {
+  recipePhotoDraft = recipePhotoSelection
+  required<HTMLElement>('#recipe-editor-photo-copy').textContent = recipePhotoDraft === 'remove'
+    ? '已暂存移除照片，保存菜谱后生效。'
+    : recipePhotoDraft instanceof File ? `已选 ${recipePhotoDraft.name}，保存菜谱后上传。` : '照片保持不变。'
+  closeRecipePhotoPanel()
+})
+required<HTMLInputElement>('#recipe-editor-photo-input').addEventListener('change', (event) => {
+  const input = event.currentTarget
+  if (!(input instanceof HTMLInputElement) || !input.files?.[0]) return
+  const file = input.files[0]
+  input.value = ''
+  const status = required<HTMLElement>('#recipe-photo-status')
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size <= 0 || file.size > 5 * 1024 * 1024) {
+    status.textContent = '请选择大于 0 且不超过 5 MiB 的 JPEG、PNG 或 WebP 照片。'
+    return
+  }
+  recipePhotoSelection = file
+  status.textContent = '仅在本页预览，确认并保存菜谱后才会上传。'
+  renderRecipePhotoSelection()
+})
+
+const privateImportToggle = required<HTMLButtonElement>('#private-import-toggle')
+const privateImportForm = required<HTMLFormElement>('#import-form')
+privateImportToggle.addEventListener('click', () => {
+  if (!currentSession()) { authReturnRoute = 'recipes'; authFromMyRecipes = false; go('auth'); return }
+  privateImportForm.hidden = !privateImportForm.hidden
+  privateImportToggle.setAttribute('aria-expanded', String(!privateImportForm.hidden))
+  if (!privateImportForm.hidden) required<HTMLInputElement>('#import-url').focus()
 })
 
 required<HTMLFormElement>('#import-form').addEventListener('submit', async (event) => {
@@ -1347,17 +1856,14 @@ required<HTMLFormElement>('#import-form').addEventListener('submit', async (even
   status.textContent = '正在读取可编辑草稿…'
   try {
     const draft: ImportedRecipeDraft = await importRecipeDraft(required<HTMLInputElement>('#import-url').value)
-    if (requestEpoch !== activityEpoch) return
-    editingRecipeId = null
-    const notes = [
-      ...draft.notes,
-      ...(draft.pendingFields.length ? [`待确认字段：${draft.pendingFields.join('、')}`] : []),
-      ...(draft.servingsText ? [`来源份量原文：${draft.servingsText}`] : []),
-    ]
-    openEditor(draft, notes)
+    if (requestEpoch !== activityEpoch || privateImportForm.hidden || privateStart.hidden || routeFromHash() !== 'recipes' || recipeTab !== 'private') return
+    importPreview = draft
+    syncPrivateView()
     status.textContent = '草稿已读取。请逐项核对，确认保存后才会写入账号。'
   } catch (error) {
-    status.textContent = errorMessage(error)
+    status.textContent = error instanceof ApiError && error.status === 422
+      ? '这页没有可读取的菜谱内容。换一个公开网址，或手动新建。'
+      : errorMessage(error)
   } finally {
     button.disabled = false
   }
@@ -1368,7 +1874,11 @@ recipeForm.addEventListener('submit', async (event) => {
   if (!recipeForm.reportValidity()) return
   const status = required<HTMLElement>('#recipes-status')
   if (!currentSession()) {
+    if (takeSessionNotice() === 'expired') authExpired = true
     status.textContent = '请先登录，再把确认过的菜谱保存到账号。'
+    authReturnRoute = 'recipes'
+    authFromMyRecipes = false
+    recipeTab = 'private'
     go('auth')
     return
   }
@@ -1378,37 +1888,100 @@ recipeForm.addEventListener('submit', async (event) => {
   }
   const button = required<HTMLButtonElement>('#recipe-save')
   const requestEpoch = activityEpoch
+  const owner = editorOwner
+  if (owner !== currentShoppingOwner()) { status.textContent = '账号已切换，请重新打开菜谱再编辑。'; return }
+  recipeEditorSaving = true
+  const controls = Array.from(recipeForm.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement>('input, select, textarea, button'))
+  const disabledBeforeSaving = controls.map(control => control.disabled)
+  controls.forEach(control => { control.disabled = true })
   button.disabled = true
   status.textContent = editingRecipeId ? '正在保存修改…' : '正在保存个人菜谱…'
   try {
     const payload = readEditorRecipe()
-    if (editingRecipeId) await updateMyRecipe(editingRecipeId, payload)
-    else await saveConfirmedRecipe(payload)
+    let saved: PrivateRecipe | undefined
+    if (editingRecipeId) {
+      if (editorBaseline !== JSON.stringify(payload)) saved = await updateMyRecipe(editingRecipeId, payload)
+    } else {
+      try {
+        saved = await saveConfirmedRecipe(payload)
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409 && error.message.includes('500')) {
+          required<HTMLElement>('#private-recipes-limit').hidden = false
+          status.textContent = '账号最多保存 500 道个人菜谱。编辑已有菜谱或删除不再需要的菜谱后，可继续添加。'
+          return
+        }
+        throw error
+      }
+    }
     if (requestEpoch !== activityEpoch) return
-    status.textContent = editingRecipeId ? '菜谱修改已保存。' : '个人菜谱已保存。'
+    if (saved) {
+      editingRecipeId = saved.id
+      selectedPrivateRecipeId = saved.id
+      privateRecipes = [saved, ...privateRecipes.filter(item => item.id !== saved.id)]
+      editorBaseline = JSON.stringify(payload)
+      required<HTMLButtonElement>('#recipe-save').textContent = '保存修改'
+    }
+    if (editingRecipeId && recipePhotoDraft !== null) {
+      status.textContent = '菜谱文字已保存，正在提交照片…'
+      const updated = recipePhotoDraft === 'remove'
+        ? await deleteMyRecipePhoto(editingRecipeId)
+        : await uploadMyRecipePhoto(editingRecipeId, recipePhotoDraft)
+      if (requestEpoch !== activityEpoch || owner !== currentShoppingOwner()) return
+      privateRecipes = privateRecipes.map(item => item.id === updated.id ? updated : item)
+      recipePhotoDraft = recipePhotoSelection = null
+    }
+    toast('个人菜谱已保存。')
+    if (importPreview) clearImport()
     closeEditor()
     await loadPrivateRecipes()
   } catch (error) {
-    status.textContent = errorMessage(error)
+    status.textContent = `${errorMessage(error)}${recipePhotoDraft !== null && editorBaseline === JSON.stringify(readEditorRecipe()) ? ' 菜谱文字已保存，照片草稿仍保留。可再次保存重试照片，不会重复创建菜谱。' : ' 已保留本页草稿，可重试。'}`
   } finally {
-    button.disabled = false
+    recipeEditorSaving = false
+    controls.forEach((control, index) => { control.disabled = disabledBeforeSaving[index] })
   }
 })
 
 async function ensureCatalog(): Promise<void> {
-  if (catalogRecipes.length) return
+  if (catalogInstalled) return
   if (catalogPromise) return catalogPromise
   catalogPromise = (async () => {
-    const catalog = await readCatalog('local')
-    catalogRecipes = catalog.recipes as PublicRecipe[]
+    catalogLoadError = null
+    try {
+      const catalog = await readCatalog('backend') as PublicCatalog
+      const activeIds = new Set(catalog.recipes.map((recipe) => recipe.id))
+      catalogInstalled = true
+      catalogRecipes = catalog.recipes
+      legacyCatalogRecipes = catalog.legacyRecipes.filter((recipe) => !activeIds.has(recipe.id))
+    } catch {
+      try {
+        const catalog = await readCatalog('local')
+        catalogRecipes = catalog.recipes as PublicRecipe[]
+        legacyCatalogRecipes = (catalog.legacyRecipes ?? []).filter((recipe) => !catalogRecipes.some((active) => active.id === recipe.id))
+        catalogInstalled = true
+        catalogLoadError = '在线菜谱暂不可用，当前显示随页面提供的离线版本。'
+        const description = document.getElementById('today-feature-description')
+        if (description && routeFromHash() === 'today') description.textContent = '同步目录暂不可用，当前使用随页面提供的离线菜谱。'
+      } catch (error) {
+        catalogRecipes = []
+        legacyCatalogRecipes = []
+        catalogInstalled = true
+        catalogLoadError = `无法读取在线或离线菜谱：${errorMessage(error)}`
+      }
+    }
     renderPantryChoices()
     renderPublicRecipes()
+    renderTodaySummary()
   })()
   try {
     await catalogPromise
   } finally {
     catalogPromise = null
   }
+}
+
+function getRecipe(id: string): PublicRecipe | undefined {
+  return catalogRecipes.find((recipe) => recipe.id === id) ?? legacyCatalogRecipes.find((recipe) => recipe.id === id)
 }
 
 function publicRecipeFilters(): Parameters<typeof filterPublicRecipes>[1] {
@@ -1446,9 +2019,7 @@ function renderPublicRecipes(): void {
   if (!publicRecipesNode) return
   const matches = discoverPublicRecipes(catalogRecipes, { ...publicRecipeFilters(), ingredients: [...pantryIngredients] })
   const filtered = matches.map((match) => match.recipe)
-  required<HTMLElement>('#public-recipe-count').textContent = `${filtered.length} 道`
-  publicRecipesEmpty.hidden = filtered.length > 0
-  publicRecipesNode.replaceChildren(...filtered.map((recipe) => {
+  const cards = filtered.map((recipe) => {
     const match = matches.find((item) => item.recipe.id === recipe.id)
     const card = node('article', 'recipe-card public-recipe-card')
     const body = node('div', 'recipe-card-body')
@@ -1468,9 +2039,30 @@ function renderPublicRecipes(): void {
       ? `${match?.ready ? '食材已齐' : `还缺 ${match?.missing.join('、') || '—'}`} · 已有 ${match?.matched.join('、') || '—'}`
       : recipe.ingredients.map((item) => item.name).join('、')
     body.append(heading, node('p', 'recipe-meta', publicRecipeMeta(recipe)), node('p', 'ingredient-preview', matchLine), detail)
-    card.append(node('div', 'recipe-photo public-recipe-mark', recipe.category), body)
+    card.append(recipeCover(recipe), body)
     return card
-  }))
+  })
+  for (const id of localData.favoriteRecipeIds) {
+    const legacy = legacyCatalogRecipes.find((recipe) => recipe.id === id)
+    if (!legacy) continue
+    const card = node('article', 'recipe-card public-recipe-card legacy-recipe-card')
+    const body = node('div', 'recipe-card-body')
+    const heading = node('div', 'recipe-card-heading')
+    heading.append(node('h3', '', legacy.name), node('span', 'legacy-recipe-mark', '历史收藏'))
+    body.append(heading, node('p', 'recipe-meta', `${publicRecipeMeta(legacy)} · 已不在当前菜单`))
+    const detail = node('button', 'secondary-button', '查看历史食谱')
+    detail.type = 'button'
+    detail.dataset.publicAction = 'detail'
+    detail.dataset.recipeId = legacy.id
+    body.append(detail)
+    card.append(recipeCover(legacy), body)
+    cards.push(card)
+  }
+  publicRecipesNode.replaceChildren(...cards)
+  const historicalCount = cards.length - filtered.length
+  required<HTMLElement>('#public-recipe-count').textContent = `${filtered.length} 道${historicalCount ? ` · 历史收藏 ${historicalCount} 道` : ''}`
+  publicRecipesEmpty.hidden = cards.length > 0
+  if (selectedPublicRecipeId && getRecipe(selectedPublicRecipeId)) renderPublicRecipeDetail(selectedPublicRecipeId)
 }
 
 function renderPantryChoices(): void {
@@ -1490,13 +2082,17 @@ function renderPantryChoices(): void {
 }
 
 function renderPublicRecipeDetail(recipeId: string): void {
-  const recipe = catalogRecipes.find((item) => item.id === recipeId)
+  const recipe = getRecipe(recipeId)
   if (!recipe) {
     selectedPublicRecipeId = null
     publicRecipeDetail.hidden = true
     return
   }
   selectedPublicRecipeId = recipe.id
+  if (recipeDetailServingId !== recipe.id) {
+    recipeDetailServingId = recipe.id
+    recipeDetailServings = recipe.servings
+  }
   const title = node('h2', '', recipe.name)
   title.id = 'public-detail-title'
   const close = node('button', 'quiet-button', '收起详情')
@@ -1504,24 +2100,64 @@ function renderPublicRecipeDetail(recipeId: string): void {
   close.dataset.publicAction = 'close-detail'
   const heading = node('div', 'panel-heading')
   heading.append(title, close)
+  const cover = recipeCover(recipe, 'recipe-detail-cover')
   const ingredients = node('ul', 'detail-ingredients')
-  ingredients.append(...recipe.ingredients.map((ingredient) => node('li', '', `${ingredient.name} · ${ingredient.quantity} ${ingredient.unit}`)))
+  const factor = recipeDetailServings / recipe.servings
+  ingredients.append(...recipe.ingredients.map((ingredient) => node('li', '', `${ingredient.name} · ${formatRecipeQuantity(ingredient.quantity * factor)} ${ingredient.unit}`)))
+  const portion = node('div', 'recipe-detail-portions')
+  const portionLabel = node('span', 'health-date', `原方 ${recipe.servings} 人份 · 当前 ${recipeDetailServings} 人份`)
+  const decrement = node('button', 'secondary-button', '−')
+  decrement.type = 'button'
+  decrement.disabled = recipeDetailServings <= 1 || legacyCatalogRecipes.some((item) => item.id === recipe.id)
+  decrement.setAttribute('aria-label', `减少${recipe.name}份数`)
+  decrement.addEventListener('click', () => {
+    recipeDetailServings = Math.max(1, recipeDetailServings - 1)
+    renderPublicRecipeDetail(recipe.id)
+  })
+  const increment = node('button', 'secondary-button', '＋')
+  increment.type = 'button'
+  increment.disabled = recipeDetailServings >= maxServings || legacyCatalogRecipes.some((item) => item.id === recipe.id)
+  increment.setAttribute('aria-label', `增加${recipe.name}份数`)
+  increment.addEventListener('click', () => {
+    recipeDetailServings = Math.min(maxServings, recipeDetailServings + 1)
+    renderPublicRecipeDetail(recipe.id)
+  })
+  portion.append(portionLabel, decrement, increment)
   const steps = node('ol', 'detail-steps')
   steps.append(...recipe.steps.map((step) => node('li', '', step)))
   const favorite = node('button', 'secondary-button', localData.favoriteRecipeIds.includes(recipe.id) ? '取消收藏' : '收藏菜谱')
   favorite.type = 'button'
   favorite.dataset.publicAction = 'favorite'
   favorite.dataset.recipeId = recipe.id
-  const start = node('button', 'primary-button', '开始做菜')
+  const historical = legacyCatalogRecipes.some((item) => item.id === recipe.id)
+  const existingCook = localData.life.cooking?.recipeIds.includes(recipe.id) ?? false
+  const start = node('button', 'primary-button', historical ? '继续这餐' : '开始做菜')
   start.type = 'button'
-  start.dataset.publicAction = 'start-cook'
+  start.dataset.publicAction = historical && existingCook ? 'resume-cooking' : 'start-cook'
   start.dataset.recipeId = recipe.id
+  start.disabled = historical && !existingCook
+  if (historical) start.title = '历史菜谱只用于打开已有烹饪进度，不支持新建烹饪会话。'
   const actions = node('div', 'recipe-actions')
-  const addToMeal = node('button', 'secondary-button', '加入本餐采购')
+  const addToMeal = node('button', 'secondary-button', historical ? '历史菜谱不能用于新采购' : '加入本餐采购')
   addToMeal.type = 'button'; addToMeal.dataset.publicAction = 'add-to-meal'; addToMeal.dataset.recipeId = recipe.id
+  addToMeal.disabled = historical
+  if (historical) addToMeal.title = '历史菜谱可以继续查看或完成既有烹饪进度，不能加入新清单。'
   actions.append(addToMeal, start, favorite)
-  publicRecipeDetail.replaceChildren(heading, node('p', 'recipe-meta', `${recipe.category} · ${publicRecipeMeta(recipe)}`), actions,
-    node('h3', '', '所需食材'), ingredients, node('h3', '', '烹饪步骤'), steps)
+  const recipeNotes = node('section', 'recipe-ingredient-notes')
+  recipeNotes.append(node('h3', '', '原方补充用量'))
+  const noteList = node('ul')
+  const supplementalNotes = [...(recipe.ingredientNotes ?? []), ...(recipe.extraIngredientNames ?? []).map((name) => `${name}（原方补充食材，采购时请一并确认）`)]
+  noteList.append(...(supplementalNotes.length ? supplementalNotes : ['此菜谱暂无原方补充用量。']).map((text) => node('li', '', text)))
+  if (recipe.sourceUrl) {
+    const sourceLink = node('a', 'source-recipe-link', '查看原方')
+    sourceLink.href = recipe.sourceUrl
+    sourceLink.target = '_blank'
+    sourceLink.rel = 'noopener noreferrer'
+    recipeNotes.append(sourceLink)
+  }
+  recipeNotes.append(noteList)
+  publicRecipeDetail.replaceChildren(heading, cover, node('p', 'recipe-meta', `${recipe.category} · ${publicRecipeMeta(recipe)}${historical ? ' · 历史菜谱' : ''}`), portion, actions,
+    node('h3', '', '所需食材'), ingredients, recipeNotes, node('h3', '', '烹饪步骤'), steps)
   publicRecipeDetail.hidden = false
   publicRecipeDetail.scrollIntoView({ block: 'start', behavior: 'smooth' })
 }
@@ -1536,12 +2172,12 @@ function persistCooking(step: number, phase: 'cooking' | 'complete' | 'recorded'
 }
 
 function selectedCookingRecipes(ids: string[] = localData.life.cooking?.recipeIds ?? []): PublicRecipe[] {
-  return ids.map((id) => catalogRecipes.find((recipe) => recipe.id === id)).filter((recipe): recipe is PublicRecipe => Boolean(recipe))
+  return ids.map((id) => getRecipe(id)).filter((recipe): recipe is PublicRecipe => Boolean(recipe))
 }
 
 function startCooking(recipeIds: string[]): void {
   const ids = [...new Set(recipeIds)]
-  if (!ids.length || ids.some((id) => !catalogRecipes.some((recipe) => recipe.id === id))) return
+  if (!ids.length || ids.some((id) => !getRecipe(id))) return
   if (localData.life.cooking && !window.confirm('已有未完成餐食。开始新餐会替换当前续做进度，是否继续？')) return
   const previous = localData
   localData = { ...localData, life: { ...localData.life, cooking: {
@@ -1559,13 +2195,31 @@ function renderCookSession(): void {
   if (!count) { cookPanel.hidden = true; return }
   const position = cookingStepAt(localData.life, recipes, session.step)
   const isComplete = session.phase === 'complete' || session.step >= count
+  const historicalCooking = session.recipeIds.some((id) => legacyCatalogRecipes.some((recipe) => recipe.id === id))
   cookPanel.hidden = false
   const complete = required<HTMLElement>('#cook-complete')
+  const historicalNotice = cookPanel.querySelector<HTMLElement>('.historical-cook-note')
+  if (historicalCooking && !historicalNotice) {
+    const notice = node('p', 'historical-cook-note', '这餐沿用已保存的历史菜谱，只用于完成当前烹饪记录。')
+    required<HTMLElement>('#cook-progress').after(notice)
+  } else if (!historicalCooking) historicalNotice?.remove()
+  document.querySelectorAll<HTMLButtonElement>('[data-cook-meal]').forEach((button) => {
+    button.disabled = historicalCooking
+    if (historicalCooking) button.title = '历史菜谱不支持创建新的自炊餐次记录。'
+    else button.removeAttribute('title')
+  })
   const step = required<HTMLElement>('#cook-step')
   const previous = required<HTMLButtonElement>('#cook-previous')
   const next = required<HTMLButtonElement>('#cook-next')
   const progress = required<HTMLElement>('#cook-progress')
-  progress.textContent = `${session.recipeIds.map((id) => catalogRecipes.find((recipe) => recipe.id === id)?.name ?? id).join('、')} · ${isComplete ? '步骤已完成' : `整餐第 ${session.step + 1} / ${count} 步${position ? ` · ${position.recipe.name}第 ${position.localStep + 1} 步` : ''}`}`
+  const track = required<HTMLProgressElement>('#cooking-track')
+  track.max = count
+  track.value = isComplete ? count : Math.min(count, session.step + 1)
+  track.setAttribute('aria-valuetext', isComplete ? `共 ${count} 步，已完成` : `第 ${session.step + 1} 步，共 ${count} 步`)
+  track.setAttribute('aria-valuenow', String(track.value))
+  track.setAttribute('aria-valuemin', '0')
+  track.setAttribute('aria-valuemax', String(count))
+  progress.textContent = `${session.recipeIds.map((id) => getRecipe(id)?.name ?? id).join('、')} · ${isComplete ? '步骤已完成' : `整餐第 ${session.step + 1} / ${count} 步${position ? ` · ${position.recipe.name}第 ${position.localStep + 1} 步` : ''}`}`
   step.hidden = isComplete
   complete.hidden = !isComplete
   previous.disabled = session.step <= 0
@@ -1578,7 +2232,7 @@ function renderResumeCooking(): void {
   const session = localData.life.cooking
   const resume = required<HTMLButtonElement>('#resume-cooking')
   resume.hidden = !session || session.phase === 'recorded'
-  if (session && session.phase !== 'recorded') resume.textContent = `${session.phase === 'complete' ? '完成并记餐' : '继续这餐'} · ${session.recipeIds.map((id) => catalogRecipes.find((recipe) => recipe.id === id)?.name ?? id).join('、')}`
+  if (session && session.phase !== 'recorded') resume.textContent = `${session.phase === 'complete' ? '完成并记餐' : '继续这餐'} · ${session.recipeIds.map((id) => getRecipe(id)?.name ?? id).join('、')}`
 }
 
 function exitCooking(): void {
@@ -1588,6 +2242,7 @@ function exitCooking(): void {
 }
 
 function setRecipeTab(tab: 'public' | 'private'): void {
+  required<HTMLElement>('#new-recipe').hidden = tab === 'private'
   recipeTab = tab
   required<HTMLElement>('#public-recipes-panel').hidden = tab !== 'public'
   required<HTMLElement>('#private-recipes-panel').hidden = tab !== 'private'
@@ -1596,7 +2251,7 @@ function setRecipeTab(tab: 'public' | 'private'): void {
   if (tab === 'public') renderPublicRecipes()
 }
 
-required('#public-recipes-tab').addEventListener('click', () => setRecipeTab('public'))
+required('#public-recipes-tab').addEventListener('click', () => requestEditorClose(() => setRecipeTab('public')))
 required('#private-recipes-tab').addEventListener('click', () => { setRecipeTab('private'); void loadPrivateRecipes() })
 required('#pantry-clear').addEventListener('click', () => { pantryIngredients.clear(); renderPantryChoices(); renderPublicRecipes() })
 for (const selector of ['#public-recipe-search', '#public-recipe-difficulty', '#public-recipe-meal-slot', '#public-recipe-max-minutes']) {
@@ -1620,11 +2275,22 @@ publicRecipeDetail.addEventListener('click', (event) => {
   const recipeId = button.dataset.recipeId ?? selectedPublicRecipeId
   if (button.dataset.publicAction === 'favorite' && recipeId) favoriteRecipe(recipeId)
   if (button.dataset.publicAction === 'start-cook' && recipeId) startCooking([recipeId])
+  if (button.dataset.publicAction === 'resume-cooking' && recipeId) { cookingPaused = false; setRecipeTab('public'); go('recipes'); renderCookSession() }
   if (button.dataset.publicAction === 'add-to-meal' && recipeId) {
     const selected = shoppingState.publicSelections.some((selection) => selection.recipeId === recipeId)
+    const recipe = getRecipe(recipeId)
+    if (!recipe || legacyCatalogRecipes.some((item) => item.id === recipe.id)) return
     const next: ShoppingState = { ...shoppingState,
-      publicSelections: selected ? shoppingState.publicSelections : [...shoppingState.publicSelections, { recipeId, servings: 1 }], dirty: true }
-    try { saveShoppingState(shoppingOwner, next); shoppingState = next; shoppingRequestRevision++; go('shopping') }
+      publicSelections: selected
+        ? shoppingState.publicSelections.map((selection) => selection.recipeId === recipeId ? { ...selection, servings: recipeDetailServings } : selection)
+        : [...shoppingState.publicSelections, { recipeId, servings: recipeDetailServings }], dirty: true }
+    try {
+      saveShoppingState(shoppingOwner, next)
+      shoppingState = next
+      shoppingIngredientNotes = []
+      shoppingRequestRevision++
+      go('shopping')
+    }
     catch (error) { toast(errorMessage(error)) }
   }
   if (button.dataset.publicAction === 'close-detail') {
@@ -1661,12 +2327,15 @@ document.querySelectorAll<HTMLButtonElement>('[data-cook-meal]').forEach((button
         life: { ...localData.life, cooking: null },
       }
       saveLocalData(localData)
+      const returnToToday = window.confirm(`已完成${mealSlotLabel(mealSlot)} · ${recipes.map((recipe) => recipe.name).join('、')}。要回到今日看看安排吗？`)
       cookingPaused = true
       cookPanel.hidden = true
       renderHealthToday()
       renderHealthStats()
       toast(`已记下 · ${mealSlotLabel(mealSlot)}`)
-      go('today')
+      renderTodaySummary()
+      if (returnToToday) go('today')
+      else renderCookSession()
     } catch (error) {
       localData = previous
       required<HTMLElement>('#cook-status').textContent = errorMessage(error)
@@ -1682,27 +2351,58 @@ required<HTMLButtonElement>('#resume-cooking').addEventListener('click', () => {
   cookPanel.scrollIntoView({ behavior: 'smooth', block: 'start' })
 })
 
+required<HTMLButtonElement>('#today-feature-action').addEventListener('click', () => {
+  const button = required<HTMLButtonElement>('#today-feature-action')
+  if (button.dataset.openCooking !== 'true') return
+  const cooking = localData.life.cooking
+  if (!cooking || cooking.phase === 'recorded') return
+  cookingPaused = false
+  setRecipeTab('public')
+})
+
 async function loadPrivateRecipes(
   statusTarget: HTMLElement = required<HTMLElement>('#recipes-status'),
 ): Promise<boolean> {
   const epoch = ++privateLoadEpoch
+  const loading = required<HTMLElement>('#private-recipes-loading')
+  const failure = required<HTMLElement>('#private-recipes-error')
+  const limit = required<HTMLElement>('#private-recipes-limit')
+  loading.hidden = false
+  failure.hidden = true
+  if (statusTarget === required<HTMLElement>('#recipes-status')) statusTarget.textContent = ''
   if (!currentSession()) {
+    loading.hidden = true
+    limit.hidden = true
     privateRecipes = []
     renderPrivateRecipes()
     renderShoppingSelections()
     return true
   }
+  renderPrivateRecipes()
   try {
     const recipes = await listMyRecipes()
     if (epoch !== privateLoadEpoch) return false
     privateRecipes = recipes
+    loading.hidden = true
+    failure.hidden = true
+    limit.hidden = true
+    statusTarget.textContent = ''
     renderPrivateRecipes()
     renderShoppingSelections()
+    if (recipes.length >= 500) statusTarget.textContent = '账号已保存 500 道个人菜谱，达到当前数量上限。'
     return true
   } catch (error) {
     if (epoch !== privateLoadEpoch) return false
+    loading.hidden = true
+    failure.hidden = false
+    required<HTMLElement>('#private-recipes-error-copy').textContent = error instanceof ApiConnectionError || !navigator.onLine
+      ? '当前无法连接服务。检查网络或服务地址后重试；本机生活记录仍可使用。'
+      : '服务暂时无法读取个人菜谱，请稍后重试。本机生活记录仍可使用。'
     renderShoppingSelections()
-    statusTarget.textContent = errorMessage(error)
+    renderPrivateRecipes()
+    statusTarget.textContent = error instanceof ApiError && error.status >= 500
+      ? '服务暂时无法读取个人菜谱，请稍后重试。'
+      : errorMessage(error)
     return false
   }
 }
@@ -1710,6 +2410,7 @@ async function loadPrivateRecipes(
 async function loadRecipeData(): Promise<void> {
   try {
     await ensureCatalog()
+    if (catalogLoadError) required<HTMLElement>('#recipes-status').textContent = catalogLoadError
     setRecipeTab(recipeTab)
     renderCookSession()
     if (recipeTab === 'private') await loadPrivateRecipes()
@@ -1718,7 +2419,7 @@ async function loadRecipeData(): Promise<void> {
   }
 }
 
-function recipeMeta(recipe: PrivateRecipe): string {
+function recipeMeta(recipe: RecipeWriteInput): string {
   const details = [
     recipe.category,
     recipe.servings ? `${recipe.servings} 份` : null,
@@ -1741,6 +2442,12 @@ async function attachRecipePhoto(recipe: PrivateRecipe, image: HTMLImageElement,
     placeholder.hidden = true
   } catch (error) {
     placeholder.textContent = errorMessage(error)
+    placeholder.classList.add('photo-load-error')
+  } finally {
+    if (selectedPrivateRecipeId === recipe.id && image.isConnected && !privateDetail.hidden) {
+      const photo = image.parentElement
+      if (photo) privateDetail.querySelector('.recipe-photo')?.replaceWith(photo.cloneNode(true))
+    }
   }
 }
 
@@ -1752,12 +2459,137 @@ function recipeAction(label: string, action: string, recipeId: string, danger = 
   return button
 }
 
+function clearImport(): void {
+  importPreview = null
+  privateImportForm.hidden = true
+  privateImportForm.reset()
+  privateImportToggle.setAttribute('aria-expanded', 'false')
+}
+
+function syncPrivateView(): void {
+  const saved = privateRecipes.find(item => item.id === selectedPrivateRecipeId)
+  const recipe = importPreview ?? saved
+  privateList.hidden = privateStart.hidden = !recipeEditor.hidden || Boolean(recipe)
+  privateDetail.hidden = !recipeEditor.hidden || !recipe
+  privateDetail.replaceChildren()
+  if (!recipe || privateDetail.hidden) return
+  const back = recipeAction(importPreview ? '修改网址' : '返回我的菜谱', 'back', '')
+  back.className = 'text-button'
+  back.onclick = () => {
+    const preview = Boolean(importPreview)
+    selectedPrivateRecipeId = null
+    importPreview = null
+    required<HTMLElement>('#recipes-status').textContent = ''
+    syncPrivateView()
+    if (preview) required<HTMLInputElement>('#import-url').focus()
+    else privateSearch.focus()
+  }
+  const title = node('h2', '', recipe.name)
+  title.id = 'private-title'
+  const difficulty = recipe.difficulty ? {easy:'简单',medium:'适中',hard:'较难'}[recipe.difficulty] : '难度未填写'
+  privateDetail.append(back, title, node('p','recipe-meta', recipeMeta(recipe)),
+    node('p','recipe-meta', `${recipe.mealSlots.map(mealSlotLabel).join('、') || '餐次未填写'} · ${difficulty}`))
+  if (saved) {
+    const card = Array.from(privateRecipesNode.children)[privateRecipes.indexOf(saved)]
+    const cover = card?.querySelector('.recipe-photo')
+    if (cover) privateDetail.append(cover.cloneNode(true))
+  }
+  if (recipe.source?.url && /^https?:\/\//i.test(recipe.source.url)) {
+    const link = node('a', '', `来源 · ${recipe.source.site || '公开网页'} · ${recipe.source.title || recipe.source.url}`)
+    link.href = recipe.source.url
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    privateDetail.append(link)
+  } else privateDetail.append(node('p','recipe-meta','自己整理的做法'))
+  if (importPreview) privateDetail.append(node('p','private-lead', ['尚未保存，请核对菜名、份数和用量。',importPreview.servingsText,...importPreview.notes,...importPreview.pendingFields].join(' ')))
+  privateDetail.append(node('h3','','食材'))
+  for (const item of recipe.ingredients) {
+    const row = node('div','private-ingredient')
+    const amount = item.pending ? `${item.raw || '用量'} · 待确认` : item.quantity === null ? '用量未填写' : `${item.quantity} ${item.unit || '单位未填写'}`
+    row.append(node('span','',item.name),node('span','',amount))
+    privateDetail.append(row)
+  }
+  const block = privateShoppingBlock(recipe)
+  if (block) privateDetail.append(node('p','private-warning',`${block}，暂不可采购。可在编辑时补齐。`))
+  privateDetail.append(node('h3','','做法'))
+  const steps = node('ol')
+  for (const step of recipe.steps) steps.append(node('li','', [step.section,step.text].filter(Boolean).join(' · ')))
+  privateDetail.append(recipe.steps.length ? steps : node('p','recipe-meta','做法还未填写。'))
+  const actions = node('div','recipe-actions')
+  if (saved) {
+    actions.append(recipeAction('编辑菜谱','edit',saved.id),recipeAction('分享文本','share',saved.id))
+    actions.append(recipeAction('管理照片','manage-photo',saved.id))
+    actions.append(recipeAction('删除菜谱','delete',saved.id,true))
+  } else if (importPreview) {
+    const draft = importPreview
+    const edit = recipeAction('编辑并补充信息','edit-draft','')
+    edit.onclick = () => openEditor(draft,[...draft.notes,...draft.pendingFields])
+    const save = recipeAction('确认保存','confirm-import','')
+    save.onclick = async () => {
+      save.disabled = edit.disabled = back.disabled = true
+      try {
+        const result = await saveConfirmedRecipe(draft)
+        if (draft !== importPreview) return
+        clearImport()
+        selectedPrivateRecipeId = result.id
+        toast('个人菜谱已保存。')
+        await loadPrivateRecipes()
+      } catch (error) { required<HTMLElement>('#recipes-status').textContent = errorMessage(error) }
+      finally { save.disabled = edit.disabled = back.disabled = false }
+    }
+    actions.append(edit,save)
+  }
+  privateDetail.append(actions)
+}
+
+function filterPrivateRecipes(): void {
+  const query = privateSearch.value.trim().toLowerCase()
+  const category = privateCategory.value
+  let count = 0
+  Array.from(privateRecipesNode.children).forEach((card,index) => {
+    const recipe = privateRecipes[index]
+    const show = (!category || recipe.category === category) && recipe.name.toLowerCase().includes(query)
+    card.toggleAttribute('hidden', !show)
+    if (show) count++
+  })
+  required<HTMLElement>('#private-recipe-count').textContent = `${count} 道`
+  required<HTMLElement>('#private-no-match').hidden = privateTools.hidden || count > 0
+}
+privateSearch.oninput = privateCategory.onchange = filterPrivateRecipes
+required('#private-clear').addEventListener('click', () => {
+  privateSearch.value = privateCategory.value = ''
+  filterPrivateRecipes()
+  privateSearch.focus()
+})
+
 function renderPrivateRecipes(): void {
   clearPhotoUrls()
   privateRecipesNode.replaceChildren()
   const signedIn = Boolean(currentSession())
+  if (!signedIn && takeSessionNotice() === 'expired') authExpired = true
+  const failed = !required<HTMLElement>('#private-recipes-error').hidden
+  const loading = !required<HTMLElement>('#private-recipes-loading').hidden
+  privateRecipesNode.hidden = failed || loading || !signedIn
+  if ((!signedIn && !authExpired) || (signedIn && editorOwner && editorOwner !== currentShoppingOwner())) {
+    selectedPrivateRecipeId = null
+    clearImport()
+    closeEditor()
+    privateSearch.value = ''
+  }
+  privateTools.hidden = privateRecipesNode.hidden || !privateRecipes.length
+  const category = privateCategory.value
+  const categories = [...new Set(privateRecipes.map(item => item.category).filter((name): name is string => Boolean(name)))]
+  privateCategory.replaceChildren(new Option('全部分类',''), ...categories.map(name => new Option(name,name)))
+  if (categories.includes(category)) privateCategory.value = category
   required<HTMLElement>('#private-recipe-count').textContent = `${privateRecipes.length} 道`
-  privateEmpty.hidden = privateRecipes.length > 0
+  privateEmpty.hidden = privateRecipes.length > 0 || failed || loading
+  required<HTMLElement>('#private-login').hidden = signedIn
+  const atRecipeLimit = privateRecipes.length >= 500
+  required<HTMLElement>('#private-new-recipe').hidden = !signedIn || failed || loading || atRecipeLimit
+  privateImportToggle.hidden = !signedIn || failed || loading || atRecipeLimit
+  required<HTMLElement>('.private-list-heading').hidden = !signedIn || failed || loading
+  required<HTMLElement>('#private-recipes-limit').hidden = !signedIn || failed || loading || !atRecipeLimit
+  if (atRecipeLimit) required<HTMLElement>('#private-recipes-limit').querySelector('p')!.textContent = '每个账号最多保存 500 道。现有菜谱仍可查看、编辑或删除。'
   required<HTMLElement>('h3', privateEmpty).textContent = signedIn ? '还没有个人菜谱' : '登录后查看个人菜谱'
   required<HTMLElement>('p', privateEmpty).textContent = signedIn
     ? '从公开页面导入，或直接新建一份自己的菜谱。'
@@ -1777,34 +2609,37 @@ function renderPrivateRecipes(): void {
       node('p', 'recipe-meta', recipeMeta(recipe)),
       node('p', 'ingredient-preview', recipe.ingredients.slice(0, 4).map((item) => item.name).join('、')),
     )
-    const actions = node('div', 'recipe-actions')
-    actions.append(
-      recipeAction('编辑', 'edit', recipe.id),
-      recipeAction('分享文本', 'share', recipe.id),
-    )
-    const uploadLabel = node('label', 'photo-label', recipe.photo ? '替换照片' : '上传照片')
-    const upload = node('input', 'visually-hidden')
-    upload.type = 'file'
-    upload.accept = 'image/jpeg,image/png,image/webp'
-    upload.dataset.recipeId = recipe.id
-    upload.classList.add('photo-input')
-    uploadLabel.append(upload)
-    actions.append(uploadLabel)
-    if (recipe.photo) actions.append(recipeAction('删除照片', 'delete-photo', recipe.id, true))
-    actions.append(recipeAction('删除菜谱', 'delete', recipe.id, true))
-    body.append(actions)
-    card.append(photo, body)
+    const block = privateShoppingBlock(recipe)
+    if (block) body.append(node('small','private-warning',block))
+    const open = recipeAction('查看详情','detail',recipe.id)
+    open.setAttribute('aria-label',`查看${recipe.name}`)
+    open.className = 'text-button private-open'
+    open.onclick = () => {
+      selectedPrivateRecipeId = recipe.id
+      syncPrivateView()
+      required<HTMLButtonElement>('button',privateDetail).focus()
+    }
+    card.append(photo, body, open)
     privateRecipesNode.append(card)
     if (recipe.photo) void attachRecipePhoto(recipe, image, placeholder, epoch)
   }
+  filterPrivateRecipes()
+  syncPrivateView()
 }
 
-privateRecipesNode.addEventListener('click', async (event) => {
+privateDetail.addEventListener('click', async (event) => {
   const target = event.target
   if (!(target instanceof Element)) return
   const button = target.closest<HTMLButtonElement>('button[data-action]')
   const recipe = privateRecipes.find((item) => item.id === button?.dataset.recipeId)
   if (!button || !recipe) return
+  if (button.dataset.action === 'delete') {
+    pendingRecipeDeleteId = recipe.id
+    required<HTMLElement>('#recipe-delete-copy').textContent = `“${recipe.name}”及其照片会从当前账号移除。已经记录的生活数据不受影响，此操作无法撤销。`
+    required<HTMLElement>('#recipe-delete-status').textContent = ''
+    recipeDeleteDialog.showModal()
+    return
+  }
   const status = required<HTMLElement>('#recipes-status')
   button.disabled = true
   try {
@@ -1815,15 +2650,10 @@ privateRecipesNode.addEventListener('click', async (event) => {
       const result = await shareRecipeText(recipe)
       if (result === 'copied') toast('菜谱文本已复制')
       if (result === 'shared') toast('已打开系统分享')
-    } else if (button.dataset.action === 'delete-photo') {
-      await deleteMyRecipePhoto(recipe.id)
-      status.textContent = '照片已删除。'
-      await loadPrivateRecipes()
-    } else if (button.dataset.action === 'delete') {
-      if (!window.confirm(`确认删除“${recipe.name}”及其照片吗？此操作无法撤销。`)) return
-      await deleteMyRecipe(recipe.id)
-      status.textContent = '个人菜谱已删除。'
-      await loadPrivateRecipes()
+    } else if (button.dataset.action === 'manage-photo') {
+      editingRecipeId = recipe.id
+      openEditor(recipe)
+      openRecipePhotoPanel()
     }
   } catch (error) {
     status.textContent = errorMessage(error)
@@ -1832,24 +2662,42 @@ privateRecipesNode.addEventListener('click', async (event) => {
   }
 })
 
-privateRecipesNode.addEventListener('change', async (event) => {
-  const input = event.target
-  if (!(input instanceof HTMLInputElement) || !input.classList.contains('photo-input') || !input.files?.[0]) return
-  const recipeId = input.dataset.recipeId
+required<HTMLButtonElement>('#recipe-delete-cancel').addEventListener('click', () => {
+  pendingRecipeDeleteId = null
+  recipeDeleteDialog.close()
+})
+required<HTMLButtonElement>('#recipe-delete-confirm').addEventListener('click', async () => {
+  const recipeId = pendingRecipeDeleteId
   if (!recipeId) return
-  const status = required<HTMLElement>('#recipes-status')
-  input.disabled = true
-  status.textContent = '正在处理并上传照片…'
+  const confirmButton = required<HTMLButtonElement>('#recipe-delete-confirm')
+  const status = required<HTMLElement>('#recipe-delete-status')
+  confirmButton.disabled = true
+  status.textContent = '正在删除个人菜谱…'
   try {
-    await uploadMyRecipePhoto(recipeId, input.files[0])
-    status.textContent = '照片已上传；重新上传会替换旧照片。'
+    await deleteMyRecipe(recipeId)
+    selectedPrivateRecipeId = null
+    recipeDeleteDialog.close()
+    pendingRecipeDeleteId = null
+    required<HTMLElement>('#recipes-status').textContent = '个人菜谱已删除。'
     await loadPrivateRecipes()
   } catch (error) {
     status.textContent = errorMessage(error)
   } finally {
-    input.disabled = false
-    input.value = ''
+    confirmButton.disabled = false
   }
+})
+recipeDeleteDialog.addEventListener('close', () => { pendingRecipeDeleteId = null })
+
+required<HTMLButtonElement>('#private-recipes-retry').addEventListener('click', () => {
+  void loadPrivateRecipes()
+})
+
+window.addEventListener('offline', () => {
+  if (routeFromHash() !== 'recipes' || recipeTab !== 'private' || !currentSession()) return
+  required<HTMLElement>('#private-recipes-error').hidden = false
+  required<HTMLElement>('#private-recipes-loading').hidden = true
+  required<HTMLElement>('#private-recipes-error-copy').textContent = '当前处于离线状态。恢复网络后重新读取；本机生活记录仍可使用。'
+  renderPrivateRecipes()
 })
 
 const shoppingForm = required<HTMLFormElement>('#shopping-form')
@@ -1868,11 +2716,25 @@ function refreshShoppingOwner(): void {
   if (owner === shoppingOwner) return
   shoppingOwner = owner
   shoppingState = loadShoppingState(owner)
+  shoppingIngredientNotes = []
 }
 
 function renderShoppingResult(): void {
   const pendingItems = shoppingState.items.filter((item) => !shoppingState.boughtKeys.includes(shoppingItemKey(item)))
   const boughtItems = shoppingState.items.filter((item) => shoppingState.boughtKeys.includes(shoppingItemKey(item)))
+  const selectedLegacy = shoppingState.publicSelections.filter((selection) => legacyCatalogRecipes.some((recipe) => recipe.id === selection.recipeId))
+  const effectiveItems = [...shoppingState.items]
+  for (const selection of selectedLegacy) {
+    const recipe = getRecipe(selection.recipeId)
+    if (!recipe) continue
+    for (const name of recipe.extraIngredientNames ?? []) {
+      const item = { name, quantity: selection.servings / recipe.servings, unit: '项' }
+      if (!effectiveItems.some((existing) => existing.name === item.name && existing.unit === item.unit)) effectiveItems.push(item)
+    }
+  }
+  const effectivePending = effectiveItems.filter((item) => !shoppingState.boughtKeys.includes(shoppingItemKey(item)))
+  const effectiveBought = effectiveItems.filter((item) => shoppingState.boughtKeys.includes(shoppingItemKey(item)))
+  const effectiveCount = effectiveItems.length
   const count = shoppingState.items.length
   const progress = required<HTMLOutputElement>('#shopping-progress')
   const pendingTitle = required<HTMLElement>('#shopping-pending-title')
@@ -1881,6 +2743,15 @@ function renderShoppingResult(): void {
   const boughtList = required<HTMLUListElement>('#shopping-bought-items')
   const startCooking = required<HTMLButtonElement>('#shopping-start-cooking')
   const hasPrivate = shoppingState.privateSelections.length > 0
+  const sources = required<HTMLElement>('#shopping-sources')
+  const sourceNames = [
+    ...shoppingState.publicSelections.map((selection) => getRecipe(selection.recipeId)?.name),
+    ...shoppingState.privateSelections.map((selection) => privateRecipes.find((recipe) => recipe.id === selection.recipeId)?.name),
+  ].filter((name): name is string => Boolean(name))
+  const sourcePills = sourceNames.map((name) => node('span', '', name))
+  const ingredientNotes = shoppingNotesForDisplay()
+  for (const note of ingredientNotes) sourcePills.push(node('span', '', `${note.name} · 原方 ${note.baseServings} 份`))
+  sources.replaceChildren(...sourcePills)
   const canCook = !shoppingState.dirty && shoppingState.publicSelections.length > 0 && !hasPrivate &&
     count > 0 && boughtItems.length === count
   startCooking.disabled = !canCook
@@ -1892,17 +2763,66 @@ function renderShoppingResult(): void {
 
   shoppingItems.replaceChildren(...pendingItems.map((item) => shoppingRow(item, false)))
   boughtList.replaceChildren(...boughtItems.map((item) => shoppingRow(item, true)))
-  required<HTMLElement>('#shopping-item-count').textContent = `${count} 项`
-  progress.textContent = count
-    ? `已买 ${boughtItems.length}/${count}${pendingItems.length ? ` · 还差 ${pendingItems.length} 样` : ' · 已备齐'}`
+  if (effectivePending.some((item) => !shoppingState.items.some((existing) => existing.name === item.name && existing.unit === item.unit))) {
+    const supplemental = effectivePending.filter((item) => !shoppingState.items.some((existing) => existing.name === item.name && existing.unit === item.unit))
+    const rows = supplemental.map((item) => {
+      const row = node('li', 'shopping-note-row')
+      row.append(node('span', 'shopping-note-mark', '原'), node('span', 'shopping-note-copy', `${item.name} · 原方补充`))
+      return row
+    })
+    shoppingItems.append(...rows)
+  }
+  if (selectedLegacy.length) {
+    const annotation = node('p', 'legacy-shopping-note', '这是历史菜谱采购；清单计算仍按当前精确用量，补充食材显示原方名称。')
+    shoppingItems.prepend(annotation)
+  }
+  if (ingredientNotes.length) {
+    const notesRoot = node('section', 'shopping-ingredient-notes')
+    const toggle = node('button', 'text-button', '原方范围、可选与补充食材')
+    toggle.type = 'button'
+    toggle.setAttribute('aria-expanded', 'false')
+    const details = node('ul', 'shopping-notes-list')
+    details.hidden = true
+    toggle.addEventListener('click', () => {
+      const expanded = toggle.getAttribute('aria-expanded') === 'true'
+      toggle.setAttribute('aria-expanded', String(!expanded))
+      toggle.textContent = expanded ? '原方范围、可选与补充食材' : '收起原方补充用量'
+      details.hidden = expanded
+    })
+    details.append(...ingredientNotes.flatMap((note) => note.notes.map((text) => {
+      const row = node('li')
+      row.append(node('strong', '', `${note.name} · 原方 ${note.baseServings} 份`), node('span', '', `${text}（当前 ${note.servings} 份）`))
+      return row
+    })))
+    notesRoot.append(toggle, details)
+    shoppingItems.append(notesRoot)
+  }
+  const displayCount = effectiveCount
+  const displayBought = effectiveBought.length
+  const displayPending = effectivePending.length
+  required<HTMLElement>('#shopping-item-count').textContent = `${displayCount} 项`
+  progress.textContent = displayCount
+    ? `已买 ${displayBought}/${displayCount}${displayPending ? ` · 还差 ${displayPending} 样` : ' · 已备齐'}`
     : '还没有清单'
-  pendingTitle.textContent = `待买 ${pendingItems.length}`
-  pendingTitle.hidden = count === 0 || pendingItems.length === 0
-  boughtTitle.textContent = `已买 ${boughtItems.length}`
-  boughtTitle.hidden = boughtItems.length === 0
-  buyAll.hidden = pendingItems.length === 0
-  shoppingEmpty.hidden = count > 0
-  shoppingEmpty.textContent = count ? '' : '所选菜谱没有可采购的食材。'
+  const track = required<HTMLProgressElement>('#shopping-track')
+  track.hidden = count === 0
+  track.max = Math.max(1, displayCount)
+  track.value = displayBought
+  track.setAttribute('aria-valuetext', `已买 ${displayBought} 项，共 ${displayCount} 项`)
+  track.setAttribute('aria-valuenow', String(displayBought))
+  track.setAttribute('aria-valuemax', String(displayCount))
+  pendingTitle.textContent = `待买 ${displayPending}`
+  pendingTitle.hidden = displayCount === 0 || displayPending === 0
+  boughtTitle.textContent = `已买 ${displayBought}`
+  boughtTitle.hidden = displayBought === 0
+  buyAll.hidden = displayPending === 0
+  shoppingEmpty.hidden = effectiveCount > 0
+  shoppingEmpty.textContent = effectiveCount ? '' : '所选菜谱没有可采购的食材。'
+}
+
+function shoppingNotesForDisplay(): ShoppingIngredientNote[] {
+  if (shoppingIngredientNotes.length) return shoppingIngredientNotes
+  return shoppingNotesFromSelections(shoppingState.publicSelections, catalogRecipes.concat(legacyCatalogRecipes))
 }
 
 function shoppingRow(item: { name: string; quantity: number; unit: string }, isBought: boolean): HTMLLIElement {
@@ -1923,8 +2843,10 @@ function shoppingRow(item: { name: string; quantity: number; unit: string }, isB
         : shoppingState.boughtKeys.filter((current) => current !== key),
     }
     try {
+      shoppingIngredientNotes = []
       persistShoppingState()
       renderShoppingResult()
+      renderTodaySummary()
       if (restoreFocus) {
         Array.from(document.querySelectorAll<HTMLInputElement>('.shopping-item input[type="checkbox"]'))
           .find((candidate) => candidate.dataset.itemKey === key)?.focus()
@@ -1953,8 +2875,9 @@ function selectionRow(
   recipeId: string,
   name: string,
   ingredientNames: string[],
-  canPurchase = true,
+  blocked = '',
 ): HTMLElement {
+  const canPurchase = !blocked
   const row = node('div', canPurchase ? 'selection-row' : 'selection-row is-unavailable')
   row.dataset.selectionKind = kind
   row.dataset.recipeId = recipeId
@@ -1969,7 +2892,7 @@ function selectionRow(
     node('strong', '', name),
     node('small', '', canPurchase
       ? ingredientNames.slice(0, 4).join('、') || '暂无食材摘要'
-      : '缺少基准份数，暂不可采购'),
+      : `${blocked}，暂不可采购`),
   )
 
   const servings = node('input', 'selection-servings')
@@ -2001,7 +2924,24 @@ function renderShoppingSelections(): void {
     recipe.name,
     recipe.ingredients.map((ingredient) => ingredient.name),
   ))
+  for (const selection of shoppingState.publicSelections) {
+    const recipe = getRecipe(selection.recipeId)
+    if (!recipe || catalogRecipes.some((active) => active.id === recipe.id)) continue
+    publicRows.push(selectionRow('public', recipe.id, `${recipe.name} · 历史菜谱`, recipe.ingredients.map((ingredient) => ingredient.name)))
+  }
+  const legacyRows = legacyCatalogRecipes
+    .filter((recipe) => !shoppingState.publicSelections.some((selection) => selection.recipeId === recipe.id))
+    .filter((recipe) => recipe.name || localData.favoriteRecipeIds.includes(recipe.id))
+    .map((recipe) => selectionRow('public', recipe.id, `${recipe.name} · 历史菜谱`, recipe.ingredients.map((ingredient) => ingredient.name)))
   appendSelectionGroup('公共菜谱', publicRows, '公共菜谱暂不可用。')
+  if (legacyRows.length) {
+    const legacyGroup = node('details', 'legacy-shopping-picker')
+    const summary = node('summary', '', '历史菜谱（仅回看或再次采购）')
+    const legacyList = node('div', 'selection-list')
+    legacyList.append(...legacyRows)
+    legacyGroup.append(summary, legacyList)
+    shoppingSelections.append(legacyGroup)
+  }
 
   const signedIn = Boolean(currentSession())
   const privateRows = signedIn
@@ -2010,7 +2950,7 @@ function renderShoppingSelections(): void {
       recipe.id,
       recipe.name,
       recipe.ingredients.map((ingredient) => ingredient.name),
-      recipe.servings !== null,
+      privateShoppingBlock(recipe),
     ))
     : []
   appendSelectionGroup(
@@ -2036,7 +2976,7 @@ async function loadShoppingData(): Promise<void> {
 
 function rowSelection(row: HTMLElement): Selection | null {
   const checkbox = required<HTMLInputElement>('.selection-check', row)
-  if (!checkbox.checked) return null
+  if (checkbox.disabled || !checkbox.checked) return null
   return {
     recipeId: row.dataset.recipeId ?? '',
     servings: required<HTMLInputElement>('.selection-servings', row).valueAsNumber,
@@ -2050,8 +2990,8 @@ function restoreShoppingSelections(): void {
     for (const selection of selections) {
       const row = rows.find((candidate) => candidate.dataset.recipeId === selection.recipeId)
       if (!row) continue
-      if (kind === 'private' && privateRecipes.find((recipe) => recipe.id === selection.recipeId)?.servings === null) continue
       const checkbox = required<HTMLInputElement>('.selection-check', row)
+      if (checkbox.disabled) continue
       checkbox.checked = true
       const servings = required<HTMLInputElement>('.selection-servings', row)
       servings.disabled = false
@@ -2086,6 +3026,8 @@ shoppingSelections.addEventListener('change', (event) => {
       privateSelections: selectedRecipes('private'),
       dirty: true,
     }
+    const priorSelections = shoppingState.publicSelections
+    shoppingIngredientNotes = []
     try {
       saveShoppingState(shoppingOwner, nextState)
       shoppingState = nextState
@@ -2093,8 +3035,26 @@ shoppingSelections.addEventListener('change', (event) => {
       shoppingStatus.textContent = errorMessage(error)
       return
     }
+    const historicalAdded = nextState.publicSelections.some((selection) =>
+      !priorSelections.some((prior) => prior.recipeId === selection.recipeId) && legacyCatalogRecipes.some((recipe) => recipe.id === selection.recipeId))
+    if (historicalAdded) {
+      for (const selection of nextState.publicSelections) {
+        if (!priorSelections.some((prior) => prior.recipeId === selection.recipeId) && legacyCatalogRecipes.some((recipe) => recipe.id === selection.recipeId)) {
+          if (!priorSelections.length) priorSelections.push(selection)
+        }
+      }
+      if (!priorSelections.length) {
+        shoppingState = { ...shoppingState, publicSelections: priorSelections }
+        try { saveShoppingState(shoppingOwner, shoppingState) }
+        catch (error) { shoppingStatus.textContent = errorMessage(error) }
+        renderShoppingSelections()
+        shoppingStatus.textContent = '历史菜谱只用于回看已有记录，不能加入新采购。'
+        return
+      }
+    }
   }
   renderShoppingResult()
+  renderTodaySummary()
   shoppingStatus.textContent = shoppingState.items.length
     ? '选择已改变，请重新生成采购清单。当前清单暂未更新。'
     : ''
@@ -2110,10 +3070,17 @@ shoppingSelections.addEventListener('input', (event) => {
     privateSelections: selectedRecipes('private'),
     dirty: true,
   }
+  if (nextState.publicSelections.some((selection) => legacyCatalogRecipes.some((recipe) => recipe.id === selection.recipeId))) {
+    shoppingStatus.textContent = '历史菜谱只供回看或再次采购，不可编辑新采购份数。'
+    renderShoppingSelections()
+    return
+  }
   try {
     saveShoppingState(shoppingOwner, nextState)
     shoppingState = nextState
+    shoppingIngredientNotes = []
     renderShoppingResult()
+    renderTodaySummary()
     shoppingStatus.textContent = shoppingState.items.length
       ? '份数已改变，请重新生成采购清单。当前清单暂未更新。'
       : ''
@@ -2131,7 +3098,9 @@ required<HTMLButtonElement>('#shopping-buy-all').addEventListener('click', () =>
   try {
     saveShoppingState(shoppingOwner, nextState)
     shoppingState = nextState
+    shoppingIngredientNotes = []
     renderShoppingResult()
+    renderTodaySummary()
     shoppingStatus.textContent = '已全部买齐。'
   } catch (error) {
     shoppingState = previousState
@@ -2149,6 +3118,10 @@ shoppingForm.addEventListener('submit', async (event) => {
     shoppingStatus.textContent = '请至少选择一道菜。'
     return
   }
+  if (publicSelections.some((selection) => legacyCatalogRecipes.some((recipe) => recipe.id === selection.recipeId))) {
+    shoppingStatus.textContent = '清单中有历史菜谱，无法为它生成新的采购单。请取消历史菜谱后再生成。'
+    return
+  }
 
   const requestEpoch = activityEpoch
   const selectionRevision = shoppingRequestRevision
@@ -2158,9 +3131,10 @@ shoppingForm.addEventListener('submit', async (event) => {
   shoppingStatus.textContent = '正在按份数合并食材…'
   try {
     if (privateSelections.length) validatePrivateShoppingSelections(privateSelections, privateRecipes)
-    const items = privateSelections.length
+    const result = privateSelections.length
       ? await createShoppingList(publicSelections, privateSelections)
-      : createLocalShoppingList(catalogRecipes, publicSelections)
+      : { items: createLocalShoppingList(catalogRecipes, publicSelections), ingredientNotes: [] }
+    const items = result.items
     if (requestEpoch !== activityEpoch || selectionRevision !== shoppingRequestRevision || startingOwner !== currentShoppingOwner()) return
     const nextState: ShoppingState = {
       version: 1,
@@ -2173,6 +3147,8 @@ shoppingForm.addEventListener('submit', async (event) => {
     const removedBought = shoppingState.boughtKeys.filter((key) => !nextState.boughtKeys.includes(key)).length
     saveShoppingState(shoppingOwner, nextState)
     shoppingState = nextState
+    shoppingIngredientNotes = result.ingredientNotes
+    renderTodaySummary()
     renderShoppingResult()
     shoppingStatus.textContent = `已合并 ${publicSelections.length + privateSelections.length} 道菜。${removedBought ? `数量增加，${removedBought} 项已恢复待买。` : ''}`
   } catch (error) {

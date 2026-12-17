@@ -1,0 +1,128 @@
+/* 统计、日期明细与健康录入共用 V4.1 的颜色和控件规格。 */
+#records-review { max-width:1380px; margin:auto; padding:0 clamp(16px,3vw,40px) 48px }
+#records-review .workspace { grid-template-columns:220px minmax(0,1fr); gap:30px }
+#records-review .stage { gap:28px }
+#records-review .stage .phone { height:var(--height,844px) }
+.record-phone { --warm:#f2eee3; --warning:#9c3d2b; --selected:#e6edf0 }
+.record-phone[data-theme="dark"] { --warm:#222c37; --warning:#f2ac94 }
+.record-phone ::selection { background:var(--tint); color:var(--ink) }
+.record-phone button { transition:background-color 140ms ease-out }
+.record-phone button:hover:enabled { background:var(--tint) }
+.record-phone .primary:hover:enabled { background:var(--primary); filter:brightness(1.08) }
+.record-phone button:disabled { cursor:default; opacity:.4 }
+.record-phone input,.record-phone textarea,.record-phone select { font:inherit; color:var(--ink); caret-color:var(--accent); accent-color:var(--accent); background:transparent }
+.record-phone input::placeholder,.record-phone textarea::placeholder { color:var(--muted); opacity:1 }
+.record-phone input:focus-visible,.record-phone textarea:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+.record-phone .page-head { min-height:56px; flex-wrap:nowrap; gap:8px }
+.record-phone .page-head h1 { font-size:1.625rem }
+.record-phone .page-head .heading { font-size:1.0625rem; font-weight:600 }
+.record-phone .page-head .back { width:44px; height:44px; margin-left:-10px; flex:none }
+.record-phone .page-head .right-action { margin-left:auto; font-size:.875rem; color:var(--accent) }
+.record-phone .period-switch { display:flex; min-width:100px; background:var(--warm); padding:3px; border-radius:10px; margin-left:auto; flex:none }
+.record-phone .period-switch button { min-height:44px; border-radius:7px; font-size:.875rem; padding-inline:7px }
+.record-phone .period-switch [aria-pressed="true"] { background:var(--bg); color:var(--ink); font-weight:600 }
+.record-phone .range { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:6px 0 8px }
+.record-phone .range strong { font-size:1rem; font-weight:550; text-align:center }
+.record-phone .range button { color:var(--accent); width:44px; border-radius:8px }
+.record-phone .metric-tabs { display:flex; border-bottom:1px solid var(--rule); justify-content:space-between; gap:8px }
+.record-phone .metric-tabs button { font-size:.9375rem; color:var(--muted); border-bottom:2px solid transparent; border-radius:0; min-height:48px; padding:0 2px }
+.record-phone .metric-tabs [aria-pressed="true"] { color:var(--accent); border-color:var(--accent); font-weight:600 }
+.record-phone .overview { padding:22px 0 8px }
+.record-phone .total-line { display:flex; align-items:baseline; flex-wrap:wrap; gap:7px; font-size:.9375rem; color:var(--muted) }
+.record-phone .total-line b { font-size:2.625rem; line-height:1.2; font-weight:650; color:var(--ink) }
+.record-phone .total-line .label { margin-left:auto; font-size:.875rem }
+.record-phone .sample-detail { color:var(--muted); font-size:.8125rem; line-height:1.7; margin-top:8px }
+.record-phone .chart { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); align-items:end; gap:5px; margin:20px 0 8px; min-height:150px }
+.record-phone .chart button { width:100%; display:flex; flex-direction:column; gap:7px; justify-content:flex-end; min-width:0; min-height:150px; border-radius:7px; padding:5px 0; color:var(--muted) }
+.record-phone .chart button[aria-current="date"] { color:var(--accent); background:var(--tint) }
+.record-phone .bar-well { height:90px; display:flex; align-items:flex-end; width:100%; justify-content:center }
+.record-phone .bar { width:22px; max-width:70%; height:var(--bar-height); background:var(--check); border-radius:4px 4px 2px 2px }
+.record-phone .chart small { font-size:.75rem; line-height:1.2 }
+.record-phone .chart .value { font-size:.8125rem; color:var(--ink) }
+.record-phone .chart .bar.empty { background:var(--rule) }
+.record-phone .chart button:disabled { opacity:.55 }
+.record-phone .chart-caption { font-size:.8125rem; color:var(--muted); line-height:1.7; padding-bottom:18px }
+.record-phone .metric-row { width:100%; display:flex; gap:12px; padding:15px 0; min-height:62px; border-top:1px solid var(--rule); justify-content:flex-start; text-align:left }
+.record-phone .metric-row > span:first-child { flex:1 }
+.record-phone .metric-row strong { display:block; font-size:.9375rem; font-weight:500 }
+.record-phone .metric-row small { display:block; color:var(--muted); font-size:.75rem; margin-top:4px }
+.record-phone .metric-row .metric-value { font-size:1.125rem; font-weight:600; text-align:right; flex:none }
+.record-phone .metric-row .unit { font-size:.8125rem; font-weight:400; margin-left:4px }
+.record-phone .metric-row .right { color:var(--muted) }
+.record-phone .daily-heading { display:flex; align-items:center; gap:8px; margin:22px 0 4px; min-height:44px }
+.record-phone h2 { font-size:1.125rem; font-weight:650 }
+.record-phone .daily-heading .meta { margin-left:auto; font-size:.8125rem }
+.record-phone .day-line { display:flex; gap:12px; width:100%; min-height:56px; padding:10px 0; text-align:left; justify-content:flex-start; border-bottom:1px solid var(--rule); font-size:.9375rem }
+.record-phone .day-line .meta { margin-left:auto; font-size:.875rem }
+.record-phone .day-line .right { color:var(--muted) }
+.record-phone .month-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; margin:16px 0 12px }
+.record-phone .month-days .weekday { font-size:.75rem; color:var(--muted); text-align:center; padding-bottom:4px }
+.record-phone .month-days button { display:flex; flex-direction:column; min-width:0; min-height:49px; gap:3px; background:var(--warm); border-radius:7px; font-size:.875rem }
+.record-phone .month-days .day-dot { display:block; width:4px; height:4px; border-radius:50%; background:transparent }
+.record-phone .month-days .day-dot.recorded { background:currentColor }
+.record-phone .month-days button[data-level="1"] { background:var(--tint) }
+.record-phone .month-days button[data-level="2"] { background:var(--check); color:var(--on) }
+.record-phone .month-days button[data-level="2"]:hover:enabled,.record-phone .preset-row button[aria-pressed="true"]:hover:enabled { background:var(--check); color:var(--on) }
+.record-phone .month-days button[data-level="2"] .day-value { color:var(--on) }
+.record-phone .month-days button[aria-current="date"] { outline:2px solid var(--accent); outline-offset:1px }
+.record-phone .date-control { display:flex; align-items:center; justify-content:center; gap:10px; padding:3px 0 14px; border-bottom:1px solid var(--rule) }
+.record-phone .date-control > button { width:44px; flex:none; color:var(--accent) }
+.record-phone .date-control label { flex:1; min-width:0; text-align:center }
+.record-phone .date-control input { border:0; max-width:100%; min-width:0; width:146px; min-height:44px; padding:4px 1px; font-size:.9375rem; font-weight:550; text-align:center }
+.record-phone .day-facts { display:flex; justify-content:space-between; gap:8px; padding:18px 0 21px; border-bottom:1px solid var(--rule) }
+.record-phone .day-facts div { flex:1; min-width:0 }
+.record-phone .day-facts .label { display:block; font-size:.8125rem; color:var(--muted); margin-bottom:7px }
+.record-phone .day-facts strong { font-size:1.1875rem; font-weight:650 }
+.record-phone .day-facts small { font-size:.75rem; color:var(--muted); margin-left:2px }
+.record-phone .record-row { width:100%; display:flex; gap:12px; justify-content:flex-start; text-align:left; border-bottom:1px solid var(--rule); padding:16px 0; min-height:72px }
+.record-phone .record-row .record-copy { flex:1; min-width:0 }
+.record-phone .record-row strong { display:block; font-size:1rem; font-weight:500; overflow-wrap:anywhere }
+.record-phone .record-row small { display:block; font-size:.8125rem; color:var(--muted); margin-top:5px }
+.record-phone .record-row .amount { flex:none; text-align:right; font-size:1.2rem; font-weight:600 }
+.record-phone .record-row .amount small { font-size:.8125rem; font-weight:400 }
+.record-phone .record-row .ic { color:var(--muted) }
+.record-phone .meal-record { border-bottom:1px solid var(--rule); padding:14px 0; font-size:.9375rem }
+.record-phone .meal-record > span { display:block; font-size:.8125rem; color:var(--muted); margin-top:5px }
+.record-phone .empty-state { min-height:210px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center }
+.record-phone .empty-state h2 { font-size:1.25rem }
+.record-phone .empty-state p { font-size:.9375rem; color:var(--muted); line-height:1.7 }
+.record-phone .action-menu { padding:10px var(--side) 12px; border-top:1px solid var(--rule); background:var(--bg) }
+.record-phone .action-menu > .quick-water { width:100%; min-height:48px; background:var(--tint); color:var(--accent); font-weight:600; border-radius:12px }
+.record-phone .action-menu .other-actions { display:flex; gap:12px; margin-top:7px }
+.record-phone .other-actions button { flex:1; color:var(--accent); font-size:.9375rem }
+.record-phone .entry-body { padding-top:12px }
+.record-phone .entry-body .date-label { font-size:.9375rem; color:var(--muted) }
+.record-phone .entry-body .field { display:block; margin:20px 0 }
+.record-phone .field > span { display:block; font-size:.9375rem; margin-bottom:9px; font-weight:500 }
+.record-phone .field input,.record-phone .field select { width:100%; min-height:48px; border:1px solid var(--outline); padding:10px 12px; border-radius:10px; font-size:1rem; background:transparent }
+.record-phone .field .input-unit { display:flex; gap:8px; align-items:center; border:1px solid var(--outline); border-radius:10px; padding-right:12px }
+.record-phone .input-unit input { width:100%; min-width:0; border:0; font-size:1.5rem; font-weight:600 }
+.record-phone .input-unit span { color:var(--muted); flex:none; font-size:.875rem }
+.record-phone .preset-row { display:flex; gap:10px; margin:10px 0 20px }
+.record-phone .preset-row button { flex:1; min-height:48px; border:1px solid var(--outline); border-radius:10px; font-size:.9375rem }
+.record-phone .preset-row button[aria-pressed="true"] { background:var(--check); color:var(--on); border-color:var(--check) }
+.record-phone .clock-fields { display:grid; grid-template-columns:1fr 1fr; gap:16px }
+.record-phone .clock-fields .field { margin:6px 0 12px; min-width:0 }
+.record-phone .clock-fields input { min-width:0; padding-inline:8px; max-width:100% }
+.record-phone .preview-result { border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); padding:18px 0; margin-top:20px; font-size:.9375rem; line-height:1.8 }
+.record-phone .preview-result b { display:block; font-size:1.5rem; font-weight:600; margin-bottom:3px }
+.record-phone .form-note { color:var(--muted); font-size:.8125rem; line-height:1.8; margin:14px 0 }
+.record-phone .source-line { padding:12px 0; border-top:1px solid var(--rule); font-size:.8125rem; line-height:1.8; color:var(--muted) }
+.record-phone .delete-button { min-height:48px; color:var(--warning); font-size:.9375rem; width:100%; margin-top:16px; border-top:1px solid var(--rule) }
+.record-phone .form-footer { padding:10px var(--side) 14px; background:var(--bg) }
+.record-phone .form-footer .primary { min-height:50px }
+.record-phone .error-message { margin:0 var(--side) 10px; padding:12px; border-radius:10px; background:var(--warm); color:var(--warning); font-size:.875rem; line-height:1.7 }
+.record-phone .undo-note { display:flex; align-items:center; gap:8px; justify-content:space-between; margin:4px var(--side) 8px; padding:2px 6px 2px 12px; background:var(--tint); border-radius:10px; font-size:.875rem; line-height:1.5 }
+.record-phone .undo-note button { color:var(--accent); font-weight:600; flex:none; padding-inline:8px }
+.record-phone .delete-confirm { margin-top:20px; padding:18px 0; border-block:1px solid var(--rule) }
+.record-phone .delete-confirm p { margin:8px 0 16px; font-size:.9375rem; line-height:1.8; color:var(--muted) }
+.record-phone .delete-confirm .buttons { display:flex; gap:10px }
+.record-phone .delete-confirm button { flex:1; min-height:48px; border:1px solid var(--outline); border-radius:10px }
+.record-phone .delete-confirm .danger { background:var(--warning); color:var(--bg); border-color:var(--warning) }
+.record-phone .metric-stats-link { color:var(--accent); width:100%; min-height:48px; justify-content:space-between; font-size:.875rem }
+.record-phone .tabs a { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:59px; padding:6px 0; gap:3px; color:var(--muted); font-size:.75rem; text-decoration:none }
+@media(max-width:1180px) { #records-review .workspace { display:block } #records-review .controls { position:static; display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:0 } #records-review .controls h2 { display:none } #records-review .tools { display:flex; margin:0 } #records-review .views { min-width:200px } #records-review .guide { width:100%; margin:0; padding:4px 0 10px; border:0 } #records-review .controls details { border:0; margin-right:12px } #records-review .controls details[open] { flex-basis:100% } }
+@media(max-width:760px) { #records-review { padding:0 10px 28px } #records-review .workspace { display:flex } #records-review .controls { display:contents } #records-review .tools { width:100% } #records-review .tools label { display:block; flex:1 } #records-review .guide { order:2; padding:14px 0 } #records-review .stage { gap:18px } #records-review .stage .phone { height:min(var(--height,844px),max(650px,92dvh)) } }
+@container(max-width:345px) { .record-phone .day-facts strong { font-size:1.0625rem } .record-phone .clock-fields { gap:10px } .record-phone .metric-row { gap:8px } .record-phone .page-head { gap:6px } }
+@container(max-width:375px) { .record-phone .month-days,.record-phone .chart { gap:2px } }
+@media(prefers-reduced-motion:reduce) { .record-phone button { transition:none } }

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "status": "approved",
+      "recipePath": "dishes/vegetable_dish/西红柿豆腐汤羹/西红柿豆腐汤羹.md",
+      "recipeBlob": "102344245c7f401f5bfe09ee33e8245cbf34690c",
+      "imagePath": "dishes/vegetable_dish/西红柿豆腐汤羹/1.jpeg",
+      "imageBlob": "375de3c295d6952d72e13688b9dfe2b5675fe507",
+      "finishedDish": true,
+      "reviewer": "Codex（公开 PR、固定文件与成品照片核对）",
+      "reviewedAt": "2026-12-11",
+      "recipeRights": {
+        "license": "The Unlicense",
+        "attribution": "draem0507 / HowToCook",
+        "reference": "https://github.com/Anduin2017/HowToCook/pull/947",
+        "basis": "draem0507 在 PR #947 的签署栏勾选了将本次提交内容按 The Unlicense 发布。对照签署提交与已审核版本，公开的菜名、十项用料用量与五步操作文字一致，仅步骤列表标记变化。用时与难度为当前文档列出的估计值；新加的介绍与热量说明不在公开配方字段内。",
+        "licensePath": "LICENSE",
+        "licenseBlob": "fdddb29aa445bf3d6a5d843d6dd77e10a9f99657"
+      },
+      "imageRights": {
+        "license": "The Unlicense",
+        "attribution": "draem0507 / HowToCook",
+        "reference": "https://github.com/Anduin2017/HowToCook/pull/947/files",
+        "basis": "同一勾选许可的提交首次加入该 JPEG，原文在最后一步后标作示例菜成品。已查看图片，内容是有番茄、豆腐和蛋花的汤羹；PR 原图与审核版本的文件大小、Git blob 及 SHA-256 一致。署名为公开贡献账号。",
+        "licensePath": "LICENSE",
+        "licenseBlob": "fdddb29aa445bf3d6a5d843d6dd77e10a9f99657"
+      },
+      "evidence": {
+        "contribution": "https://github.com/Anduin2017/HowToCook/commit/b6f1507ea391ee4deee85c3f358d320c92c4bb4c",
+        "contributedRecipeBlob": "d8ca9a7b4c643d02792bf8e81643594d11afc380",
+        "reviewedCommit": "58c1b9af7900a9489c340bca39ef94a9a62314b1",
+        "servingCheck": "原方每份含豆腐 100 克、鸡蛋 1 个、开水 350 毫升。2 份按 2 ÷ 1 换算，应为豆腐 200 克、鸡蛋 2 个、开水 700 毫升。",
+        "imageBytes": 105667,
+        "imageSha256": "9657a000763f67d20ce7ddf8f80c5d5cdc947f2a9782c25cbd07a72427110e2f"
+      },
+      "metadata": { "category": "汤羹", "servings": 1, "timeMinutes": 15, "difficulty": "easy", "mealSlots": ["lunch", "dinner"] }
+    }
+  ]
+}

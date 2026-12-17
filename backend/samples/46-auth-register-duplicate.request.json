@@ -5,6 +5,7 @@
     "Content-Type": "application/json; charset=utf-8"
   },
   "body": {
+    "inviteCode": "<invite-code>",
     "username": "<username>",
     "password": "demo-pass-2026"
   }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The original HarmonyOS foreground already includes the adaptive-icon safe area. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/launcher_mark"
+    android:gravity="fill"
+    android:filter="true" />

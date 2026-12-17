@@ -210,6 +210,15 @@ export function confirmedPrivateRecipeInput(draft: ImportedRecipeDraft): Private
   };
 }
 
+export function privateShoppingIssue(recipe: PrivateRecipeInput): string {
+  if (recipe.servings === null) { return '缺少基准份数，暂不可采购'; }
+  if (!recipe.ingredients.length || recipe.ingredients.some((item: PrivateRecipeIngredient): boolean =>
+    item.pending || item.quantity === null || item.quantity <= 0 || !item.unit?.trim())) {
+    return '有待确认用量，请先补齐数量和单位';
+  }
+  return '';
+}
+
 export function privateRecipeToCatalog(recipe: PrivateRecipeRecord): CatalogRecipe {
   const ingredients: RecipeIngredient[] = [];
   for (const part of recipe.ingredients) {

@@ -1,0 +1,132 @@
+/* D批复用已确认的V4.1纸底、墨色、字号和主动作。 */
+#life-review { max-width:1380px; margin:auto; padding:0 clamp(16px,3vw,40px) 48px }
+#life-review .workspace { grid-template-columns:220px minmax(0,1fr); gap:30px }
+#life-review .stage { gap:28px }
+#life-review .stage .phone { height:var(--height,844px) }
+.life-phone { --warm:#f2eee3; --warning:#9c3d2b }
+.life-phone[data-theme="dark"] { --warm:#222c37; --warning:#f2ac94 }
+.life-phone ::selection { background:var(--tint); color:var(--ink) }
+.life-phone button { transition:background-color 140ms ease-out }
+.life-phone button:hover:enabled { background:var(--tint) }
+.life-phone .primary:hover:enabled { background:var(--primary); filter:brightness(1.06) }
+.life-phone button:disabled { cursor:default; opacity:.4 }
+.life-phone input,.life-phone textarea,.life-phone select { font:inherit; color:var(--ink); caret-color:var(--accent); accent-color:var(--accent); background:transparent }
+.life-phone input::placeholder,.life-phone textarea::placeholder { color:var(--muted); opacity:1 }
+.life-phone input:focus-visible,.life-phone textarea:focus-visible,.life-phone select:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+.life-phone .page-head { min-height:56px; flex-wrap:nowrap; gap:8px }
+.life-phone .page-head h1 { font-size:1.625rem }
+.life-phone h1:focus { outline:0 }
+.life-phone .page-head .back { width:44px; height:44px; margin-left:-10px; flex:none }
+.life-phone .page-head .head-link { color:var(--accent); margin-left:auto; font-size:.9375rem }
+.life-phone .date-line,.life-phone .range-line { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:52px; margin:4px 0 8px }
+.life-phone .date-line > button:first-child,.life-phone .date-line > button:last-child,.life-phone .range-line > button { width:44px; flex:none; color:var(--accent) }
+.life-phone .date-line label { flex:1; min-width:0; text-align:center }
+.life-phone .date-line input { font-size:1rem; min-height:44px; border:0; padding:2px; max-width:100%; width:150px; text-align:center; font-weight:550 }
+.life-phone .range-line strong { text-align:center; font-size:1rem; font-weight:550 }
+.life-phone .period-switch { display:flex; background:var(--warm); padding:3px; border-radius:10px; margin-left:auto; flex:none }
+.life-phone .period-switch button { min-height:44px; padding-inline:12px; font-size:.875rem; border-radius:7px }
+.life-phone .period-switch [aria-pressed="true"] { background:var(--bg); color:var(--ink); font-weight:600 }
+.life-phone .section-heading { display:flex; align-items:center; gap:8px; margin:24px 0 6px; min-height:44px }
+.life-phone h2 { font-size:1.125rem; font-weight:650; line-height:1.5 }
+.life-phone .section-heading .meta,.life-phone .section-heading > button { margin-left:auto; font-size:.875rem }
+.life-phone .section-heading > button { color:var(--accent) }
+.life-phone .day-caption { color:var(--muted); font-size:.875rem; line-height:1.7 }
+.life-phone .score-summary { display:grid; grid-template-columns:1fr 1fr; gap:20px; padding:18px 0 22px; border-block:1px solid var(--rule) }
+.life-phone .score-summary span { display:block; color:var(--muted); font-size:.875rem; margin-bottom:6px }
+.life-phone .score-summary strong { font-size:1.625rem; font-weight:650; margin-right:6px }
+.life-phone .score-summary small { font-size:.8125rem; color:var(--muted) }
+.life-phone .state-note { font-size:1.0625rem; line-height:1.95; padding:16px 0 22px; white-space:pre-wrap; overflow-wrap:anywhere; border-bottom:1px solid var(--rule) }
+.life-phone .state-note.muted { font-size:.9375rem; color:var(--muted) }
+.life-phone .text-link { width:100%; min-height:56px; color:var(--accent); justify-content:space-between; font-size:.9375rem; text-align:left }
+.life-phone .summary-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:16px 0; border-block:1px solid var(--rule) }
+.life-phone .summary-row strong { font-size:1.125rem; font-weight:600 }
+.life-phone .summary-row span { font-size:.875rem; color:var(--muted) }
+.life-phone .habit-item { display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--rule); min-height:68px }
+.life-phone .habit-item .habit-title { flex:1; font-size:1rem; min-width:0; overflow-wrap:anywhere }
+.life-phone .habit-item .meta { display:block; font-size:.8125rem; margin-top:3px }
+.life-phone .habit-item .mark { color:var(--accent); min-width:64px; font-size:.875rem; padding:4px }
+.life-phone .empty-state { padding:36px 0; min-height:155px; text-align:center }
+.life-phone .empty-state h2 { font-size:1.1875rem; margin-bottom:12px }
+.life-phone .empty-state p { color:var(--muted); font-size:.9375rem; line-height:1.8 }
+.life-phone .action-footer { background:var(--bg); padding:10px var(--side) 14px; border-top:1px solid var(--rule) }
+.life-phone .action-footer .primary { min-height:50px }
+.life-phone .action-footer .secondary { width:100%; color:var(--accent); min-height:44px; font-size:.9375rem; margin-top:4px }
+.life-phone .form-body { padding-top:6px }
+.life-phone .field { display:block; margin:20px 0 }
+.life-phone .field > span { display:block; font-size:.9375rem; font-weight:500; margin-bottom:9px }
+.life-phone .field input,.life-phone .field textarea,.life-phone .field select { width:100%; min-height:48px; border:1px solid var(--outline); border-radius:10px; padding:10px 12px; font-size:1rem }
+.life-phone .field textarea { min-height:148px; resize:vertical; line-height:1.8 }
+.life-phone .field select { appearance:auto }
+.life-phone .field .hint,.life-phone .form-note { font-size:.875rem; color:var(--muted); line-height:1.8; margin-top:8px; font-weight:400 }
+.life-phone .score-field { margin:24px 0 28px }
+.life-phone .score-field .score-label { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; font-size:.9375rem; font-weight:500 }
+.life-phone .score-label button { color:var(--accent); font-size:.875rem; font-weight:400 }
+.life-phone .score-buttons { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px }
+.life-phone .score-buttons button { border:1px solid var(--outline); border-radius:10px; min-height:48px; font-size:1.125rem }
+.life-phone [aria-pressed="true"].score-choice,.life-phone .weekday-picks [aria-pressed="true"] { background:var(--check); color:var(--on); border-color:var(--check) }
+.life-phone [aria-pressed="true"].score-choice:hover,.life-phone .weekday-picks [aria-pressed="true"]:hover { background:var(--check) }
+.life-phone .scale-ends { display:flex; justify-content:space-between; margin-top:8px; color:var(--muted); font-size:.8125rem }
+.life-phone .scope-note { border-block:1px solid var(--rule); padding:16px 0; margin:16px 0; font-size:.9375rem; line-height:1.8 }
+.life-phone .scope-note strong { display:block; font-size:1rem; font-weight:600; margin-bottom:4px }
+.life-phone .scope-note p { color:var(--muted) }
+.life-phone .scope-note.warning { color:var(--warning) }
+.life-phone .danger-button { width:100%; color:var(--warning); min-height:48px; border-top:1px solid var(--rule); margin-top:16px; font-size:.9375rem }
+.life-phone .delete-confirm { border-block:1px solid var(--rule); padding:18px 0; margin-top:20px }
+.life-phone .delete-confirm p { color:var(--muted); font-size:.9375rem; line-height:1.8; margin:10px 0 16px }
+.life-phone .confirm-buttons { display:flex; gap:10px }
+.life-phone .confirm-buttons button { flex:1; border:1px solid var(--outline); border-radius:10px; min-height:48px }
+.life-phone .confirm-buttons .danger { background:var(--warning); color:var(--bg); border-color:var(--warning) }
+.life-phone .calendar { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; margin:12px 0 20px }
+.life-phone .calendar .weekday { color:var(--muted); font-size:.8125rem; text-align:center; padding-bottom:5px }
+.life-phone .calendar button { min-width:0; min-height:50px; flex-direction:column; gap:3px; border-radius:8px; font-size:.9375rem }
+.life-phone .calendar .day-dot { width:4px; height:4px; border-radius:50%; background:transparent }
+.life-phone .calendar .day-dot.recorded { background:currentColor }
+.life-phone .calendar [aria-current="date"] { background:var(--check); color:var(--on) }
+.life-phone .calendar [aria-current="date"]:hover { background:var(--check) }
+.life-phone .calendar .is-today { outline:1px solid var(--accent); outline-offset:-1px }
+.life-phone .calendar .future { color:var(--accent) }
+.life-phone .calendar.week-calendar button { min-height:68px }
+.life-phone .calendar button small { color:inherit; font-size:.8125rem }
+.life-phone .task-list { border-top:1px solid var(--rule) }
+.life-phone .task-row { display:flex; align-items:center; gap:8px; min-height:76px; border-bottom:1px solid var(--rule) }
+.life-phone .task-toggle { min-width:44px; min-height:52px; color:var(--accent); flex:none }
+.life-phone .task-toggle .circle { width:24px; height:24px; border:1.5px solid var(--outline); border-radius:50%; display:grid; place-items:center }
+.life-phone .task-toggle[aria-pressed="true"] .circle { background:var(--check); border-color:var(--check); color:var(--on) }
+.life-phone .task-toggle .ic { width:17px; height:17px }
+.life-phone .task-title { flex:1; min-width:0; justify-content:space-between; text-align:left; padding:12px 0; font-size:1.0625rem; gap:8px }
+.life-phone .task-title > span { flex:1; min-width:0; overflow-wrap:anywhere }
+.life-phone .task-title small { display:block; font-size:.8125rem; color:var(--muted); margin-top:5px; font-weight:400 }
+.life-phone .task-title .right { color:var(--muted) }
+.life-phone .task-row.done .task-title { color:var(--muted) }
+.life-phone .task-row.skipped .task-title { color:var(--muted) }
+.life-phone .task-filter { display:flex; align-items:center; gap:12px; min-height:48px; margin:10px 0 4px }
+.life-phone .task-filter button { font-size:.9375rem; color:var(--muted); padding:0 4px; border-bottom:2px solid transparent; border-radius:0 }
+.life-phone .task-filter [aria-pressed="true"] { color:var(--accent); border-color:var(--accent); font-weight:600 }
+.life-phone .task-filter .count { margin-left:auto; color:var(--muted); font-size:.8125rem }
+.life-phone .task-name { font-size:1.375rem; line-height:1.6; font-weight:600; margin:14px 0 8px; overflow-wrap:anywhere }
+.life-phone .detail-row { display:flex; gap:14px; justify-content:space-between; border-bottom:1px solid var(--rule); padding:16px 0; font-size:.9375rem; line-height:1.7 }
+.life-phone .detail-row span:first-child { color:var(--muted); flex:none }
+.life-phone .detail-row span:last-child { text-align:right; min-width:0; overflow-wrap:anywhere }
+.life-phone .inline-actions { display:flex; gap:10px; margin:20px 0 }
+.life-phone .inline-actions button { flex:1; min-height:48px; border:1px solid var(--outline); border-radius:10px; font-size:.9375rem }
+.life-phone .weekday-picks { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; margin:12px 0 }
+.life-phone .weekday-picks button { min-width:0; min-height:48px; border:1px solid var(--outline); border-radius:8px; font-size:.9375rem }
+.life-phone .end-options { display:flex; gap:12px; margin:10px 0 }
+.life-phone .end-options button { flex:1; border:1px solid var(--outline); border-radius:10px; min-height:48px; font-size:.9375rem }
+.life-phone .end-options [aria-pressed="true"] { color:var(--accent); background:var(--tint); border-color:var(--accent) }
+.life-phone .review-summary { display:grid; grid-template-columns:1fr 1fr; gap:20px; border-block:1px solid var(--rule); padding:20px 0; margin:8px 0 18px }
+.life-phone .review-summary span { display:block; font-size:.875rem; color:var(--muted) }
+.life-phone .review-summary b { display:block; font-size:1.5rem; font-weight:600; margin:7px 0 }
+.life-phone .review-summary small { font-size:.8125rem; color:var(--muted) }
+.life-phone .review-day { width:100%; min-height:68px; display:flex; gap:12px; text-align:left; border-bottom:1px solid var(--rule) }
+.life-phone .review-day > span { flex:1; min-width:0 }
+.life-phone .review-day strong { font-weight:500; font-size:1rem }
+.life-phone .review-day small { display:block; font-size:.8125rem; color:var(--muted); margin-top:4px; overflow-wrap:anywhere }
+.life-phone .review-day .scores { flex:none; text-align:right; font-size:.875rem }
+.life-phone .undo-note { display:flex; gap:8px; justify-content:space-between; align-items:center; padding:2px 6px 2px 12px; background:var(--tint); border-radius:10px; margin:4px var(--side) 8px; font-size:.875rem; line-height:1.6 }
+.life-phone .undo-note button { color:var(--accent); padding-inline:8px; font-weight:600; flex:none }
+.life-phone .error-message { margin:4px var(--side) 10px; background:var(--warm); padding:12px; border-radius:10px; color:var(--warning); font-size:.875rem; line-height:1.7 }
+@media(max-width:1180px) { #life-review .workspace { display:block } #life-review .controls { position:static; display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:0 } #life-review .controls h2 { display:none } #life-review .tools { display:flex; margin:0 } #life-review .views { min-width:200px } #life-review .guide { width:100%; margin:0; padding:4px 0 10px; border:0 } #life-review .controls details { border:0; margin-right:12px } #life-review .controls details[open] { flex-basis:100% } }
+@media(max-width:760px) { #life-review { padding:0 10px 28px } #life-review .workspace { display:flex } #life-review .controls { display:contents } #life-review .tools { width:100% } #life-review .tools label { display:block; flex:1 } #life-review .stage { gap:18px } #life-review .stage .phone { height:min(var(--height,844px),max(650px,92dvh)) } #life-review .guide { order:2; padding:14px 0 } }
+@container(max-width:375px) { .life-phone .calendar,.life-phone .weekday-picks { gap:2px } .life-phone .score-buttons { gap:7px } .life-phone .review-summary { gap:14px } }
+@media(prefers-reduced-motion:reduce) { .life-phone button { transition:none } }

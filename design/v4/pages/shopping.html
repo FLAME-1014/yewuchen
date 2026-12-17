@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>采购 · 贪狼化忌</title>
+<link rel="stylesheet" href="../system/tokens.css">
+<link rel="stylesheet" href="../system/base.css">
+</head>
+<body>
+<div class="screen" data-state="list">
+  <div class="sb" aria-hidden="true">
+    <span class="sb-time">9:41</span>
+    <span class="sb-icons"><i class="sb-icon wifi"></i><i class="sb-icon card1"></i><i class="sb-icon card2"></i><i class="sb-icon battery"></i></span>
+  </div>
+
+  <div class="desk">
+    <span class="stack" aria-hidden="true"></span>
+    <main class="paper">
+      <span class="card-tab">采购</span>
+
+      <div class="scroll fill">
+        <div class="page-head"><h2>采购</h2><span class="count" id="count" data-when="list bought">6/8</span></div>
+        <div class="tally" data-when="list bought" id="tally" role="progressbar" aria-label="采购进度" aria-valuemin="0" aria-valuemax="8" aria-valuenow="6"></div>
+        <p class="source" data-when="list bought" id="source">清单来自今晚的番茄炒蛋 · 2 人份</p>
+
+        <section data-when="list">
+          <div class="sec"><h3>待买 <span id="pending">2</span></h3><button class="link" id="all" type="button">全部买齐</button></div>
+          <div class="rows" id="pendingRows">
+            <button class="row" type="button" role="checkbox" aria-checked="false" aria-label="小葱，待买，1 把"><span class="ring"></span><span class="name">小葱</span><span class="qty"><b>1</b><span>把</span></span></button>
+            <button class="row" type="button" role="checkbox" aria-checked="false" aria-label="鸡蛋，待买，4 个"><span class="ring"></span><span class="name">鸡蛋</span><span class="qty"><b>4</b><span>个</span></span></button>
+          </div>
+        </section>
+
+        <section data-when="bought">
+          <div class="sec"><h3 class="done"><span class="ring done"></span><span class="ok">都买齐了</span></h3></div>
+        </section>
+
+        <section class="empty-wrap" data-when="empty">
+          <div class="empty"><b>还没有采购清单</b></div>
+        </section>
+
+        <div data-when="list bought">
+          <button class="fold" id="fold" type="button" aria-expanded="false"><b>已买 <span id="bought">6</span> 项</b><span class="label" id="foldLabel">展开<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6.5 4 4 4-4"/></svg></span></button>
+          <div class="rows bought" id="boughtRows" hidden>
+            <div class="row bought"><span class="ring"></span><span class="name">番茄</span><span class="qty"><b>4</b><span>个</span></span></div>
+            <div class="row bought"><span class="ring"></span><span class="name">大蒜</span><span class="qty"><b>2</b><span>头</span></span></div>
+            <div class="row bought"><span class="ring"></span><span class="name">生姜</span><span class="qty"><b>1</b><span>块</span></span></div>
+            <div class="row bought"><span class="ring"></span><span class="name">食用油</span><span class="qty"><b>1</b><span>瓶</span></span></div>
+            <div class="row bought"><span class="ring"></span><span class="name">盐</span><span class="qty"><b>1</b><span>包</span></span></div>
+            <div class="row bought"><span class="ring"></span><span class="name">白糖</span><span class="qty"><b>1</b><span>包</span></span></div>
+          </div>
+          <p class="note">勾选后 8 秒内可撤销。</p>
+        </div>
+        <div class="blank" data-when="list bought" aria-hidden="true"></div>
+      </div>
+
+      <div class="paper-foot" data-when="bought">
+        <div class="payoff"><b>回家做番茄炒蛋</b><p>10 分钟 · 新手 · 2 人份</p></div>
+        <button class="btn" type="button">去烹饪</button>
+      </div>
+      <div class="paper-foot" data-when="empty">
+        <button class="btn" type="button">去选菜</button>
+      </div>
+
+      <div class="toast high" role="status">已买齐 8 项<button class="undo" type="button">撤销</button></div>
+    </main>
+
+    <nav class="folders" aria-label="主导航">
+      <a class="tab" href="today.html">今日</a>
+      <span class="tab" aria-disabled="true">食谱</span>
+      <a class="tab on" href="shopping.html" aria-current="page">采购</a>
+      <span class="tab" aria-disabled="true">统计</span>
+    </nav>
+  </div>
+
+  <div class="sysbar" aria-hidden="true"><i></i></div>
+</div>
+
+<script src="../system/state.js"></script>
+<script>
+(function () {
+  var MAX_RINGS = 12;                               // 一排数得清的最多圈数，再多就换成一条墨线
+  var pendingBox = document.getElementById('pendingRows');
+  var boughtBox = document.getElementById('boughtRows');
+  var tally = document.getElementById('tally');
+  var lastTicked = [];
+  var rows = [];
+
+  function makeRow(it, bought) {
+    var r = document.createElement(bought ? 'div' : 'button');
+    r.className = bought ? 'row bought' : 'row';
+    if (!bought) { r.type = 'button'; r.setAttribute('role', 'checkbox'); r.setAttribute('aria-checked', 'false'); }
+    r.setAttribute('aria-label', it[0] + '，' + (bought ? '已买' : '待买') + '，' + it[1] + ' ' + it[2]);
+    r.innerHTML = '<span class="ring"></span><span class="name">' + it[0] + '</span><span class="qty"><b>' + it[1] + '</b><span>' + it[2] + '</span></span>';
+    return r;
+  }
+  function fill(box, items, bought) {
+    box.innerHTML = '';
+    items.forEach(function (it) { box.appendChild(makeRow(it, bought)); });
+  }
+  function tick(r, on) {
+    r.setAttribute('aria-checked', on);
+    r.classList.toggle('done', on);
+  }
+
+  // 进度由清单长度决定画法：不超过十二项时一项一圈；更多时是一条墨线，画到哪儿就是买了多少
+  function renderTally(done, total) {
+    tally.setAttribute('aria-valuenow', done);
+    tally.setAttribute('aria-valuemax', total);
+    if (total <= MAX_RINGS) {
+      if (tally.dataset.kind !== 'rings') {
+        tally.classList.remove('line');
+        tally.innerHTML = new Array(total + 1).join('<span class="ring"></span>');
+        window.draft.paintRings(tally);
+        tally.dataset.kind = 'rings';
+      }
+      tally.querySelectorAll('.ring').forEach(function (m, i) { m.classList.toggle('done', i < done); });
+    } else {
+      if (tally.dataset.kind !== 'line') {
+        tally.classList.add('line');
+        // 铅笔横线在下，墨迹像写字一样压在横线上面，略有抖动
+        tally.innerHTML = '<svg viewBox="0 0 300 12" aria-hidden="true"><path class="guide" d="M1 7.5H299"/><path class="stroke" pathLength="1" d="M1.5 6.6C30 5.6 55 7.2 85 6.3 115 5.5 140 7 170 6.2 200 5.5 225 7.1 255 6.3 275 5.8 290 6.6 298.5 6.2"/></svg>';
+        tally.dataset.kind = 'line';
+      }
+      tally.querySelector('.stroke').style.strokeDasharray = (done / total) + ' 1';
+    }
+  }
+
+  // 计数、进度和「已买 N 项」都从同一份状态算出来
+  function sync() {
+    var base = boughtBox.children.length;
+    var ticked = rows.filter(function (r) { return r.getAttribute('aria-checked') === 'true'; }).length;
+    var done = base + ticked, total = base + rows.length, left = total - done;
+    document.getElementById('pending').textContent = left;
+    document.getElementById('bought').textContent = done;
+    document.getElementById('count').textContent = done + '/' + total;
+    renderTally(done, total);
+    return left;
+  }
+
+  // 稿内示例：默认 8 项。下面两组用来看清单变长时的进度，菜名取自内容包里的手撕包菜。
+  var SAMPLES = {
+    long: {
+      source: '清单来自今晚的番茄炒蛋、手撕包菜 · 2 人份', ticked: 5,
+      pending: [['小葱', '1', '把'], ['鸡蛋', '4', '个'], ['包菜', '1', '颗'], ['五花肉', '200', '克'], ['小米辣', '2', '根'], ['料酒', '1', '瓶'], ['生抽', '1', '瓶'], ['香醋', '1', '瓶'], ['鸡精', '1', '包'], ['蒜苗', '1', '把']]
+    },
+    dozen: {
+      source: '清单来自今晚的手撕包菜 · 2 人份', ticked: 3,
+      bought: [['包菜', '1', '颗'], ['五花肉', '200', '克'], ['小米辣', '2', '根'], ['食用油', '1', '瓶'], ['料酒', '1', '瓶'], ['生抽', '1', '瓶']],
+      pending: [['香醋', '1', '瓶'], ['鸡精', '1', '包'], ['姜', '1', '块'], ['大蒜', '2', '头'], ['蒜苗', '1', '把'], ['盐', '1', '包']]
+    }
+  };
+
+  var state = window.draft.state;
+  var sample = SAMPLES[state];
+  if (sample) {
+    document.getElementById('source').textContent = sample.source;
+    if (sample.bought) fill(boughtBox, sample.bought, true);
+    fill(pendingBox, sample.pending, false);
+  }
+  rows = Array.prototype.slice.call(pendingBox.querySelectorAll('.row'));
+  if (sample) rows.slice(0, sample.ticked).forEach(function (r) { tick(r, true); });
+  window.draft.paintRings(pendingBox);
+
+  rows.forEach(function (r) {
+    r.addEventListener('click', function () {
+      var on = r.getAttribute('aria-checked') !== 'true';
+      tick(r, on);
+      lastTicked = on ? [r] : [];
+      if (sync() === 0) { window.draft.apply('bought'); window.draft.toast(true); }
+    });
+  });
+  document.getElementById('all').addEventListener('click', function () {
+    rows.forEach(function (r) { tick(r, true); });
+    lastTicked = rows.slice();
+    sync();
+    window.draft.apply('bought');
+    window.draft.toast(true);
+  });
+  document.querySelector('.toast .undo').addEventListener('click', function () {
+    (lastTicked.length ? lastTicked : rows.slice()).forEach(function (r) { tick(r, false); });
+    lastTicked = [];
+    sync();
+    window.draft.apply('list');
+    window.draft.toast(false);
+  });
+
+  var fold = document.getElementById('fold');
+  fold.addEventListener('click', function () {
+    var open = fold.getAttribute('aria-expanded') !== 'true';
+    fold.setAttribute('aria-expanded', open);
+    boughtBox.hidden = !open;
+    document.getElementById('foldLabel').firstChild.textContent = open ? '收起' : '展开';
+    fold.querySelector('svg').style.transform = open ? 'rotate(180deg)' : '';
+  });
+
+  sync();
+
+  // 直接以某个状态打开时的样子，方便对照
+  if (state === 'bought') {
+    rows.forEach(function (r) { tick(r, true); });
+    lastTicked = rows.slice();
+    sync();
+    document.querySelector('.toast').classList.add('show');
+  }
+  // 「勾了一半」：同一屏里同时看到空圈和画了墨的圈
+  if (state === 'half') { tick(rows[0], true); sync(); window.draft.apply('list'); }
+  // 「清单较长」「恰好十二项」：按待买清单的状态显示
+  if (sample) window.draft.apply('list');
+})();
+</script>
+</body>
+</html>

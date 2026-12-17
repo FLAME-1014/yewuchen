@@ -18,6 +18,35 @@
 | `evidence/` | 界面实测截图 17 张（420×900，桌面 Chrome headless），与报告附表、清单 4.2 的用例逐条对应 |
 | `design-directions-acceptance.md` | 两套视觉方向稿的到件核对与五项验收要点 |
 | `design-directions-recheck.md` | 修订稿复验：受检文件哈希、状态/对比度/已买符号/源稿链接逐项结论与待修位置 |
+| [android-v41-gap-2026-12-14.md](android-v41-gap-2026-12-14.md) | 2026-12-14 Android 与 V4.1 的品牌/页面差异只读核对；当时实施/构建暂停，后由 V41-AND-01 恢复接续 |
+| [v41-android-visual-task-2026-12-14.md](v41-android-visual-task-2026-12-14.md) | V41-AND-02 任务卡：A–G 视觉核对的原始冻结对象及两项 QA 边界 |
+| [v41-android-p1-fix-task-2026-12-16.md](v41-android-p1-fix-task-2026-12-16.md) | 4 项 P1 发现、3 个修复批次的新包定向复测与剩余限制 |
+| [v41-android-visual-integration-2026-12-16.md](v41-android-visual-integration-2026-12-16.md) | 原 A–G 核对、owner 集成、新包 P1 关闭范围与 P2/P3 队列 |
+| [v41-android-next-stage-2026-12-16.md](v41-android-next-stage-2026-12-16.md) | Android 顺序卡：03–06 已交付限定范围；07 当前候选已完成重建/JVM 与隔离 Android 35 AVD 匿名离线主流程；G 登录个人菜谱/照片、视觉矩阵、跨端冻结与试用准入仍未完成 |
+| [v41-android-b-flow-2026-12-16.md](v41-android-b-flow-2026-12-16.md) | V41-AND-03 B 批食谱与烹饪限定范围交付：新包、47 项 JVM、32 组隔离运行证据及剩余限制 |
+| [v41-android-life-refine-2026-12-16.md](v41-android-life-refine-2026-12-16.md) | V41-AND-04 D 批限定范围交付：草稿保护、删除确认/8 秒撤销、系列历史与状态入口，72 项 JVM 和 28 组隔离证据及剩余限制 |
+| [v41-android-data-tools-refine-2026-12-16.md](v41-android-data-tools-refine-2026-12-16.md) | V41-AND-05 E 批限定范围交付：最终 APK `c5263ec…f14b`、24 项 JVM 断言、14 组三件套及备份/健康/迁移提示限制 |
+| [v41-android-personal-refine-2026-12-16.md](v41-android-personal-refine-2026-12-16.md) | V41-AND-06 G 批交付：报告候选 APK `290d631e…b41b2a5`、构建与六个 JVM 入口；AVD ANR/ADB 掉线、fixture 登录与 G UI 验收阻塞；原报告部分源/日志指纹经集成复核发现不一致 |
+| [v41-android-next-integration-2026-12-17.md](v41-android-next-integration-2026-12-17.md) | V41-AND-07 候选 `4d85516f…b76f97`；37/37 Gradle actions、8 个 JVM 入口通过；103 个 Android 输入指纹及 47 个 PNG/XML 证据见忽略目录清单；Android 35 隔离 AVD 安装回读 hash 一致，匿名主链路与统计回看完成；G 登录/照片、视觉无障碍矩阵、实体设备/服务和跨端冻结仍未验 |
+
+## V4.1 本轮证据交付入口（2026-12-17 更新）
+
+本轮任务卡和派发状态见 [当前推进计划](../design/v4/推进计划.md)。下表链接到实际交付报告；进行中的核对保持待验，不预记通过。
+
+| 任务 | 证据路径 | 当前登记 |
+|---|---|---|
+| V41-AND-01 | [v41-android-build-2026-12-14.md](v41-android-build-2026-12-14.md) | 已完成原范围：APK `c0fe0a…f5fab` 的 AND-CATALOG-01 / P1 随 2.0.0 离线目录按报告范围关闭，12 项兼容回归和 1.3→2.0 隔离原地升级通过。后续批次各自候选按独立报告记录；不将其 app version 元数据或设备证据外推至本轮候选。 |
+| V41-AND-02 | [任务卡](v41-android-visual-task-2026-12-14.md)、[静态 QA](v41-android-visual-source-2026-12-14.md)、[运行 QA](v41-android-visual-runtime-2026-12-14.md)、[集成报告](v41-android-visual-integration-2026-12-16.md)、[P1 修复报告](v41-android-p1-fix-task-2026-12-16.md)、验证清单（本机 `android/.gradle/v41-p1-fix/verification-manifest.json`） | 本轮核对、集成及 P1 定向修复已交付：AND-REM-01、AND-DATE-01/02、AND-MEAL-DATE-01 共 4 项发现、3 个批次在新包限定范围关闭。APK `285339fa…9d63d1`、安装回读同 hash；完整构建/增量核验、45 项 JVM 检查（含 12 项目录兼容）、29 组三件套及 93 个 src 指纹已记录。P2/P3、实体设备和真实权限/服务另列；新包未全量复验 A–G 或旧 1.3→2.0 升级，不标全量视觉通过 |
+| V41-AND-03 | [B 批报告](v41-android-b-flow-2026-12-16.md)、[下一阶段任务卡](v41-android-next-stage-2026-12-16.md) | 已交付限定范围：B 批 P2 第 4–6 项在新 APK SHA 95215b8e78fac03637a1a6ace0c6644ce63b57c70645b204d0cc24e92bb3e230 上关闭；完整构建、47 项 JVM 检查、32 组三件套和 94 个 src 指纹已记录。异常态、全量 A–G、实体设备、真实权限/服务及旧 1.3→2.0 全套安装升级仍未完成；后续 D/E/G/07 各按独立候选报告记录；不标全量视觉通过 |
+| V41-AND-04 | [D 批报告](v41-android-life-refine-2026-12-16.md)、验证清单（本机 `android/.gradle/v41-life/verification-manifest.json`） | 已交付限定范围：P2 第 1、2、3、10 项关闭；P3 第 1 项部分待验。APK SHA 4f9ab1fb908bc66edc54139ad4d0dfba6ecbb9d96668a2d14e9320345b4ef0cb，安装回读同 hash；完整构建/测试源码编译及 5 个 Kotlin main 实际执行 72 项 JVM 检查通过；28 组三件套、99 个 src 指纹。冲突主要由 JVM 覆盖，空篮子/kitchen=null 不能证明非空采购与续做 UI；日历弹层、全量 A–G、旧版本全套升级及实体设备/真实服务待验。自有 AVD 已关闭 |
+| V41-AND-05 | [E 批任务卡](v41-android-next-stage-2026-12-16.md#v41-and-05e-批恢复预览与提示)、[交付报告](v41-android-data-tools-refine-2026-12-16.md) | 已交付限定范围：APK SHA-256 `c5263ec…f14b`，安装回读同 hash；离线完整构建及 24 项 JVM 断言通过，14 组三件套。最终包设备复测覆盖配置重建、恢复/健康预览、迁移过期拦截/刷新/取消和长文件名。写入拒绝重试、v1/v2 最终包提交、提醒实例竞争及真实权限/服务仍待验；04 P3 第 1 项另列；后续 06/07 结果见相应报告 |
+| V41-AND-06 | [G 批交付报告](v41-android-personal-refine-2026-12-16.md)、[07 集成复核](v41-android-next-integration-2026-12-17.md) | 已交付限定范围：G 元数据/分节源码与当前候选一致；强制完整构建与八个 JVM 入口通过；匿名离线主流程设备冒烟完成。原报告部分测试/构建来源指纹不符，具体差异已说明；账号登录、个人菜谱编辑、照片/服务场景仍未验 |
+| V41-AND-07 | [集成核验报告](v41-android-next-integration-2026-12-17.md)、来源清单（本机 `android/.gradle/v41-integration-source-manifest.json`）、设备证据索引（本机 `android/.gradle/v41-integration-evidence-index.json`） | 候选 APK SHA-256 `4d85516f…b76f97`，versionCode 1 / versionName 0.1.0，内置菜谱 contentVersion 2.0.0；完整重建 37/37 actions、8/8 JVM 入口退出码 0，103 个 `android/app/src` 输入绑定；在 `v41_g_refine` Android 35 隔离 AVD 安装回读同 hash，离线主链路到统计回看通过，0 FATAL/0 ANR，47 个 PNG/XML 证据。账号个人菜谱/照片、显示与无障碍矩阵、实体设备/服务及跨端候选冻结/试用准入仍待验 |
+| V41-WEB-01 | [v41-web-2026-12-14.md](v41-web-2026-12-14.md) | 已完成：web/package-lock.json 固定依赖，npm test 30/30、TypeScript 5.9.3、Vite 7.3.8 生产构建通过；10 组隔离 Chromium 沿用既有证据；真实服务/设备未验 |
+| V41-BE-01 | [v41-catalog-2026-12-14.md](v41-catalog-2026-12-14.md) | 历史报告记录 Backend 自测 209 项；2026-12-17 当前工作区 npm run test:qa 为 240 项全绿，内容校验/检查和 QA 预期回放通过；Android 随包离线目录 2.0.0 与目录升级验收仍按原报告范围引用；线上状态未验 |
+| V41-HM-01 | [v41-harmony-2026-12-14.md](v41-harmony-2026-12-14.md)、[12-17 本机复核](v41-harmony-recheck-2026-12-17.md) | 本机自动化复核：Hypium 18/18、私有菜谱回归 10/10；设备验收仍因无 API≥24 在线/空白隔离目标阻塞；既有 HAP SHA-256 `166F4BF9…1560330A`，未重建 |
+| V41-TRIAL-01 | [v41-trial-plan-2026-12-17.md](v41-trial-plan-2026-12-17.md) | 一周真实试用执行卡已交付，未开始参与者试用；Android 当前候选隔离 AVD 冒烟证据已补充，账号/适配/无障碍缺口与 HarmonyOS 设备阻塞仍限制准入 |
+| V41-ACCOUNT-01 | [v41-account-migration-decision-2026-12-17.md](v41-account-migration-decision-2026-12-17.md) | 账号生命周期缺口、完整备份与 life-v1 边界已核对；忘记密码、账号删除、多设备会话仍需产品决定，未擅自实现 |
 
 ## 预期口径
 

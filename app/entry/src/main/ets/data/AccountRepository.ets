@@ -71,6 +71,8 @@ function checkBaseUrl(baseUrl: string): string {
   }
 }
 
+export function normalizeServiceAddress(address: string): string { return checkBaseUrl(address); }
+
 export class AccountRepository {
   private baseUrl: string;
   private readonly sessions: AccountSessionController;
@@ -206,8 +208,15 @@ export class AccountRepository {
     try {
       const body: AccountAuthRequestBody = { username: username, password: password };
       if (path === '/auth/register' && inviteCode.trim()) { body.inviteCode = inviteCode.trim(); }
-      const raw = await this.responseText(path, http.RequestMethod.POST, body,
-        undefined, undefined, 'application/json', expectedStatus);
+      const result = await this.request(path, http.RequestMethod.POST, body);
+      if (result.responseCode !== expectedStatus) {
+        if (result.responseCode === 400 && typeof result.result === 'string') {
+          throw apiError(result.responseCode, result.result);
+        }
+        throw new Error(`请求失败（HTTP ${result.responseCode}）`);
+      }
+      const raw = result.result;
+      if (typeof raw !== 'string') { throw new Error('账号登录响应格式无效'); }
       if (this.repositoryRevision !== requestRevision || this.sessions.revisionNumber() !== this.controllerRevision ||
         !this.sessions.isBoundTo(this.baseUrl, this.serviceGeneration)) { throw new Error('登录请求已被后续会话操作取代'); }
       const response = JSON.parse(raw) as AuthResponse;
@@ -288,14 +297,19 @@ export class AccountRepository {
     const raw = await this.responseText('/auth/me', http.RequestMethod.GET, undefined, ticket.token, undefined,
       'application/json', 200, ticket);
     if (!this.ticketIsCurrent(ticket)) { throw new Error('账号会话已切换，请重试'); }
-    const response = JSON.parse(raw) as UserResponse;
-    if (!response.user || !response.user.id || !response.user.username) {
-      this.clearLocalSession('账号资料无效，请重新登录', ticket);
+    try {
+      const response = JSON.parse(raw) as UserResponse;
+      const current = this.sessions.current();
+      if (!response || !response.user || typeof response.user.id !== 'string' || !response.user.id ||
+        response.user.id !== current.user?.id || typeof response.user.username !== 'string' || !response.user.username ||
+        typeof response.user.createdAt !== 'string') { throw new Error('账号资料格式无效'); }
+      this.sessions.updateIdentity(response.user);
+      return response.user;
+    } catch {
+      // No await follows the ticket check; also clear a controller rejected during validation.
+      this.clearLocalSession('账号资料无效，请重新登录');
       throw new Error('账号资料格式无效');
     }
-    this.sessions.updateIdentity(response.user);
-    this.controllerRevision = this.sessions.revisionNumber();
-    return response.user;
   }
 
   async importRecipe(url: string): Promise<ImportedRecipeDraft> {

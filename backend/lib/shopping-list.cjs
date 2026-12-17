@@ -139,7 +139,21 @@ function buildItems(recipesById, entries) {
   return [...totals.values()];
 }
 
+function shoppingResult(recipesById, entries) {
+  const result = { items: buildItems(recipesById, entries) };
+  const notes = [];
+  for (const { recipeId, servings, baseServings } of entries) {
+    const recipe = recipesById.get(recipeId);
+    if (recipe.ingredientNotes?.length) {
+      notes.push({ recipeId, name: recipe.name, servings, baseServings, notes: recipe.ingredientNotes });
+    }
+  }
+  if (notes.length) result.ingredientNotes = notes;
+  return result;
+}
+
 module.exports = {
+  shoppingResult,
   MAX_SERVINGS,
   MAX_PRIVATE_SELECTIONS,
   normalizeSelections,

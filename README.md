@@ -137,11 +137,11 @@ npm run invite:list
 
 - [产品功能地图与生活功能开发计划](产品功能地图与生活功能开发计划.md)记录三端能力、实施批次和待验证事项。
 - [UI 设计研发与评审规范](design/UI设计研发与评审规范.md)记录视觉基线、组件、状态和交互约定。
-- [V3.2 四页设计](design/v3-mock/tabs-v3-2.html)、[V3.5 设置设计](design/v3-settings/settings-v3-5.html)、[账号设计](design/v3-settings/linear/account-v2.html)和[欢迎页设计](design/v3-settings/welcome-v3-2.html)记录最新的评审稿。
+- [V4.1 推进计划](design/v4/推进计划.md)记录当前生效的 A–G 评审稿、三端源码迁移和验证进度；正式页面位于 `design/v4/quiet/`。V3 与早期 V4 页面保留为历史功能参照。
 - [长线开发计划](长线开发计划.md)保留前期里程碑与历史交付记录。
 - [验收资料](qa/README.md)包含购物清单场景、操作步骤及已有证据。
 
-项目协作与验证分工见 [`AGENTS.md`](AGENTS.md)。源码交付与静态检查分别记录，构建、服务运行、测试和真机验证由项目负责人执行。
+项目协作与验证分工见 [`AGENTS.md`](AGENTS.md)。本机可用的编译、类型检查和自动化测试由 Codex 执行并记录；需要真实设备、账号凭证、系统授权或线上环境的体验单独验收。
 
 ## 换机接续
 

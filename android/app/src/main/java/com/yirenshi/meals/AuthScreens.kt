@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -34,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneId
@@ -45,18 +45,34 @@ internal fun AuthScreen(
     notice: AppNotice?,
     serviceAddress: String,
     onAuthenticate: (String, String, Boolean, String?) -> Unit,
+    onBack: () -> Unit,
     onSkip: () -> Unit,
     onDismissNotice: () -> Unit,
     onSettings: () -> Unit,
 ) {
     var registering by rememberSaveable { mutableStateOf(false) }
     var username by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
-    var inviteCode by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    var inviteCode by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var attempted by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val inviteFocus = remember { FocusRequester() }
     val usernameValid = username.matches(Regex("^[A-Za-z0-9_.-]{3,32}$"))
     val passwordValid = password.length in 8..128
+    val confirmationValid = !registering || (confirmation.isNotEmpty() && confirmation == password)
+    val canSubmit = usernameValid && passwordValid && confirmationValid && serviceAddress.isNotBlank() && !loading
+    fun switchMode(register: Boolean) {
+        if (loading || register == registering) return
+        registering = register
+        password = ""
+        confirmation = ""
+        inviteCode = ""
+        passwordVisible = false
+        attempted = false
+        onDismissNotice()
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())
@@ -64,36 +80,55 @@ internal fun AuthScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextAction("返回", onBack, enabled = !loading)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (registering) "注册" else "登录", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("登录后可以保存自己的菜谱和照片；记录仍只存本机。", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (registering) "创建账号" else "登录", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    if (registering) "登录后只保存个人菜谱与照片。生活和健康记录仍保存在本机。"
+                    else "账号用于个人菜谱与照片；不登录也能记录日常。",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            TextAction("服务地址", onSettings)
+            TextAction("服务地址", onSettings, enabled = !loading)
         }
         FeedbackBanner(notice, onDismissNotice)
+        when {
+            serviceAddress.isBlank() -> AuthStatusNote("尚未设置服务地址", "到设置填写后才能登录或注册；本机记录不受影响。", warning = true)
+            notice?.isError == true && (notice.text.contains("429") || notice.text.contains("过于频繁")) ->
+                AuthStatusNote("尝试次数较多", "请稍后再试。登录限制按账号计算，注册限制按网络地址计算。", warning = true)
+            notice?.isError == true && (notice.text.contains("401") || notice.text.contains("密码不正确")) ->
+                AuthStatusNote("账号或密码不正确", "请检查输入后重试。", warning = true)
+            notice?.isError == true && (notice.text.contains("409") || notice.text.contains("已被占用")) ->
+                AuthStatusNote("用户名已被占用", "换一个用户名后重试。", warning = true)
+            notice?.isError == true && notice.text.contains("邀请码") ->
+                AuthStatusNote("邀请码无效或已使用", "检查邀请码后重试；如果当前服务开放注册，可留空。", warning = true)
+            notice?.isError == true && notice.text.contains("服务地址") ->
+                AuthStatusNote("服务地址不可用", "到设置 › 数据与同步 检查地址后重试。", warning = true)
+            notice?.isError == true && (notice.text.contains("连接") || notice.text.contains("超时") || notice.text.contains("网络")) ->
+                AuthStatusNote("暂时连不上服务", "本机记录照常可用。检查网络或服务地址后重试。", warning = true)
+        }
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer) {
             Text(
-                if (serviceAddress.isBlank()) "请先在设置中填写后端地址，才能登录或注册。离线选菜仍可用。"
-                else "服务地址：$serviceAddress",
+                "服务地址：$serviceAddress",
                 modifier = Modifier.fillMaxWidth().padding(12.dp),
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (registering) SecondaryAction("登录", { registering = false; password = ""; inviteCode = "" }, Modifier.weight(1f))
-            else PrimaryAction("登录", { registering = false; inviteCode = "" }, modifier = Modifier.weight(1f))
-            if (registering) PrimaryAction("注册", { registering = true }, modifier = Modifier.weight(1f))
-            else SecondaryAction("注册", { registering = true; password = "" }, Modifier.weight(1f))
+            if (registering) SecondaryAction("登录", { switchMode(false) }, Modifier.weight(1f), enabled = !loading)
+            else PrimaryAction("登录", { switchMode(false) }, modifier = Modifier.weight(1f), enabled = !loading)
+            if (registering) PrimaryAction("注册", { switchMode(true) }, modifier = Modifier.weight(1f), enabled = !loading)
+            else SecondaryAction("注册", { switchMode(true) }, Modifier.weight(1f), enabled = !loading)
         }
         OutlinedTextField(
             value = username,
             onValueChange = { if (it.length <= 32) username = it },
             modifier = Modifier.fillMaxWidth(),
             label = { Text("用户名") },
-            supportingText = { Text("3–32 位字母、数字、下划线、点或连字符") },
+            supportingText = { Text(if (attempted && !usernameValid) "请输入 3–32 位字母、数字、下划线、点或连字符" else "3–32 位字母、数字、下划线、点或连字符") },
             singleLine = true,
-            isError = username.isNotEmpty() && !usernameValid,
+            isError = (username.isNotEmpty() || attempted) && !usernameValid,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }),
         )
@@ -101,11 +136,12 @@ internal fun AuthScreen(
             value = password,
             onValueChange = { if (it.length <= 128) password = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("口令") },
-            supportingText = { Text("8–128 位。可使用系统密码管理器，也可粘贴。") },
+            label = { Text("密码") },
+            supportingText = { Text(if (attempted && !passwordValid) "密码长度须为 8–128 位" else "8–128 位。可使用系统密码管理器，也可粘贴。") },
             singleLine = true,
-            isError = password.isNotEmpty() && !passwordValid,
-            visualTransformation = PasswordVisualTransformation(),
+            isError = (password.isNotEmpty() || attempted) && !passwordValid,
+            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = { TextButton(onClick = { passwordVisible = !passwordVisible }) { Text(if (passwordVisible) "隐藏" else "显示") } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (registering) ImeAction.Next else ImeAction.Done),
             keyboardActions = KeyboardActions(onNext = { inviteFocus.requestFocus() }, onDone = {
                 if (!registering) {
@@ -116,11 +152,23 @@ internal fun AuthScreen(
         )
         if (registering) {
             OutlinedTextField(
+                value = confirmation,
+                onValueChange = { if (it.length <= 128) confirmation = it },
+                modifier = Modifier.fillMaxWidth().focusRequester(inviteFocus),
+                label = { Text("确认密码") },
+                supportingText = { if ((attempted || confirmation.isNotEmpty()) && !confirmationValid) Text("两次输入的密码不一致") else Text("再次输入上面的密码") },
+                singleLine = true,
+                isError = (attempted || confirmation.isNotEmpty()) && !confirmationValid,
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }),
+            )
+            OutlinedTextField(
                 value = inviteCode,
                 onValueChange = { if (it.length <= 128) inviteCode = it },
-                modifier = Modifier.fillMaxWidth().focusRequester(inviteFocus),
+                modifier = Modifier.fillMaxWidth(),
                 label = { Text("邀请码（可选）") },
-                supportingText = { Text("开放注册时可留空；内测邀请码仅在注册时提交。") },
+                supportingText = { Text("当前服务启用邀请码时必填；未启用时可留空。") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
             )
@@ -129,19 +177,33 @@ internal fun AuthScreen(
             if (loading) "正在${if (registering) "注册" else "登录"}…" else if (registering) "注册并登录" else "登录",
             onClick = {
                 focus.clearFocus()
-                onAuthenticate(username, password, registering, inviteCode.trim().takeIf { registering && it.isNotEmpty() })
+                attempted = true
+                if (canSubmit) onAuthenticate(username, password, registering, inviteCode.trim().takeIf { registering && it.isNotEmpty() })
             },
-            enabled = !loading && usernameValid && passwordValid && serviceAddress.isNotBlank(),
+            enabled = canSubmit,
         )
-        TextButton(onClick = onSkip, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+        TextButton(onClick = onSkip, enabled = !loading, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Text("先不登录，直接使用")
         }
         Text(
-            "登录只同步自建菜谱与照片。Android 的健康记录和每日目标保存在本机。",
+            "饮水、睡眠、运动、计划、短记与提醒仍保存在本机，不随账号同步。",
             modifier = Modifier.align(Alignment.CenterHorizontally),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun AuthStatusNote(title: String, message: String, warning: Boolean) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = if (warning) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold, color = if (warning) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer)
+            Text(message, style = MaterialTheme.typography.bodySmall, color = if (warning) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer)
+        }
     }
 }
 
@@ -154,13 +216,16 @@ internal fun AuthDoneScreen(
     onRetry: () -> Unit,
     onContinue: () -> Unit,
     onLogout: () -> Unit,
+    onSignIn: () -> Unit,
+    continueLabel: String,
+    notice: AppNotice?,
 ) {
     Column(
         Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Spacer(Modifier.weight(1f))
-        Text("已登录", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+        Text(if (isSessionValid) "已登录" else "登录状态待确认", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
         Text(
             if (!isSessionValid) "登录状态尚未确认"
             else buildString {
@@ -178,10 +243,12 @@ internal fun AuthDoneScreen(
         if (!isSessionValid) {
             Text("离线状态下暂时无法验证会话。可以重试，或稍后继续使用离线菜谱。", color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextAction("重试", onRetry, enabled = !checkingSession)
+            TextAction("重新登录", onSignIn, enabled = !checkingSession)
         }
         Text("健康记录和每日目标仍只保存在本机。", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        notice?.takeIf { it.isError }?.let { Text(it.text, color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.weight(1f))
-        PrimaryAction("进入今日", onContinue, enabled = isSessionValid || !checkingSession)
+        PrimaryAction(continueLabel, onContinue, enabled = isSessionValid || !checkingSession)
         TextAction("退出登录", onLogout, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 }

@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="752" height="780" viewBox="0 0 752 780">
+  <title>贪狼化忌 · 今日与采购 · V4.1 第二轮浅色首屏</title>
+  <desc>两块 360 × 780 画板。番茄炒蛋两人份，八项已买六项；沿用 V4 视觉样例。照片相对链接到仓库内原图。</desc>
+  <defs>
+    <style>
+      text {font: 15px 'HarmonyOS Sans SC','Microsoft YaHei',sans-serif; fill:#192d42}
+      .title {font-size:26px;font-weight:700}.hand {font:32px 'LXGW WenKai Screen','KaiTi','STKaiti','FangSong',serif}
+      .meta {font-size:14px;fill:#61666b}.link {font-size:15px;fill:#24567e}.sec {font-size:18px;font-weight:600}
+      .food {font-size:17px;font-weight:500}.num {font-size:24px;font-weight:600}.u {font-size:16px}
+      .old {fill:#61666b;text-decoration:line-through}.line {stroke:#dbdcd6;fill:none}
+      .icon {fill:none;stroke:#192d42;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+      .nav {font-size:12px;text-anchor:middle}.active {font-weight:bold;fill:#24567e}
+    </style>
+    <clipPath id="cover"><rect x="20" y="100" width="320" height="162" rx="12"/></clipPath>
+    <clipPath id="thumb"><rect x="20" y="112" width="52" height="52" rx="9"/></clipPath>
+    <g id="empty"><circle r="11" fill="none" stroke="#71777b" stroke-width="1.6"/></g>
+    <g id="check"><circle r="11" fill="#234763"/><path d="m-5 0 3.6 3.7 6.9-7.4" fill="none" stroke="#fffdf6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <path id="next" class="icon" d="m-3 -5 5 5-5 5"/>
+    <g id="status"><text x="24" y="24" style="font-weight:600">9:41</text>
+      <image xlink:href="assets/statusbar-wifi-light.png" x="240" y="12" width="16" height="12"/>
+      <image xlink:href="assets/statusbar-single-card-light.png" x="261" y="12" width="22" height="12"/>
+      <image xlink:href="assets/statusbar-dual-card-light.png" x="287" y="12" width="18" height="12"/>
+      <image xlink:href="assets/statusbar-battery-light.png" x="310" y="12" width="26" height="13"/>
+    </g>
+    <g id="navigation"><path class="line" d="M0 692.5H360"/>
+      <g class="icon" transform="translate(33 701)">
+        <path id="calendar" d="M5 5H19Q21 5 21 7V19Q21 21 19 21H5Q3 21 3 19V7Q3 5 5 5ZM8 3V7M16 3V7M3 10H21M9 15L11 17L15 13"/>
+        <path transform="translate(90)" d="M12 6Q7 2 2 5V20Q7 17 12 21Q17 17 22 20V5Q17 2 12 6V21"/>
+        <path id="bag" transform="translate(180)" d="M4 8H20L21 19Q21 21 19 21H5Q3 21 3 19ZM8 10V7A4 4 0 0 1 16 7V10"/>
+        <path transform="translate(270)" d="M5 19V13M12 19V5M19 19V9" stroke-width="3"/>
+      </g>
+      <text class="nav" x="135" y="741">食谱</text><text class="nav" x="315" y="741">统计</text>
+      <rect x="124" y="764" width="112" height="5" rx="2.5" fill="#192d42" opacity=".38"/>
+    </g>
+  </defs>
+  <g id="today">
+    <rect width="360" height="780" rx="34" fill="#fcfaf4"/><use xlink:href="#status"/>
+    <g id="today-header"><text x="20" y="73" class="title">今日</text><text x="82" y="71" class="meta">12月12日 周六</text>
+      <path class="icon" d="M215 55Q209 63 209 66A6 6 0 0 0 221 66Q221 63 215 55Z"/><text class="link" x="228" y="70">+250 mL</text>
+      <g class="icon" transform="translate(314 52)"><path d="M10 3h4l.6 2.4 2 .9L19 5l2 3.5-1.8 1.7v3.6l1.8 1.7-2 3.5-2.4-1.3-2 .9L14 21h-4l-.6-2.4-2-.9L5 19l-2-3.5 1.8-1.7v-3.6L3 8.5 5 5l2.4 1.3 2-.9ZM15.2 12a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 1 1 6.4 0"/></g>
+    </g>
+    <g id="dinner"><image clip-path="url(#cover)" xlink:href="assets/dish-tomato-egg.jpg" x="20" y="-121" width="320" height="487"/>
+      <text class="hand" x="20" y="305">番茄炒蛋</text>
+      <g transform="translate(161 277) rotate(-4 10 16)"><rect width="20" height="32" rx="3" fill="none" stroke="#a04029" stroke-width="1.25"/><text x="4" y="14" style="fill:#a04029;font-size:12px">晚<tspan x="4" dy="13">餐</tspan></text></g>
+      <text class="meta" x="20" y="331">10 分钟　·　新手　·　2 人份</text><use xlink:href="#next" x="332" y="304"/>
+    </g>
+    <g id="today-summary"><text class="sec" x="20" y="381">采购清单</text><text class="link" x="255" y="380">还差 2 样</text><use xlink:href="#next" x="332" y="374"/>
+      <use xlink:href="#empty" x="32" y="423"/><text class="food" x="58" y="429">小葱</text><text class="num" x="304" y="431">1</text><text x="324" y="429" class="u">把</text>
+      <use xlink:href="#empty" x="32" y="477"/><text class="food" x="58" y="483">鸡蛋</text><text class="num" x="304" y="485">4</text><text x="324" y="483" class="u">个</text>
+      <path class="line" d="M20 450H340M20 504H340"/>
+    </g>
+    <g id="meals"><text class="sec" x="20" y="549">连续自炊 3 天</text><text class="meta" x="340" y="548" text-anchor="end">今天 2 餐</text>
+      <use xlink:href="#check" transform="translate(30 586) scale(.85)"/><text x="48" y="592">早餐</text><use xlink:href="#check" transform="translate(161 586) scale(.85)"/><text x="179" y="592">午餐</text><use xlink:href="#empty" transform="translate(292 586) scale(.85)"/><text x="310" y="592">晚餐</text>
+    </g>
+    <g id="primary-action"><rect x="20" y="630" width="320" height="50" rx="12" fill="#203f5c"/><text x="180" y="662" text-anchor="middle" style="fill:#fffdf7;font-size:17px;font-weight:600">去采购</text></g>
+    <use xlink:href="#navigation"/><text class="nav active" x="45" y="741">今日</text><text class="nav" x="225" y="741">采购</text>
+  </g>
+  <g id="shopping" transform="translate(392)">
+    <rect width="360" height="780" rx="34" fill="#fcfaf4"/><use xlink:href="#status"/>
+    <g id="progress"><text x="20" y="73" class="title">采购</text><text x="340" y="71" text-anchor="end">已买 <tspan class="sec">6</tspan> / 8</text>
+      <rect x="20" y="92" width="320" height="4" rx="2" fill="#dedfd9"/><rect x="20" y="92" width="240" height="4" rx="2" fill="#234763"/>
+    </g>
+    <g id="source"><image clip-path="url(#thumb)" xlink:href="assets/dish-tomato-egg.jpg" x="20" y="94" width="52" height="79"/>
+      <text class="food" x="86" y="134">番茄炒蛋</text><text x="86" y="156" class="meta">今晚　·　2 人份</text><use xlink:href="#next" x="332" y="138"/>
+    </g>
+    <g id="pending"><text class="sec" x="20" y="209">待买 2</text><text class="link" x="340" y="208" text-anchor="end">全部买齐</text>
+      <use xlink:href="#empty" x="32" y="256"/><text class="sec" x="58" y="262">小葱</text><text class="num" x="304" y="264">1</text><text x="324" y="262" class="u">把</text>
+      <use xlink:href="#empty" x="32" y="320"/><text class="sec" x="58" y="326">鸡蛋</text><text class="num" x="304" y="328">4</text><text x="324" y="326" class="u">个</text>
+      <path class="line" d="M20 288H340M20 352H340"/>
+    </g>
+    <g id="bought"><text class="sec" x="20" y="396">已买 6 项</text><text class="link" x="288" y="396">收起</text><path class="icon" d="m326 392 5-5 5 5"/>
+      <g transform="translate(0 437)"><use xlink:href="#check" x="32"/><text class="old" x="58" y="5">番茄</text><text class="meta" x="340" y="5" text-anchor="end">4 个</text></g>
+      <g transform="translate(0 483)"><use xlink:href="#check" x="32"/><text class="old" x="58" y="5">大蒜</text><text class="meta" x="340" y="5" text-anchor="end">2 头</text></g>
+      <g transform="translate(0 529)"><use xlink:href="#check" x="32"/><text class="old" x="58" y="5">生姜</text><text class="meta" x="340" y="5" text-anchor="end">1 块</text></g>
+      <g transform="translate(0 575)"><use xlink:href="#check" x="32"/><text class="old" x="58" y="5">食用油</text><text class="meta" x="340" y="5" text-anchor="end">1 瓶</text></g>
+      <g transform="translate(0 621)"><use xlink:href="#check" x="32"/><text class="old" x="58" y="5">盐</text><text class="meta" x="340" y="5" text-anchor="end">1 包</text></g>
+      <g transform="translate(0 667)"><use xlink:href="#check" x="32"/><text class="old" x="58" y="5">白糖</text><text class="meta" x="340" y="5" text-anchor="end">1 包</text></g>
+    </g>
+    <use xlink:href="#navigation"/><text class="nav" x="45" y="741">今日</text><text class="nav active" x="225" y="741">采购</text>
+  </g>
+</svg>

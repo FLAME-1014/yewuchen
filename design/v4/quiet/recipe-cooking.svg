@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1234" height="900" viewBox="0 0 1234 900">
+  <title>食谱与烹饪 V4.1 源稿</title>
+  <desc>三块可编辑的 390×844 手机画板。食谱列表、手撕包菜详情和番茄炒蛋当前步骤。图片相对链接至同目录 assets。</desc>
+  <defs>
+    <style>
+      text { font:15px 'HarmonyOS Sans SC','Microsoft YaHei',sans-serif; fill:#192d42 }
+      .page { font-size:26px; font-weight:700 }.hand { font:32px 'LXGW WenKai Screen','KaiTi','STKaiti',serif }
+      .meta { font-size:14px; fill:#60686c }.small { font-size:13px; fill:#60686c }
+      .section { font-size:18px; font-weight:650 }.strong { font-size:17px; font-weight:600 }
+      .action { fill:#24567e }.white { fill:#fffdf7 }.rule { stroke:#dcddd6; fill:none }
+      .ic { stroke:#192d42; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+      .instruction { font-size:26px; font-weight:550 }.button { font-size:17px; font-weight:600; fill:#fffdf7; text-anchor:middle }
+    </style>
+    <clipPath id="cover"><rect x="20" y="255" width="350" height="156" rx="12"/></clipPath>
+    <clipPath id="detail-cover"><rect x="20" y="96" width="350" height="187" rx="12"/></clipPath>
+    <clipPath id="row1"><rect x="20" y="553" width="66" height="66" rx="10"/></clipPath>
+    <clipPath id="row2"><rect x="20" y="647" width="66" height="66" rx="10"/></clipPath>
+    <g id="status"><text x="24" y="24" style="font-weight:600">9:41</text><image xlink:href="assets/statusbar-wifi-light.png" x="270" y="12" width="16" height="12"/><image xlink:href="assets/statusbar-single-card-light.png" x="292" y="12" width="22" height="12"/><image xlink:href="assets/statusbar-battery-light.png" x="340" y="12" width="26" height="13"/></g>
+    <g id="bottom"><rect x="139" y="828" width="112" height="5" rx="2.5" fill="#192d42" opacity=".38"/></g>
+    <path id="right" class="ic" d="m0 -6 6 6-6 6"/>
+    <path id="back" class="ic" d="m6 -7-7 7 7 7"/>
+    <g id="nav"><path class="rule" d="M0 757H390"/><g class="ic"><path d="M39 771h20v18H39Zm4-3v6m12-6v6m-16 4h20m-14 5 3 3 6-6" stroke="#60686c"/><path d="M146 773q-5-4-11-1v17q6-3 11 1 5-4 11-1v-17q-6-3-11 1v17" stroke="#24567e"/><path d="M233 775h20l1 14h-22Zm4 0v-3a6 6 0 0 1 12 0v3" stroke="#60686c"/><path d="M331 789v-11m8 11v-20m8 20v-15" stroke="#60686c"/></g><text x="49" y="807" text-anchor="middle" class="small">今日</text><text x="146" y="807" text-anchor="middle" class="small action">食谱</text><text x="244" y="807" text-anchor="middle" class="small">采购</text><text x="341" y="807" text-anchor="middle" class="small">统计</text></g>
+  </defs>
+  <rect width="1234" height="900" fill="#ebeeeb"/>
+  <g id="recipe-list" transform="translate(0 40)">
+    <rect width="390" height="844" rx="30" fill="#fcfaf4"/><use xlink:href="#status"/>
+    <text class="page" x="20" y="75">食谱</text><text class="meta" x="370" y="71" text-anchor="end">6 道</text>
+    <rect x="20" y="100" width="350" height="48" rx="12" fill="#f2eee3"/><circle class="ic" cx="41" cy="122" r="7"/><path class="ic" d="m46 128 6 6"/><text x="65" y="130" class="meta">搜菜名、食材</text>
+    <g id="filters"><text x="22" y="184" style="font-weight:600">全部</text><text class="meta" x="76" y="184">15 分钟内</text><text class="meta" x="177" y="184">新手</text><text class="meta" x="231" y="184">收藏</text><path class="rule" d="M20 201H370"/><path d="M20 201H53" stroke="#24567e" stroke-width="2"/></g>
+    <text x="20" y="231" class="action">用手边食材找菜</text><use xlink:href="#right" x="360" y="225"/>
+    <image xlink:href="assets/shredded-cabbage.jpg" x="20" y="255" width="350" height="156" preserveAspectRatio="xMidYMid slice" clip-path="url(#cover)"/>
+    <text class="hand" x="20" y="454">手撕包菜</text><use xlink:href="#right" x="360" y="443"/><text class="meta" x="20" y="481">约 20 分钟 · 进阶 · 原方 2 人份</text>
+    <text class="section" x="20" y="532">再看看这些</text><text class="meta" x="370" y="531" text-anchor="end">5 道</text>
+    <image xlink:href="assets/onion-egg.jpg" x="20" y="553" width="66" height="66" preserveAspectRatio="xMidYMid slice" clip-path="url(#row1)"/><text class="strong" x="98" y="581">洋葱炒鸡蛋</text><text class="small" x="98" y="606">约 5 分钟 · 新手</text><use xlink:href="#right" x="360" y="587"/><path class="rule" d="M20 635H370"/>
+    <image xlink:href="assets/microwave-egg-custard.jpg" x="20" y="647" width="66" height="66" preserveAspectRatio="xMidYMid slice" clip-path="url(#row2)"/><text class="strong" x="98" y="675">微波炉鸡蛋羹</text><text class="small" x="98" y="700">约 10 分钟 · 新手</text><use xlink:href="#right" x="360" y="681"/>
+    <use xlink:href="#nav"/><use xlink:href="#bottom"/>
+  </g>
+  <g id="recipe-detail" transform="translate(422 40)">
+    <rect width="390" height="844" rx="30" fill="#fcfaf4"/><use xlink:href="#status"/>
+    <use xlink:href="#back" x="27" y="65"/><text class="strong" x="64" y="71">菜谱</text><path class="ic" d="M345 54h13v21l-6.5-5-6.5 5Z"/>
+    <image xlink:href="assets/shredded-cabbage.jpg" x="20" y="96" width="350" height="187" preserveAspectRatio="xMidYMid slice" clip-path="url(#detail-cover)"/>
+    <text class="hand" x="20" y="331">手撕包菜</text><text class="meta" x="20" y="360">约 20 分钟 · 进阶 · 炒菜</text>
+    <text class="section" x="20" y="410">食材用量</text><rect x="218" y="382" width="152" height="44" rx="10" fill="#f2eee3"/><path class="ic" d="M233 404h14m93 0h14m-7-7v14"/><text x="294" y="410" text-anchor="middle">2 人份</text><text class="small" x="20" y="452">原方 2 人份</text><path class="rule" d="M20 469H370"/>
+    <g id="ingredients"><text x="20" y="501">包菜</text><text x="370" y="501" text-anchor="end">1 颗</text><path class="rule" d="M20 518H370"/><text x="20" y="550">五花肉</text><text x="370" y="550" text-anchor="end">200 克</text><path class="rule" d="M20 567H370"/><text x="20" y="599">小米辣</text><text x="370" y="599" text-anchor="end">2 根</text><path class="rule" d="M20 616H370"/><text x="20" y="648">食用油</text><text x="370" y="648" text-anchor="end">60 毫升</text><path class="rule" d="M20 665H370"/><text x="20" y="697">料酒</text><text x="370" y="697" text-anchor="end">5 毫升</text></g>
+    <rect x="0" y="752" width="390" height="69" fill="#fcfaf4"/><rect x="20" y="762" width="350" height="50" rx="12" fill="#203f5c"/><text class="button" x="195" y="795">加入这餐</text><use xlink:href="#bottom"/>
+  </g>
+  <g id="cooking" transform="translate(844 40)">
+    <rect width="390" height="844" rx="30" fill="#fcfaf4"/><use xlink:href="#status"/>
+    <use xlink:href="#back" x="27" y="65"/><text class="strong" x="64" y="71">烹饪中</text><text class="action" x="370" y="71" text-anchor="end">核对清单</text>
+    <text class="hand" x="20" y="132">番茄炒蛋</text><text class="meta" x="20" y="161">2 人份 · 本餐保存的配方</text><path class="rule" d="M20 182H370"/>
+    <text class="action" x="20" y="225">当前步骤 <tspan style="font-size:24px;font-weight:600">2</tspan> / 4</text><path d="M20 247H104M110 247H195" stroke="#234763" stroke-width="3" stroke-linecap="round"/><path d="M201 247H284M290 247H370" stroke="#dcddd6" stroke-width="3" stroke-linecap="round"/>
+    <text class="instruction" x="20" y="301">热锅下油，倒入蛋液炒到<tspan x="20" dy="45">刚凝固就盛出。</tspan></text>
+    <path class="rule" d="M20 391H370"/><text class="small" x="20" y="421" style="font-weight:600;fill:#192d42">下一步</text><text class="meta" x="20" y="455">用余油下番茄炒软出汁，倒回鸡蛋翻匀。</text>
+    <path class="rule" d="M20 497H370"/><text class="action" x="20" y="530">查看本菜配料</text><path class="ic" d="m352 520 6 6 6-6"/>
+    <text class="small" x="195" y="739" text-anchor="middle">已记住进度，可返回后继续</text><text class="action" x="56" y="794" text-anchor="middle">上一步</text><rect x="108" y="762" width="262" height="50" rx="12" fill="#203f5c"/><text class="button" x="239" y="795">完成这步</text><use xlink:href="#bottom"/>
+  </g>
+  <g id="labels"><text x="20" y="25" class="strong">食谱</text><text x="442" y="25" class="strong">详情</text><text x="864" y="25" class="strong">当前烹饪</text></g>
+</svg>

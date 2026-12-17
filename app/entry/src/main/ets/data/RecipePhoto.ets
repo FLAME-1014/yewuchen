@@ -97,7 +97,7 @@ async function cleanPhotoMetadata(bytes: Uint8Array, mime: string): Promise<Uint
     }
     return cleaned;
   } catch (error) {
-    if (error instanceof Error) { throw error; }
+    if (error instanceof Error) { throw new Error(error.message); }
     throw new Error('图片元数据清理失败');
   } finally {
     if (pixelMap) {

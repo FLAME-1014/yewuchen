@@ -1,8 +1,20 @@
 package com.yirenshi.meals
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -16,6 +28,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,9 +43,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
+import java.math.BigDecimal
 import kotlinx.coroutines.launch
 import java.util.TimeZone
 import java.util.UUID
@@ -55,7 +78,7 @@ internal fun HealthToday(
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("健康", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            SectionTitle("身体", Modifier.weight(1f))
             TextAction("查看记录", { onHistory(safeToday) })
         }
         when {
@@ -126,89 +149,164 @@ internal fun HealthStats(
     onSettings: () -> Unit,
 ) {
     val safeToday = remember(today) { today.takeIf(HealthDates::validDay) ?: HealthDates.today() }
-    var referenceDay by rememberSaveable(safeToday) { mutableStateOf(safeToday) }
-    var reviewMonth by rememberSaveable { mutableStateOf(false) }
-    val weekStart = remember(referenceDay) {
-        if (HealthDates.validDay(referenceDay)) HealthDates.monday(referenceDay) else HealthDates.monday(safeToday)
+    var anchorDay by rememberSaveable(safeToday) { mutableStateOf(safeToday) }
+    var period by rememberSaveable { mutableStateOf("week") }
+    var metric by rememberSaveable { mutableStateOf("meals") }
+    val rangeDays = remember(anchorDay, period) {
+        if (period == "week") plannerWeekDays(anchorDay) else plannerMonthDays(anchorDay)
     }
-    val days = remember(weekStart) {
-        (0..6).map { offset -> HealthDates.shift(weekStart, offset) }
+    val days = rangeDays.filter { it <= safeToday }
+    val entries = viewModel.healthEntries.value.filter { it.day in rangeDays }
+    val meals = viewModel.life.value.meals.filter { it.day in rangeDays }
+    val waterEntries = entries.filter { it.kind == HealthKind.WATER }
+    val sportEntries = entries.filter { it.kind == HealthKind.WORKOUT }
+    val sleepEntries = entries.filter { it.kind == HealthKind.SLEEP }
+    val waterTotal = waterEntries.sumOf { it.amount }
+    val sportTotal = sportEntries.sumOf { it.amount }
+    val averageSleep = sleepEntries.takeIf { it.isNotEmpty() }?.let { rows -> (rows.sumOf { it.amount }.toFloat() / rows.size).roundToInt() }
+    val periodTitle = if (period == "week") "${rangeDays.first()} — ${rangeDays.last()}" else "${anchorDay.take(4)} 年 ${anchorDay.substring(5, 7)} 月"
+    val periodValue = when (metric) {
+        "water" -> if (waterEntries.isEmpty()) "—" else "${BigDecimal.valueOf(waterTotal.toLong(), 3).stripTrailingZeros().toPlainString()} L"
+        "sleep" -> averageSleep?.let(::formatMinutes) ?: "—"
+        "sport" -> if (sportEntries.isEmpty()) "—" else "$sportTotal 分钟"
+        else -> if (meals.isEmpty()) "—" else "${meals.size} 餐"
     }
-    val entries = viewModel.healthEntries.value.filter { it.day in days }
-    val water = entries.filter { it.kind == HealthKind.WATER }.sumOf { it.amount }
-    val workout = entries.filter { it.kind == HealthKind.WORKOUT }.sumOf { it.amount }
-    val sleeps = entries.filter { it.kind == HealthKind.SLEEP }
-    val averageSleep = sleeps.takeIf { it.isNotEmpty() }?.let { rows ->
-        (rows.sumOf { it.amount }.toFloat() / rows.size).roundToInt()
+    val recordedDays = when (metric) {
+        "water" -> waterEntries.map { it.day }.distinct().size
+        "sleep" -> sleepEntries.map { it.day }.distinct().size
+        "sport" -> sportEntries.map { it.day }.distinct().size
+        else -> meals.map { it.day }.distinct().size
+    }
+    fun metricDayValue(day: String): Int = when (metric) {
+        "water" -> viewModel.healthEntries.value.filter { it.day == day && it.kind == HealthKind.WATER }.sumOf { it.amount }
+        "sleep" -> viewModel.healthEntries.value.firstOrNull { it.day == day && it.kind == HealthKind.SLEEP }?.amount ?: 0
+        "sport" -> viewModel.healthEntries.value.filter { it.day == day && it.kind == HealthKind.WORKOUT }.sumOf { it.amount }
+        else -> viewModel.life.value.meals.count { it.day == day }
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().imePadding(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            AppHeader("本周健康", "汇总周一至周日的本机记录", trailing = { TextAction("设置", onSettings) })
+            AppHeader("统计", "生活记录只保存在这台设备", trailing = { TextAction("设置", onSettings) })
         }
         item {
-            WeekSelector(
-                weekStart = weekStart,
-                onPrevious = {
-                    referenceDay = HealthDates.shift(referenceDay, -7)
-                },
-                onNext = {
-                    if (HealthDates.shift(weekStart, 7) <= HealthDates.monday(safeToday)) {
-                        referenceDay = HealthDates.shift(referenceDay, 7)
-                    }
-                },
-                canAdvance = weekStart < HealthDates.monday(safeToday),
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(period == "week", { period = "week" }, { Text("周") })
+                Spacer(Modifier.width(8.dp))
+                FilterChip(period == "month", { period = "month" }, { Text("月") })
+                Spacer(Modifier.weight(1f))
+                TextAction("‹", {
+                    anchorDay = if (period == "week") HealthDates.shift(anchorDay, -7)
+                    else HealthDates.shift("${anchorDay.take(7)}-01", -1)
+                }, modifier = Modifier.size(48.dp))
+                Text(periodTitle, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
+                TextAction("›", {
+                    val candidate = if (period == "week") HealthDates.shift(anchorDay, 7)
+                    else "${HealthDates.shift("${anchorDay.take(7)}-01", 32).take(7)}-01"
+                    if (candidate <= safeToday) anchorDay = candidate
+                }, enabled = if (period == "week") plannerWeekDays(anchorDay).last() < safeToday else anchorDay.take(7) < safeToday.take(7), modifier = Modifier.size(48.dp))
+            }
         }
         when {
             viewModel.loadingHealth.value -> item { LoadingOrMessage(true, "正在读取本机健康记录") }
             viewModel.healthError.value != null -> item { HealthErrorPanel(viewModel.healthError.value.orEmpty()) }
             else -> {
                 item {
-                    ContentCard {
-                        Text("本周汇总", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                        Text("自炊 ${viewModel.life.value.meals.count { it.day in days }} 餐 · 完成安排 ${viewModel.life.value.plans.count { it.day in days && it.done }} 项")
-                        HealthStatLine("饮水总量", "${water} mL", V3Colors.Water)
-                        HealthStatLine("运动总时长", "$workout 分钟", V3Colors.Workout)
-                        HealthStatLine(
-                            "有记录夜晚的平均睡眠",
-                            averageSleep?.let(::formatMinutes) ?: "暂无睡眠记录",
-                            V3Colors.Sleep,
-                        )
-                        Text(
-                            if (sleeps.isEmpty()) "本周没有睡眠记录，平均值暂不可计算。"
-                            else "平均值只统计 ${sleeps.size} 个有记录的夜晚。",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                    Column {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("meals" to "自炊", "water" to "饮水", "sleep" to "睡眠", "sport" to "运动").forEach { (key, label) ->
+                                FilterChip(metric == key, { metric = key }, { Text(label) })
+                            }
+                        }
+                        ContentCard {
+                            Text(periodValue, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                            Text(when (metric) {
+                                "water" -> "有饮水记录的日期 · ${recordedDays} 天 · 共 ${waterTotal} mL"
+                                "sleep" -> "按有记录夜晚计算平均 · ${sleepEntries.size} 晚"
+                                "sport" -> "运动记录 ${sportEntries.size} 条 · 共 ${sportTotal} 分钟"
+                                else -> "完成自炊 ${meals.size} 餐 · ${recordedDays} 个记录日"
+                            }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (period == "week") {
+                            val values = rangeDays.map(::metricDayValue)
+                            val maximum = maxOf(1, values.maxOrNull() ?: 0)
+                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.Bottom) {
+                                rangeDays.forEach { chartDay ->
+                                    val amount = metricDayValue(chartDay)
+                                    Column(
+                                        Modifier.width(44.dp).padding(horizontal = 2.dp)
+                                            .clickable(enabled = chartDay <= safeToday, role = Role.Button) { if (chartDay <= safeToday) onHistory(chartDay) }
+                                            .semantics { contentDescription = "$chartDay ${if (chartDay <= safeToday) "查看记录" else "尚未到达"}" },
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                        Text(if (amount == 0) "·" else amount.toString(), style = MaterialTheme.typography.labelSmall)
+                        Surface(
+                            Modifier.fillMaxWidth().height((92f * amount / maximum).coerceAtLeast(if (amount == 0) 4f else 12f).dp),
+                            color = if (chartDay == safeToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp),
+                        ) {}
+                                        Text(if (chartDay == safeToday) "今" else chartDay.takeLast(2), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        } else {
+                            val firstDay = rangeDays.first()
+                            val offset = plannerIsoWeekday(firstDay) - 1
+                            val grid = buildList<String?> { repeat(offset) { add(null) }; rangeDays.forEach { add(it) } }
+                            Row(Modifier.fillMaxWidth()) {
+                                listOf("一", "二", "三", "四", "五", "六", "日").forEach {
+                                    Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            grid.chunked(7).forEach { week ->
+                                Row(Modifier.fillMaxWidth()) {
+                                    week.forEach { chartDay ->
+                                        if (chartDay == null) Spacer(Modifier.weight(1f).height(42.dp))
+                                        else {
+                                            val value = metricDayValue(chartDay)
+                                            TextButton(
+                                                onClick = { if (chartDay <= safeToday) onHistory(chartDay) },
+                                                enabled = chartDay <= safeToday,
+                                                modifier = Modifier.weight(1f).heightIn(min = 42.dp),
+                                                colors = ButtonDefaults.textButtonColors(
+                                                    containerColor = if (value > 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                                ),
+                                            ) { Text(chartDay.takeLast(2), style = MaterialTheme.typography.labelMedium) }
+                                        }
+                                    }
+                                    repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+                                }
+                            }
+                        }
                     }
                 }
                 item {
                     PlannerReviewCard(
                         life = viewModel.life.value,
-                        day = referenceDay,
-                        month = reviewMonth,
-                        onToggle = { reviewMonth = !reviewMonth },
+                        day = anchorDay,
+                        month = period == "month",
+                        onToggle = { period = if (period == "month") "week" else "month" },
                         onDay = onHistory,
                     )
                 }
-                item { SectionTitle("逐日记录") }
+                item { SectionTitle("${if (period == "month") "本月" else "本周"}记录") }
                 items(days, key = { "week-$it" }) { day ->
                     val dayEntries = entries.filter { it.day == day }
                     val dayWater = dayEntries.filter { it.kind == HealthKind.WATER }.sumOf { it.amount }
                     val dayWorkout = dayEntries.filter { it.kind == HealthKind.WORKOUT }.sumOf { it.amount }
                     val daySleep = dayEntries.firstOrNull { it.kind == HealthKind.SLEEP }
-                    ContentCard {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(day, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
                                 Text(
-                                    if (dayEntries.isEmpty()) "这一天没有健康记录"
-                                    else listOf(
+                                    if (dayEntries.isEmpty() && viewModel.life.value.meals.none { it.day == day }) "这一天没有健康记录"
+                                    else listOfNotNull(
+                                        viewModel.life.value.meals.filter { it.day == day }.takeIf { it.isNotEmpty() }?.let { "自炊 ${it.size} 餐" },
                                         "饮水 ${dayWater} mL",
                                         "运动 $dayWorkout 分钟",
                                         "睡眠 ${daySleep?.let { formatMinutes(it.amount) } ?: "无记录"}",
@@ -219,12 +317,13 @@ internal fun HealthStats(
                             }
                             TextAction("查看", { onHistory(day) })
                         }
+                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
                 if (entries.isEmpty()) {
                     item {
                         Text(
-                            "本周还没有健康记录。记录会保存在这台设备上。",
+                            "这个时间段还没有记录。喝水、睡眠、运动与自炊数据会保存在这台设备上。",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 4.dp),
                         )
@@ -260,10 +359,16 @@ private fun HealthDayScreen(
     val scope = rememberCoroutineScope()
     val editingKind = remember(editorKindValue) { editorKindValue.takeIf(String::isNotEmpty)?.let(HealthKind::valueOf) }
     val validDay = remember(day) { HealthDates.validDay(day) }
+    val context = LocalContext.current
     val dayEntries = if (validDay && !viewModel.loadingHealth.value && viewModel.healthError.value == null) {
         viewModel.healthEntries.value.filter { it.day == day }
     } else emptyList()
     val canWrite = !saving && !viewModel.loadingHealth.value && viewModel.healthError.value == null
+
+    LaunchedEffect(safeInitialDay) {
+        day = safeInitialDay
+        editorDay = safeInitialDay
+    }
 
     fun openEditor(kind: HealthKind, entry: HealthEntry? = null) {
         editorKindValue = kind.name
@@ -366,7 +471,7 @@ private fun HealthDayScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().imePadding(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -377,17 +482,26 @@ private fun HealthDayScreen(
             )
         }
         item {
-            DaySelector(
-                day = day,
-                valid = validDay,
-                onDayChange = { value ->
-                    day = value
-                    localError = null
-                    if (HealthDates.validDay(value)) onDay(value)
-                },
-                onPrevious = { changeDay(-1) },
-                onNext = { changeDay(1) },
-            )
+            ContentCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { changeDay(-1) }, enabled = validDay) { Text("‹") }
+                    TextButton(
+                        onClick = {
+                            runCatching {
+                                val parts = day.split('-').map(String::toInt)
+                                DatePickerDialog(context, { _, year, month, selectedDay ->
+                                    val selected = "%04d-%02d-%02d".format(year, month + 1, selectedDay)
+                                    day = selected
+                                    onDay(selected)
+                                }, parts[0], parts[1] - 1, parts[2]).show()
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text(if (validDay) day else "选择日期", style = MaterialTheme.typography.titleMedium) }
+                    TextButton(onClick = { changeDay(1) }, enabled = validDay && day < HealthDates.today()) { Text("›") }
+                }
+                if (!validDay) HealthInlineMessage("日期无效。", isError = true)
+            }
         }
         when {
             viewModel.loadingHealth.value -> item { LoadingOrMessage(true, "正在读取本机健康记录") }
@@ -516,16 +630,17 @@ private fun DaySelector(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
 ) {
+    val context = LocalContext.current
     ContentCard {
-        OutlinedTextField(
-            value = day,
-            onValueChange = { value -> onDayChange(value.filter { it.isDigit() || it == '-' }.take(10)) },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("日期（YYYY-MM-DD）") },
-            singleLine = true,
-            isError = !valid,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-        )
+        TextButton(
+            onClick = {
+                val parts = day.split('-').mapNotNull(String::toIntOrNull)
+                if (parts.size == 3) DatePickerDialog(context, { _, year, month, selectedDay ->
+                    onDayChange("%04d-%02d-%02d".format(year, month + 1, selectedDay))
+                }, parts[0], parts[1] - 1, parts[2]).show()
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) { Text("选择日期 · $day") }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SecondaryAction("前一天", onPrevious, modifier = Modifier.weight(1f), enabled = valid)
             SecondaryAction("后一天", onNext, modifier = Modifier.weight(1f), enabled = valid)
@@ -564,17 +679,18 @@ private fun HealthEntryEditor(
     onSave: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    val context = LocalContext.current
     ContentCard {
         Text("${if (entryId == null) "记录" else "修改"}${kindTitle(kind)}", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(
-            value = day,
-            onValueChange = { value -> onDayChange(value.filter { it.isDigit() || it == '-' }.take(10)) },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("日期（YYYY-MM-DD）") },
-            singleLine = true,
-            isError = !HealthDates.validDay(day),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-        )
+        TextButton(
+            onClick = {
+                val parts = day.split('-').mapNotNull(String::toIntOrNull)
+                if (parts.size == 3) DatePickerDialog(context, { _, year, month, selectedDay ->
+                    onDayChange("%04d-%02d-%02d".format(year, month + 1, selectedDay))
+                }, parts[0], parts[1] - 1, parts[2]).show()
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) { Text("${if (kind == HealthKind.SLEEP) "起床日期" else "记录日期"} · $day") }
         when (kind) {
             HealthKind.WATER -> OutlinedTextField(
                 value = amount,
@@ -604,20 +720,14 @@ private fun HealthEntryEditor(
             HealthKind.SLEEP -> {
                 Text("按起床日记录；跨午夜时入睡时间填写为较晚时刻。", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = start,
-                        onValueChange = onStartChange,
-                        modifier = Modifier.weight(1f),
-                        label = { Text("入睡（HH:mm）") },
-                        singleLine = true,
-                    )
-                    OutlinedTextField(
-                        value = end,
-                        onValueChange = onEndChange,
-                        modifier = Modifier.weight(1f),
-                        label = { Text("起床（HH:mm）") },
-                        singleLine = true,
-                    )
+                    OutlinedButton(onClick = {
+                        val parts = start.split(':').mapNotNull(String::toIntOrNull)
+                        if (parts.size == 2) TimePickerDialog(context, { _, hour, minute -> onStartChange("%02d:%02d".format(hour, minute)) }, parts[0], parts[1], true).show()
+                    }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("入睡 · $start") }
+                    OutlinedButton(onClick = {
+                        val parts = end.split(':').mapNotNull(String::toIntOrNull)
+                        if (parts.size == 2) TimePickerDialog(context, { _, hour, minute -> onEndChange("%02d:%02d".format(hour, minute)) }, parts[0], parts[1], true).show()
+                    }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("起床 · $end") }
                 }
                 val minutes = HealthDates.sleepMinutes(day, start, end, zoneId)
                 Text("计算睡眠：${if (minutes > 0) formatMinutes(minutes) else "请检查时间"}", color = MaterialTheme.colorScheme.onSurfaceVariant)

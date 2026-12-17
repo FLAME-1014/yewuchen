@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { discover, parseFilters, DIFFICULTIES, MEAL_SLOTS } = require('./lib/discover.cjs');
-const { normalizeSelections, normalizePrivateSelections, entriesFromRecipeIds, buildItems } = require('./lib/shopping-list.cjs');
+const { normalizeSelections, normalizePrivateSelections, entriesFromRecipeIds, shoppingResult } = require('./lib/shopping-list.cjs');
 const { importRecipe } = require('./lib/recipe-import.cjs');
 const auth = require('./lib/auth.cjs');
 const privateRecipes = require('./lib/private-recipes.cjs');
@@ -10,22 +10,10 @@ const photos = require('./lib/photos.cjs');
 const rateLimit = require('./lib/rate-limit.cjs');
 const { MAX_PHOTO_BYTES } = privateRecipes;
 
-// 内容源：data/recipes.json。详情、发现、采购计算都从它派生；改内容只改数据，再跑 npm run content:build。
-const content = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'recipes.json'), 'utf8'));
-const recipes = content.recipes;
-const recipesById = new Map(recipes.map(recipe => [recipe.id, recipe]));
-const contentVersion = String(content.contentVersion);
-
-// GET /recipes 的列表字段保持首轮形状（id/name/ingredients），详情字段只在 /recipes/{id} 里给。
-const recipesSummary = recipes.map(recipe => ({
-  id: recipe.id,
-  name: recipe.name,
-  ingredients: recipe.ingredients,
-}));
-
-function shoppingList(recipeIds) {
-  return buildItems(recipesById, entriesFromRecipeIds(new Set(recipeIds), recipesById));
-}
+const crypto = require('node:crypto');
+const { openCatalog, releasePath, photoPath } = require('./lib/catalog-release.cjs');
+const catalog = openCatalog();
+const contentVersion = require('./data/recipes.json').contentVersion;
 
 function json(res, status, body, extraHeaders) {
   const payload = Buffer.from(JSON.stringify(body), 'utf8');
@@ -33,6 +21,7 @@ function json(res, status, body, extraHeaders) {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': payload.length,
     'X-Content-Version': contentVersion,
+    'X-Catalog-Revision': catalog.current.manifest.version,
     ...(extraHeaders || {}),
   });
   res.end(payload);
@@ -43,6 +32,7 @@ function sendBytes(res, status, buffer, contentType, extraHeaders) {
     'Content-Type': contentType,
     'Content-Length': buffer.length,
     'X-Content-Version': contentVersion,
+    'X-Catalog-Revision': catalog.current.manifest.version,
     ...(extraHeaders || {}),
   });
   res.end(buffer);
@@ -124,6 +114,9 @@ function notFound(res, message) {
 }
 
 const ROUTES = [
+  { path: '/catalog/manifest', methods: ['GET'], name: 'catalog-manifest' },
+  { path: '/catalog/health', methods: ['GET'], name: 'catalog-health' },
+  { path: '/catalog/admin', methods: ['GET', 'POST'], name: 'catalog-admin' },
   { path: '/recipes', methods: ['GET'], name: 'recipes' },
   { path: '/recipes/discover', methods: ['GET'], name: 'discover' },
   { path: '/recipes/import', methods: ['POST'], name: 'import' },
@@ -138,6 +131,10 @@ const ROUTES = [
 function resolveRoute(pathname) {
   for (const route of ROUTES) {
     if (route.path === pathname) return route;
+  }
+  const file = /^\/catalog\/(releases|photos)\/([a-f0-9]{64})\.(json|jpg)$/.exec(pathname);
+  if (file && (file[1] === 'photos') === (file[3] === 'jpg')) {
+    return { methods: ['GET'], name: 'catalog-file', hash: file[2], photo: file[1] === 'photos' };
   }
   const photo = /^\/my\/recipes\/([^/]+)\/photo$/.exec(pathname);
   if (photo) return { methods: ['GET', 'POST', 'DELETE'], name: 'my-photo', recipeId: photo[1] };
@@ -159,7 +156,7 @@ function decodeId(raw) {
 }
 
 async function handleRecipes(req, res) {
-  json(res, 200, { recipes: recipesSummary });
+  json(res, 200, { recipes: catalog.current.summary });
 }
 
 async function handleDiscover(req, res) {
@@ -175,7 +172,7 @@ async function handleDiscover(req, res) {
   if (difficulty.error) return json(res, 400, { error: difficulty.error });
   const mealSlot = parseFilters(url.searchParams.getAll('mealSlot'), MEAL_SLOTS, 'mealSlot');
   if (mealSlot.error) return json(res, 400, { error: mealSlot.error });
-  return json(res, 200, discover(recipes, {
+  return json(res, 200, discover(catalog.current.snapshot.recipes, {
     ingredients: terms,
     maxMinutes,
     difficulties: difficulty.values,
@@ -195,27 +192,16 @@ async function handleImport(req, res) {
 async function handleRecipeDetail(req, res, route) {
   const recipeId = decodeId(route.recipeId);
   if (recipeId === null) return json(res, 400, { error: '菜谱 ID 编码无效' });
-  const recipe = recipesById.get(recipeId);
+  const recipe = catalog.current.byId.get(recipeId);
   if (!recipe) return json(res, 404, { error: '菜谱不存在' });
-  return json(res, 200, {
-    recipe: {
-      id: recipe.id,
-      name: recipe.name,
-      category: recipe.category,
-      difficulty: recipe.difficulty,
-      mealSlots: recipe.mealSlots,
-      servings: recipe.servings,
-      timeMinutes: recipe.timeMinutes,
-      ingredients: recipe.ingredients,
-      steps: recipe.steps,
-      source: recipe.source,
-    },
-  });
+  const { photoBytes, photoSha256, ...detail } = recipe;
+  return json(res, 200, { recipe: detail });
 }
 
 async function handleShoppingList(req, res) {
   const body = await readJsonBody(req, res);
   if (body === undefined) return;
+  const recipesById = catalog.current.byId;
   const hasRecipeIds = body?.recipeIds !== undefined;
   const hasSelections = body?.selections !== undefined;
   const hasPrivate = body?.privateSelections !== undefined;
@@ -230,7 +216,7 @@ async function handleShoppingList(req, res) {
     if (!Array.isArray(body?.recipeIds) || !body.recipeIds.every(id => recipesById.has(id))) {
       return json(res, 400, { error: 'recipeIds 须为已知菜谱 ID 组成的数组' });
     }
-    return json(res, 200, { items: shoppingList(body.recipeIds) });
+    return json(res, 200, shoppingResult(recipesById, entriesFromRecipeIds(body.recipeIds, recipesById)));
   }
 
   // 只要出现 privateSelections（哪怕是空数组），都先认证，再读当前账号的私有菜谱。
@@ -262,7 +248,7 @@ async function handleShoppingList(req, res) {
   // 公共与私有共用一个查表做缩放与合并，同名同单位跨来源合成一行。
   const lookup = new Map(recipesById);
   if (privateById) for (const [id, recipe] of privateById) lookup.set(id, recipe);
-  return json(res, 200, { items: buildItems(lookup, entries) });
+  return json(res, 200, shoppingResult(lookup, entries));
 }
 
 function clientIp(req) {
@@ -408,7 +394,47 @@ async function handleMyPhoto(req, res, route) {
   return json(res, 405, { error: '请求方法不支持' }, { Allow: 'GET, POST, DELETE, OPTIONS' });
 }
 
+function handleManifest(req, res) {
+  const manifest = catalog.current.manifest;
+  const etag = `"${manifest.version}"`;
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('ETag', etag);
+  if (req.headers['if-none-match'] === etag) { res.writeHead(304); return res.end(); }
+  return json(res, 200, manifest);
+}
+
+async function handleCatalogFile(req, res, route) {
+  const { manifest, photos } = catalog.current;
+  // Only current public content may be fetched. Superseded releases stay on disk for rollback.
+  if (route.photo ? !photos.has(route.hash) : route.hash !== manifest.version) return notFound(res);
+  const file = route.photo ? photoPath(route.hash) : releasePath(route.hash);
+  const bytes = await fs.promises.readFile(file);
+  return sendBytes(res, 200, bytes, route.photo ? 'image/jpeg' : 'application/json; charset=utf-8', { 'Cache-Control': 'no-cache', ETag: `"${route.hash}"` });
+}
+
+async function handleCatalogAdmin(req, res) {
+  const secret = process.env.MEAL_CATALOG_ADMIN_TOKEN;
+  if (!secret || secret.length < 32) return notFound(res);
+  const hash = value => crypto.createHash('sha256').update(value).digest();
+  if (!crypto.timingSafeEqual(hash(req.headers.authorization || ''), hash('Bearer ' + secret))) return json(res, 403, { error: '需要目录管理凭据' });
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method === 'GET') return json(res, 200, { ...catalog.status, current: catalog.current.manifest });
+  const body = await readJsonBody(req, res);
+  if (body === undefined) return;
+  if (!body || typeof body.action !== 'string' || !catalog.operate(body.action, body.value)) return json(res, 409, { error: '操作、版本、菜谱 ID 或同步状态不适用' });
+  return json(res, body.action === 'sync' ? 202 : 200, { current: catalog.current.manifest, ...catalog.status });
+}
+
 const HANDLERS = {
+  'catalog-health': (req, res) => {
+    const { lastSuccess, consecutiveFailures = 0 } = catalog.status;
+    const stale = !lastSuccess || Date.now() - Date.parse(lastSuccess) > 24 * 60 * 60 * 1000;
+    const healthy = !stale && consecutiveFailures < 3;
+    return json(res, healthy ? 200 : 503, { healthy, lastSuccess: lastSuccess || null, consecutiveFailures }, { 'Cache-Control': 'no-store' });
+  },
+  'catalog-admin': handleCatalogAdmin,
+  'catalog-file': handleCatalogFile,
+  'catalog-manifest': handleManifest,
   recipes: handleRecipes,
   discover: handleDiscover,
   import: handleImport,
@@ -428,8 +454,8 @@ const server = http.createServer(async (req, res) => {
   const route = resolveRoute(pathname);
 
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  res.setHeader('Access-Control-Expose-Headers', 'X-Content-Version, WWW-Authenticate');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, If-None-Match');
+  res.setHeader('Access-Control-Expose-Headers', 'X-Content-Version, X-Catalog-Revision, ETag, WWW-Authenticate');
 
   if (!route) {
     res.setHeader('Allow', 'GET, POST, OPTIONS');
@@ -464,6 +490,10 @@ server.on('error', error => {
   process.exit(1);
 });
 server.listen(port, host, () => {
+  if (process.env.MEAL_CATALOG_SYNC !== 'off') {
+    void catalog.sync();
+    setInterval(() => { void catalog.sync(); }, 6 * 60 * 60 * 1000).unref();
+  }
   const actual = server.address();
   console.log(`食谱服务已启动 http://${host}:${actual.port}${host === '127.0.0.1' || host === 'localhost' ? '（仅本机）' : '（监听 ' + host + '，局域网可访问）'}`);
 });

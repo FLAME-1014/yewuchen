@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>今日与采购 · V4.1 第二轮评审</title>
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="review.css">
+</head>
+<body class="review">
+<main id="review" data-mode="pair">
+  <header class="mast">
+    <div class="identity"><img src="assets/final-120.png" alt=""><h1>贪狼化忌</h1><span>今日与采购</span></div>
+    <span class="edition">V4.1　/　第二轮</span>
+  </header>
+  <div class="workspace">
+    <aside class="controls" aria-label="评审工具">
+      <h2>交互预览</h2>
+      <div class="views" role="group" aria-label="查看页面">
+        <button data-mode="pair" aria-pressed="true">并排</button><button data-mode="today">今日</button><button data-mode="shopping">采购</button>
+      </div>
+      <div class="tools">
+        <label for="sample">场景<select id="sample">
+          <option value="list">待买两样</option><option value="half">还差鸡蛋</option>
+          <option value="bought">已买齐</option><option value="empty">还没选菜</option>
+          <option value="dozen">手撕包菜 · 12 项</option><option value="long">两道菜 · 16 项</option>
+        </select></label>
+        <label for="width">屏宽<select id="width"><option value="360">360 px</option><option value="390">390 px</option><option value="420">420 px</option></select></label>
+      </div>
+      <div class="options">
+        <button id="night" aria-label="深色模式" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14.5A9 9 0 0 1 9.5 3.2 9 9 0 1 0 20.8 14.5Z"/></svg><span>深色</span></button>
+        <button id="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.5 9.5A8 8 0 1 1 5 16"/></svg>还原场景</button>
+      </div>
+      <div class="guide">
+        <p id="live" aria-live="polite" aria-atomic="true"></p>
+        <p id="tip">在今日勾选小葱，再到采购撤销。两屏共用同一张清单。</p>
+        <button id="bottom">查看今日待办与身体记录 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></button>
+      </div>
+      <details><summary>本轮改了什么</summary>
+        <p>菜名保留手写感，数量与单位靠右对齐。待买只画空圈，已买加勾，深浅色遵循同一规则。</p>
+        <p>采购、待办与自炊打卡可在 8 秒内撤销最近一次操作。开做前可在已买区改回待买；开做后清单只供核对，关闭步骤可稍后续做。</p>
+        <p>待办逐项显示状态，计数随打卡更新。切换场景保留各自进度；单独打开会复制当前进度，之后可独立操作。食谱、统计与外观仅预览本餐和今日的相关操作。</p>
+      </details>
+      <details><summary>原稿与资料</summary>
+        <a href="today-shopping.svg" target="_blank" rel="noopener">V4.1 双屏源稿 · SVG</a>
+        <a href="assets/original-today.png" target="_blank" rel="noopener">V4 今日 · 历史截屏</a>
+        <a href="assets/original-shopping.png" target="_blank" rel="noopener">V4 采购 · 历史截屏</a>
+        <p>旧截屏右侧不完整，仅供比较纸张风格。番茄炒蛋沿用原稿 8 项示例，图片来自 Cooking with Lei。手撕包菜图文参考 HowToCook 社区。仅供内部评审。</p>
+      </details>
+    </aside>
+    <div class="stage">
+      <article id="view-today" data-comment-target>
+        <div class="caption"><h2>今日</h2><button data-comment hidden>批注</button><a href="today.html" target="_blank" rel="noopener" aria-label="单独打开今日">单独打开 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 12.5 12.5 3.5m-8 0h8v8"/></svg></a></div>
+        <div class="phone" data-phone="today" role="region" aria-label="今日"></div>
+      </article>
+      <article id="view-shopping" data-comment-target>
+        <div class="caption"><h2>采购</h2><button data-comment hidden>批注</button><a href="shopping.html" target="_blank" rel="noopener" aria-label="单独打开采购">单独打开 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 12.5 12.5 3.5m-8 0h8v8"/></svg></a></div>
+        <div class="phone" data-phone="shopping" role="region" aria-label="采购"></div>
+      </article>
+    </div>
+  </div>
+</main>
+<script src="prototype.js"></script>
+</body>
+</html>

@@ -1,32 +1,38 @@
-# 接口契约（v1.7 · 内容版本 1.3.0）
+# 接口契约（v1.8 · 内容版本 2.0.0）
 
 面向 App 的稳定契约。字段沿用既有风格；新增字段只增不改，旧接口形状保持首轮交付时的样子。
 
 ## 固定约定
 
 - 地址：`http://127.0.0.1:<PORT>`，默认 `3001`，可离线在 App 侧打包（见文末离线包）。
-- 所有响应带 `X-Content-Version: 1.3.0`；App 可据此判断内容版本。
+- 所有响应带 `X-Content-Version: 2.0.0`；App 可据此判断内容版本。
 - `GET /recipes` 的列表字段**冻结为** `id`、`name`、`ingredients`。详情字段只出现在详情接口。
 - 路由优先级：`/recipes` → `/recipes/discover` → `/recipes/import` → `/recipes/{id}`。`discover` 与 `import` 是保留字，菜谱 ID 不允许取这两个名字（内容校验会拦）。
 - 首轮两道菜是兼容硬线，ID 与食材数量不得变：
   - `tomato-egg`：番茄 2 个、鸡蛋 2 个
   - `tomato-tofu-soup`：番茄 1 个、豆腐 1 块
 - 请求体上限按接口分：注册登录/采购清单等小接口 `16 KiB`，`POST /my/recipes` 与 `PATCH /my/recipes/{id}` `128 KiB`，照片 `5 MiB`；超限一律 `413`，客户端按对应上限控制，不需要额外更严的截断。
-- 内容共 15 道一人食，涵盖主食、蔬菜、蛋豆、肉类与汤，用时 8–25 分钟。
+- 内容共 15 道一人食，涵盖主食、蔬菜、蛋豆、肉类与汤，每道附原文与本地照片。
 - 每道菜的三个浏览/份量字段：
   | 字段 | 取值 | 含义 |
   | --- | --- | --- |
   | `difficulty` | `easy`、`medium`、`hard` | 操作难度，只用于筛选与展示 |
   | `mealSlots` | `breakfast`、`lunch`、`dinner` 组成的数组，至少 1 项 | 适合的餐次，只用于筛选与展示 |
-  | `servings` | 正整数，当前 15 道都为 `1` | 配方的**基准份数**；采购清单按 `目标份数 / 基准份数` 缩放 |
+  | `servings` | 正整数，当前为 1–3 份 | 配方的**基准份数**；采购清单按 `目标份数 / 基准份数` 缩放 |
 
 ## 接口
 
+### 手机上使用的公共目录
+
+`GET /catalog/manifest` 返回 `{schemaVersion:1,version,updatedAt,snapshotUrl}`。`updatedAt` 为 UTC ISO 时间，`version` 是快照实际字节的 SHA-256 小写十六进制。`If-None-Match` 命中当前 ETag 时返回 304。
+
+`GET /catalog/releases/<version>.json` 返回 `{schemaVersion:1,recipes,legacyRecipes}`，在架菜包含 `photoSha256` 与 `photoBytes`。每张照片从同一服务的 `/catalog/photos/<photoSha256>.jpg` 下载。快照最多 8 MiB，两个集合合计最多 300 道，单张 JPEG 最多 2 MiB，去重后的在架照片合计最多 64 MiB。客户端按快照声明的字节数和哈希验证图片，校验成功才启用整个版本。更新中遇到文件 404 时保留已有缓存并重新检查 manifest。允许撤回后在架菜为零。
+
+`X-Content-Version` 标记内置基线，`X-Catalog-Revision` 标记服务当前发布的快照。定时周期、审核配置、健康探针和运维凭据见 [README.md](README.md)。
+
 ### GET /recipes
 
-```
-200 {"recipes":[{"id":"tomato-egg","name":"番茄炒蛋","ingredients":[{"name":"番茄","quantity":2,"unit":"个"}]}]}
-```
+示例见下方完整响应。
 
 样例：`samples/00-recipes.request.json` / `samples/00-recipes.response.json`（15 道）。
 
@@ -51,16 +57,7 @@
 - 参数非法：`maxMinutes` 不是正整数 → `400 {"error":"maxMinutes 须为正整数"}`；`difficulty` 取值不认识 → `400 {"error":"difficulty 须为 easy、medium、hard 之一"}`；`mealSlot` 取值不认识 → `400 {"error":"mealSlot 须为 breakfast、lunch、dinner 之一"}`；非 GET → `405`。
 - 零结果不是错误：`200` + `count: 0` + 空数组。
 
-```
-GET /recipes/discover?ingredient=番茄&ingredient=鸡蛋
-200 {"ingredients":["番茄","鸡蛋"],"maxMinutes":null,"difficulties":[],"mealSlots":[],"count":7,"recipes":[
-     {"id":"tomato-egg","name":"番茄炒蛋","category":"炒菜","difficulty":"easy","mealSlots":["lunch","dinner"],"timeMinutes":10,
-      "matched":["番茄","鸡蛋"],"missing":[],"ready":true},
-     {"id":"steamed-egg","name":"蒸水蛋","category":"蒸菜","difficulty":"medium","mealSlots":["breakfast","dinner"],"timeMinutes":15,
-      "matched":["鸡蛋"],"missing":["小葱"],"ready":false},
-     {"id":"tomato-tofu-soup","name":"番茄豆腐汤","category":"汤","difficulty":"medium","mealSlots":["lunch","dinner"],"timeMinutes":15,
-      "matched":["番茄"],"missing":["豆腐"],"ready":false}, ...]}
-```
+示例：`samples/18-discover-full-match.response.json`。
 
 顶层 `ingredients`、`difficulties`、`mealSlots` 回显本次生效的值（空数组表示未给），方便 App 保持筛选状态。
 
@@ -68,16 +65,16 @@ GET /recipes/discover?ingredient=番茄&ingredient=鸡蛋
 
 | 文件前缀 | 场景 | 预期 |
 | --- | --- | --- |
-| `17-discover-browse` | 无食材浏览 | 15 道，只按用时、ID：`garlic-greens(8)`、`cucumber-salad(10)`、`potato-shreds(10)`、`tomato-egg(10)`…`beef-noodle(25)`，`matched`/`missing` 为空 |
-| `18-discover-full-match` | 番茄 + 鸡蛋 | `tomato-egg` 已齐（缺 0）；其余按缺数、用时、ID：`steamed-egg`（缺小葱）、`tomato-noodle`（缺面条）、`tomato-tofu-soup`（缺豆腐）、`egg-fried-rice`（缺米饭、小葱）、`shrimp-egg`（缺虾仁、小葱）、`beef-noodle`（缺面条、牛肉片、小葱） |
-| `19-discover-missing-one` | 番茄 + 豆腐 | `tomato-tofu-soup` 已齐；`tomato-egg` 缺鸡蛋、`tomato-noodle` 缺面条和鸡蛋、`tofu-braise` 缺青椒和胡萝卜、`beef-noodle` 缺面条、牛肉片、小葱 |
-| `20-discover-time-cap` | 番茄 + 鸡蛋 + `maxMinutes=10` | 只剩 `tomato-egg`，15 分钟的汤和面被排除 |
+| `17-discover-browse` | 无食材浏览 | `200`，15 道，首项为洋葱炒鸡蛋 |
+| `18-discover-full-match` | 番茄 + 鸡蛋 | `200`，6 道，首项为糖拌西红柿 |
+| `19-discover-missing-one` | 番茄 + 豆腐 | `200`，2 道，首项为糖拌西红柿 |
+| `20-discover-time-cap` | 番茄 + 鸡蛋 + `maxMinutes=10` | `200`，2 道，首项为微波炉鸡蛋羹 |
 | `21-discover-zero` | 巧克力 | `200`，`count: 0`，空数组 |
 | `22-discover-bad-max-minutes` | `maxMinutes=abc` | `400 maxMinutes 须为正整数` |
-| `23-discover-filter-easy` | `difficulty=easy` | `200`，7 道，只按用时、ID |
-| `24-discover-filter-breakfast` | `mealSlot=breakfast` | `200`，5 道（`egg-fried-rice`、`shrimp-egg`、`steamed-egg`、`tomato-noodle`、`beef-noodle`），按用时、ID |
-| `25-discover-filter-easy-dinner` | `difficulty=easy&mealSlot=dinner` | `200`，6 道；`egg-fried-rice` 只供早餐与午餐被排除 |
-| `26-discover-filter-with-terms` | 番茄 + 鸡蛋 + `mealSlot=breakfast` | `200`，5 道：先缺 1 种的 `steamed-egg`、`tomato-noodle`，再缺 2 种的 `egg-fried-rice`、`shrimp-egg`，最后 `beef-noodle` |
+| `23-discover-filter-easy` | `difficulty=easy` | `200`，8 道，首项为洋葱炒鸡蛋 |
+| `24-discover-filter-breakfast` | `mealSlot=breakfast` | `200`，3 道，首项为微波炉鸡蛋羹 |
+| `25-discover-filter-easy-dinner` | `difficulty=easy&mealSlot=dinner` | `200`，8 道，首项为洋葱炒鸡蛋 |
+| `26-discover-filter-with-terms` | 番茄 + 鸡蛋 + `mealSlot=breakfast` | `200`，2 道，首项为微波炉鸡蛋羹 |
 | `27-discover-bad-difficulty` | `difficulty=简单` | `400 difficulty 须为 easy、medium、hard 之一` |
 | `28-discover-bad-meal-slot` | `mealSlot=supper` | `400 mealSlot 须为 breakfast、lunch、dinner 之一` |
 
@@ -93,6 +90,8 @@ GET /recipes/discover?ingredient=番茄&ingredient=鸡蛋
 ```
 
 - `ingredients` 是**一份基准份数（`servings`）的用量**；要几份由 App 按 `目标份数 / servings` 换算后展示，采购清单接口也按同一比例算。
+- 在架 `recipes` 的详情含 `sourceUrl`（原文）、`imageUrl`（原始照片）、`cover`（鸿蒙 rawfile 中的 JPEG），可带 `ingredientNotes`（按原方份数的范围、适量或可选项）与 `extraIngredientNames`（未列入定量表的必需食材，参与匹配）。历史 `legacyRecipes` 可按 ID 查看或采购，不进入列表、发现。详见 `77-recipe-detail-corn-ribs`。
+- 采购返回的 `items` 只合算精确用量；所选菜有原方补充用量时，另附 `ingredientNotes: [{recipeId,name,servings,baseServings,notes}]`，文字保留基准份数。详见 `78-shopping-list-corn-ribs`。
 - 未知 ID → `404`；`/recipes/` 空 ID 仍是路由级 `404 接口不存在`；方法不符 → `405`。
 - 样例：`samples/12-recipe-detail-tomato-egg.*`、`13-recipe-detail-tomato-tofu-soup.*`、`14-recipe-detail-garlic-greens.*`、`15-recipe-detail-unknown.*`。
 
@@ -270,13 +269,14 @@ GET /recipes/discover?ingredient=番茄&ingredient=鸡蛋
 `dist/recipes.offline.json`，由 `data/recipes.json` 生成：
 
 ```
-{"contentVersion":"1.3.0","updatedAt":"2026-12-08",
+{"contentVersion":"2.0.0","updatedAt":"2026-12-11",
  "discoverRule":{"match":"…","dedupe":"…","filter":"…","sort":"…","maxMinutes":"…"},
  "filterRule":{"difficulty":"…","mealSlot":"…","combine":"…"},
  "filters":{"difficulty":["easy","medium","hard"],"mealSlots":["breakfast","lunch","dinner"]},
  "maxServings":12,
- "ingredients":["上海青","土豆",…],           // 规范食材名，已排序，供“按食材找”选择
- "recipes":[{"id","name","category","difficulty","mealSlots","servings","timeMinutes","ingredients","steps","source"}]}
+ "ingredients":[…],           // 规范食材名，已排序，供“按食材找”选择
+ "recipes":[{"id","name","category","difficulty","mealSlots","servings","timeMinutes","ingredients","steps","source","sourceUrl","imageUrl","cover",…}],
+ "legacyRecipes":[…]}
 ```
 
 App 本地按 `discoverRule`、`filterRule` 的同一套规则实现离线匹配与筛选；`ingredients` 是唯一候选词表，`filters` 是筛选按钮的取值来源，别在客户端另造词。

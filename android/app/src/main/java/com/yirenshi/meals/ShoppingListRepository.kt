@@ -20,7 +20,18 @@ data class ShoppingListRequest(
 
 data class ShoppingListItem(val name: String, val quantity: BigDecimal, val unit: String)
 
-data class ShoppingListResponse(val items: List<ShoppingListItem>)
+data class ShoppingIngredientNote(
+    val recipeId: String,
+    val name: String,
+    val servings: Int,
+    val baseServings: Int,
+    val notes: List<String>,
+)
+
+data class ShoppingListResponse(
+    val items: List<ShoppingListItem>,
+    val ingredientNotes: List<ShoppingIngredientNote> = emptyList(),
+)
 
 /** Builds a shopping list from public selections and recipes owned by the current account. */
 class ShoppingListRepository(
@@ -140,13 +151,26 @@ class ShoppingListRepository(
     }
 
     private fun parseResponse(body: String): ShoppingListResponse {
-        val rows = JSONObject(body).getJSONArray("items")
+        val value = JSONObject(body)
+        val rows = value.getJSONArray("items")
+        val notes = value.optJSONArray("ingredientNotes")
         return ShoppingListResponse(
             items = List(rows.length()) { index ->
                 val row = rows.getJSONObject(index)
                 val quantity = row.get("quantity").toString().toBigDecimal()
                 ShoppingListItem(row.getString("name"), quantity, row.getString("unit"))
             },
+            ingredientNotes = notes?.let { array -> List(array.length()) { index ->
+                val row = array.getJSONObject(index)
+                val lines = row.optJSONArray("notes")
+                ShoppingIngredientNote(
+                    recipeId = row.getString("recipeId"),
+                    name = row.getString("name"),
+                    servings = row.getInt("servings"),
+                    baseServings = row.getInt("baseServings"),
+                    notes = lines?.let { values -> List(values.length(), values::getString) }.orEmpty(),
+                )
+            } }.orEmpty(),
         )
     }
 
