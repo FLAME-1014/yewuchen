@@ -314,13 +314,17 @@ internal fun HealthStats(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodySmall,
                                 )
+                                viewModel.life.value.meals.filter { it.day == day }.forEach { meal ->
+                                    Text(meal.dishes.joinToString("、"), style = MaterialTheme.typography.bodySmall)
+                                    Text(meal.reviewSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                             TextAction("查看", { onHistory(day) })
                         }
                         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
-                if (entries.isEmpty()) {
+                if (entries.isEmpty() && meals.isEmpty()) {
                     item {
                         Text(
                             "这个时间段还没有记录。喝水、睡眠、运动与自炊数据会保存在这台设备上。",
@@ -510,7 +514,12 @@ private fun HealthDayScreen(
         }
         if (!viewModel.loadingHealth.value && viewModel.healthError.value == null) {
             if (validDay) item {
-                viewModel.life.value.meals.filter { it.day == day }.forEach { Text("自炊 · ${it.dishes.joinToString("、")}") }
+                viewModel.life.value.meals.filter { it.day == day }.forEach { meal ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("自炊 · ${meal.dishes.joinToString("、")}")
+                        Text(meal.reviewSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 plannerAgenda(viewModel.life.value, day).forEach { item ->
                     Text("${when (item.status) { "done" -> "已完成"; "skipped" -> "已跳过"; else -> "待办" }} · ${item.title}")
                 }

@@ -70,7 +70,7 @@ test('round-trips local records and current shopping work through a backup witho
     favoriteRecipeIds: ['tomato-egg'],
     cookedMeals: [{
       id: 'meal-1', day: '2026-12-09', mealSlot: 'dinner', recipeId: 'tomato-egg',
-      recipeName: '番茄炒蛋', completedAt: '2026-12-09T12:00:00.000Z',
+      recipeName: '番茄炒蛋', completedAt: '2026-12-09T12:00:00.000Z', actualMinutes: 25, rating: 4,
     }],
   }
   const shopping = {
@@ -346,6 +346,29 @@ test('keeps one stable cooked-meal record for a repeated session submission and 
   assert.throws(() => saveCookedMeal(first, {
     day: '2026-12-09', mealSlot: 'dinner', recipeId: 'tomato-noodle', recipeName: '番茄鸡蛋面', sessionId: 'session-2',
   }), /这个餐次已有记录/)
+})
+
+test('validates optional cooked-meal actual time and rating while allowing an unrated legacy record', () => {
+  const legacyMeal = {
+    id: 'old-meal', day: '2026-12-09', mealSlot: 'dinner', recipeId: 'tomato-egg', recipeName: '番茄炒蛋',
+    completedAt: '2026-12-09T12:00:00.000Z',
+  }
+  const data = { ...defaultLocalData(), cookedMeals: [legacyMeal] }
+  saveLocalData(data)
+  assert.deepEqual(loadLocalData().cookedMeals, [legacyMeal])
+
+  for (const actualMinutes of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => saveCookedMeal([], { ...legacyMeal, actualMinutes }, '2026-12-09T12:00:00.000Z'), /餐食记录内容无效/)
+  }
+  for (const rating of [0, 6, 2.5, Number.NaN]) {
+    assert.throws(() => saveCookedMeal([], { ...legacyMeal, rating }, '2026-12-09T12:00:00.000Z'), /餐食记录内容无效/)
+  }
+
+  const reviewed = saveCookedMeal([], { ...legacyMeal, actualMinutes: 37, rating: 5 }, '2026-12-09T13:00:00.000Z')
+  assert.equal(reviewed[0].actualMinutes, 37)
+  assert.equal(reviewed[0].rating, 5)
+  saveLocalData({ ...defaultLocalData(), cookedMeals: reviewed })
+  assert.deepEqual(loadLocalData().cookedMeals, reviewed)
 })
 
 test('restores a version 3 backup without losing older meal or shopping work', () => {

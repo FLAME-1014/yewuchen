@@ -1,0 +1,27 @@
+OUT C:\Users\25618\AppData\Local\Temp\v41-web-fallback-26IhUp
+STATIC http://127.0.0.1:54288 DEAD_API http://127.0.0.1:30199 LIVE_API http://127.0.0.1:54289
+CHROMIUM 159.0.8154.6
+--- PHASE A: online catalog refused, offline bundle fallback ---
+PASS online catalog refused and the offline bundle installed 15 recipes
+NOTICE {"text":"在线菜谱暂不可用，当前显示随页面提供的离线版本。","hidden":false,"insidePublicPanel":true,"insidePrivatePanel":false,"visible":true,"publicPanelHidden":false,"privatePanelHidden":true,"recipesStatusText":"","cards":15,"countLabel":"15 道","role":"status","live":"polite"}
+PASS fallback notice is visible inside the public recipes panel while 15 offline recipes stay listed
+PASS search filter narrows the offline list to 1 card
+PASS recipe detail opens from the offline list
+PASS favorite toggle works while the notice is shown
+PASS the offline list stays fully operable with the notice on screen
+LAYOUT fallback-1280-light.png {"theme":"light","width":1280,"docWidth":1280,"noticeLeft":250,"noticeRight":1030,"noticeWidth":780,"noticeHidden":false}
+LAYOUT fallback-1280-dark.png {"theme":"dark","width":1280,"docWidth":1280,"noticeLeft":250,"noticeRight":1030,"noticeWidth":780,"noticeHidden":false}
+LAYOUT fallback-420-light.png {"theme":"light","width":420,"docWidth":420,"noticeLeft":14,"noticeRight":406,"noticeWidth":392,"noticeHidden":false}
+LAYOUT fallback-420-dark.png {"theme":"dark","width":420,"docWidth":420,"noticeLeft":14,"noticeRight":406,"noticeWidth":392,"noticeHidden":false}
+LAYOUT fallback-390-light.png {"theme":"light","width":390,"docWidth":390,"noticeLeft":14,"noticeRight":376,"noticeWidth":362,"noticeHidden":false}
+LAYOUT fallback-390-dark.png {"theme":"dark","width":390,"docWidth":390,"noticeLeft":14,"noticeRight":376,"noticeWidth":362,"noticeHidden":false}
+LAYOUT fallback-360-light.png {"theme":"light","width":360,"docWidth":360,"noticeLeft":14,"noticeRight":346,"noticeWidth":332,"noticeHidden":false}
+LAYOUT fallback-360-dark.png {"theme":"dark","width":360,"docWidth":360,"noticeLeft":14,"noticeRight":346,"noticeWidth":332,"noticeHidden":false}
+PASS no horizontal overflow and the notice stays inside the viewport at 1280/420/390/360 in light and dark
+--- PHASE B: online catalog available, no fallback notice ---
+SUCCESS_CATALOG {"cards":1,"noticeHidden":true,"noticeText":"","noticeVisible":false,"recipesStatusText":""}
+PASS online catalog path shows the live recipe and no fallback notice
+PASS no page errors
+FALLBACK_RETEST_PASSED screens=9
+CLOSED browser
+CLOSED static

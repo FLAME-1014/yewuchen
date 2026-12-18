@@ -352,6 +352,14 @@ html[data-theme="dark"] .banner-warn { background: color-mix(in srgb, #ff9500 18
 .meal-log-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 4px; border-top: 1px solid var(--divider); }
 .meal-log-row:first-child { border-top: 0; }
 .meal-log-row span { color: var(--muted); }
+.meal-log-copy { min-width: 0; display: grid; gap: 3px; padding: 8px 0; }
+.meal-log-copy strong { overflow-wrap: anywhere; font-weight: 550; }
+.meal-log-copy .meal-log-review { font-size: 13px; line-height: 1.5; }
+.cook-review-hint { margin-top: 6px !important; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.cook-review-form { margin-top: 14px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
+.cook-review-form .form-actions { margin-top: 14px; }
+.cook-review-form .primary-button { min-height: 46px; }
+.cook-review-form .form-actions .text-button { min-height: 44px; }
 .life-reminder-inbox { width: min(1180px, calc(100% - 32px)); margin: 12px auto; }
 .life-reminder-inbox:not([hidden]) { display: grid; gap: 10px; padding: 16px; border: 1px solid color-mix(in srgb, var(--brand) 35%, var(--divider)); border-radius: var(--radius-md); background: var(--surface-soft); }
 .life-reminder-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
@@ -465,6 +473,14 @@ html[data-theme="dark"] .banner-warn { background: color-mix(in srgb, #ff9500 18
 .settings-back:hover { background: var(--surface-soft); }
 .settings-account-card .settings-panel { padding: 16px; }
 .settings-account-card .settings-panel + .settings-panel { border-top: 1px solid var(--divider); }
+.settings-account-card .account-security-panel { display: grid; gap: 12px; }
+.settings-account-card .account-security-panel[hidden] { display: none; }
+.settings-account-card .account-security-panel .field { margin: 0; }
+.settings-account-card .account-security-panel .field label { display: block; margin-bottom: 6px; }
+.settings-account-card .account-security-panel .input-with-button { display: flex; align-items: center; }
+.settings-account-card .account-security-panel .input-with-button input { min-width: 0; flex: 1; }
+.settings-account-card .account-security-panel .status-line { margin: 0; }
+.settings-account-card .account-security-panel .restore-consent { margin: 0; }
 .settings-feature { margin-top: 14px; padding: clamp(16px, 3.4vw, 24px); border: 1px solid var(--divider); border-radius: 16px; background: var(--surface); }
 .settings-feature > h2 { margin: 0 0 8px; font-size: 20px; }
 .reminder-settings-list { margin: 16px 0; border-top: 1px solid var(--divider); }

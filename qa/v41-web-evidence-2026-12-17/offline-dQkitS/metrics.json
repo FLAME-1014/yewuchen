@@ -1,0 +1,380 @@
+[
+  {
+    "label": "offline-fallback",
+    "theme": "light",
+    "width": 1280,
+    "height": 900,
+    "docWidth": 1280,
+    "scopeWidth": 1080,
+    "client": 1080,
+    "rect": [
+      100,
+      283,
+      1080,
+      2079
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "offline-fallback-1280-light.png"
+  },
+  {
+    "label": "recipe-detail",
+    "theme": "light",
+    "width": 1280,
+    "height": 900,
+    "docWidth": 1280,
+    "scopeWidth": 778,
+    "client": 778,
+    "rect": [
+      250,
+      863,
+      780,
+      1204
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "recipe-detail-1280-light.png"
+  },
+  {
+    "label": "recipe-detail",
+    "theme": "light",
+    "width": 1280,
+    "height": 900,
+    "docWidth": 1280,
+    "scopeWidth": 778,
+    "client": 778,
+    "rect": [
+      250,
+      773,
+      780,
+      1128
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "recipe-detail-1280-light.png"
+  },
+  {
+    "label": "shopping",
+    "theme": "light",
+    "width": 1280,
+    "height": 900,
+    "docWidth": 1280,
+    "scopeWidth": 1080,
+    "client": 1080,
+    "rect": [
+      100,
+      -670,
+      1080,
+      1570
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "shopping-1280-light.png"
+  },
+  {
+    "label": "shopping-grid",
+    "theme": "light",
+    "width": 360,
+    "height": 844,
+    "docWidth": 360,
+    "scopeWidth": 332,
+    "client": 332,
+    "rect": [
+      14,
+      114,
+      332,
+      2959
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "shopping-grid-360-light.png"
+  },
+  {
+    "label": "shopping-grid",
+    "theme": "dark",
+    "width": 360,
+    "height": 844,
+    "docWidth": 360,
+    "scopeWidth": 332,
+    "client": 332,
+    "rect": [
+      14,
+      114,
+      332,
+      2959
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "shopping-grid-360-dark.png"
+  },
+  {
+    "label": "shopping-grid",
+    "theme": "light",
+    "width": 390,
+    "height": 844,
+    "docWidth": 390,
+    "scopeWidth": 362,
+    "client": 362,
+    "rect": [
+      14,
+      114,
+      362,
+      2959
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "shopping-grid-390-light.png"
+  },
+  {
+    "label": "shopping-grid",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "docWidth": 390,
+    "scopeWidth": 362,
+    "client": 362,
+    "rect": [
+      14,
+      114,
+      362,
+      2959
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "shopping-grid-390-dark.png"
+  },
+  {
+    "label": "shopping-grid",
+    "theme": "light",
+    "width": 420,
+    "height": 844,
+    "docWidth": 420,
+    "scopeWidth": 392,
+    "client": 392,
+    "rect": [
+      14,
+      114,
+      392,
+      2987
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "shopping-grid-420-light.png"
+  },
+  {
+    "label": "shopping-grid",
+    "theme": "dark",
+    "width": 420,
+    "height": 844,
+    "docWidth": 420,
+    "scopeWidth": 392,
+    "client": 392,
+    "rect": [
+      14,
+      114,
+      392,
+      2987
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "shopping-grid-420-dark.png"
+  },
+  {
+    "label": "cook-step",
+    "theme": "dark",
+    "width": 1280,
+    "height": 900,
+    "docWidth": 1280,
+    "scopeWidth": 778,
+    "client": 778,
+    "rect": [
+      250,
+      377,
+      780,
+      435
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "cook-step-1280-dark.png"
+  },
+  {
+    "label": "cook-resumed",
+    "theme": "dark",
+    "width": 1280,
+    "height": 900,
+    "docWidth": 1280,
+    "scopeWidth": 778,
+    "client": 778,
+    "rect": [
+      250,
+      1284,
+      780,
+      435
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "cook-resumed-1280-dark.png"
+  },
+  {
+    "label": "cook-second-recipe",
+    "theme": "dark",
+    "width": 1280,
+    "height": 900,
+    "docWidth": 1280,
+    "scopeWidth": 778,
+    "client": 778,
+    "rect": [
+      250,
+      377,
+      780,
+      435
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "cook-second-recipe-1280-dark.png"
+  },
+  {
+    "label": "cook-complete",
+    "theme": "dark",
+    "width": 1280,
+    "height": 900,
+    "docWidth": 1280,
+    "scopeWidth": 778,
+    "client": 778,
+    "rect": [
+      250,
+      437,
+      780,
+      375
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "cook-complete-1280-dark.png"
+  },
+  {
+    "label": "stats-one-meal",
+    "theme": "dark",
+    "width": 1280,
+    "height": 900,
+    "docWidth": 1280,
+    "scopeWidth": 1080,
+    "client": 1080,
+    "rect": [
+      100,
+      -881,
+      1080,
+      2717
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "stats-one-meal-1280-dark.png"
+  },
+  {
+    "label": "stats-grid",
+    "theme": "light",
+    "width": 360,
+    "height": 844,
+    "docWidth": 360,
+    "scopeWidth": 332,
+    "client": 332,
+    "rect": [
+      14,
+      -670,
+      332,
+      2746
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "stats-grid-360-light.png"
+  },
+  {
+    "label": "stats-grid",
+    "theme": "dark",
+    "width": 360,
+    "height": 844,
+    "docWidth": 360,
+    "scopeWidth": 332,
+    "client": 332,
+    "rect": [
+      14,
+      -181,
+      332,
+      2746
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "stats-grid-360-dark.png"
+  },
+  {
+    "label": "stats-grid",
+    "theme": "light",
+    "width": 390,
+    "height": 844,
+    "docWidth": 390,
+    "scopeWidth": 362,
+    "client": 362,
+    "rect": [
+      14,
+      -31,
+      362,
+      2746
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "stats-grid-390-light.png"
+  },
+  {
+    "label": "stats-grid",
+    "theme": "dark",
+    "width": 390,
+    "height": 844,
+    "docWidth": 390,
+    "scopeWidth": 362,
+    "client": 362,
+    "rect": [
+      14,
+      31,
+      362,
+      2746
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "stats-grid-390-dark.png"
+  },
+  {
+    "label": "stats-grid",
+    "theme": "light",
+    "width": 420,
+    "height": 844,
+    "docWidth": 420,
+    "scopeWidth": 392,
+    "client": 392,
+    "rect": [
+      14,
+      80,
+      392,
+      2746
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "stats-grid-420-light.png"
+  },
+  {
+    "label": "stats-grid",
+    "theme": "dark",
+    "width": 420,
+    "height": 844,
+    "docWidth": 420,
+    "scopeWidth": 392,
+    "client": 392,
+    "rect": [
+      14,
+      105,
+      392,
+      2746
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "stats-grid-420-dark.png"
+  }
+]

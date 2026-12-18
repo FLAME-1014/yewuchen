@@ -4,7 +4,7 @@
  * 极简进程内限流：按 key（IP / IP+用户名）做固定窗口计数。
  *
  * 单进程部署够用，重启清零；多实例部署时每个实例各算各的，需要时换 Redis 或反代限流。
- * 只用于登录、注册这类暴力破解入口，不拦普通业务请求。
+ * 只用于登录、注册与当前口令复验这类暴力破解入口，不拦普通业务请求。
  */
 
 const buckets = new Map();
@@ -49,6 +49,17 @@ function hit(key, limit, windowMs) {
   return { allowed: true, remaining: limit - bucket.count, retryAfter: 0 };
 }
 
+/** 改密与撤销其他会话共用两个独立窗口；换 IP 或换账号均不能绕过另一侧的限制。 */
+function hitAccountSecurity(ip, userId) {
+  const byIp = hit('account-security:ip:' + ip, 5, 10 * 60 * 1000);
+  const byAccount = hit('account-security:user:' + userId, 5, 10 * 60 * 1000);
+  return {
+    allowed: byIp.allowed && byAccount.allowed,
+    remaining: Math.min(byIp.remaining, byAccount.remaining),
+    retryAfter: Math.max(byIp.retryAfter, byAccount.retryAfter),
+  };
+}
+
 /** 只读查询，不计数；用于先拒绝再写入的场景。 */
 function peek(key) {
   const bucket = buckets.get(key);
@@ -60,4 +71,4 @@ function reset() {
   buckets.clear();
 }
 
-module.exports = { hit, peek, reset };
+module.exports = { hit, hitAccountSecurity, peek, reset };

@@ -125,6 +125,8 @@ const ROUTES = [
   { path: '/auth/login', methods: ['POST'], name: 'login' },
   { path: '/auth/logout', methods: ['POST'], name: 'logout' },
   { path: '/auth/me', methods: ['GET'], name: 'me' },
+  { path: '/auth/password/change', methods: ['POST'], name: 'password-change' },
+  { path: '/auth/sessions/revoke-others', methods: ['POST'], name: 'sessions-revoke-others' },
   { path: '/my/recipes', methods: ['GET', 'POST'], name: 'my-recipes' },
 ];
 
@@ -306,6 +308,20 @@ async function handleMe(req, res) {
   return json(res, 200, { user: auth.publicUser(session.user) });
 }
 
+async function handleAccountSecurity(req, res, route) {
+  const current = requireUser(req, res);
+  if (!current) return;
+  if (limitExceeded(res, rateLimit.hitAccountSecurity(clientIp(req), current.user.id))) return;
+  const body = await readJsonBody(req, res);
+  if (body === undefined) return;
+  const args = [current.user.id, current.session.tokenHash, body?.currentPassword];
+  const result = route.name === 'password-change'
+    ? await auth.changePassword(...args, body?.newPassword)
+    : await auth.revokeOtherSessions(...args);
+  // 请求体读取与锁等待期间当前会话可能失效，仍按标准认证错误返回。
+  return json(res, result.status, result.body, result.status === 401 ? { 'WWW-Authenticate': 'Bearer' } : undefined);
+}
+
 async function handleMyRecipes(req, res) {
   const session = requireUser(req, res);
   if (!session) return;
@@ -444,6 +460,8 @@ const HANDLERS = {
   login: handleLogin,
   logout: handleLogout,
   me: handleMe,
+  'password-change': handleAccountSecurity,
+  'sessions-revoke-others': handleAccountSecurity,
   'my-recipes': handleMyRecipes,
   'my-recipe': handleMyRecipe,
   'my-photo': handleMyPhoto,
@@ -455,7 +473,7 @@ const server = http.createServer(async (req, res) => {
 
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, If-None-Match');
-  res.setHeader('Access-Control-Expose-Headers', 'X-Content-Version, X-Catalog-Revision, ETag, WWW-Authenticate');
+  res.setHeader('Access-Control-Expose-Headers', 'X-Content-Version, X-Catalog-Revision, ETag, WWW-Authenticate, Retry-After');
 
   if (!route) {
     res.setHeader('Allow', 'GET, POST, OPTIONS');

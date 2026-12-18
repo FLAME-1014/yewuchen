@@ -1,5 +1,6 @@
 package com.yirenshi.meals
 
+import android.content.Intent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -117,6 +119,12 @@ internal fun TodayScreen(
                     }
                     TextAction("查看统计", onHistory)
                 }
+                cookedMeals.filter { it.day == today }.asReversed().forEach { meal ->
+                    Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(meal.dishes.joinToString("、"), style = MaterialTheme.typography.bodyLarge)
+                        Text(meal.reviewSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 HorizontalDivider(Modifier.padding(top = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             }
             item(key = "life") { health() }
@@ -130,7 +138,7 @@ internal fun ShoppingScreen(
     publicSelections: Map<String, Int>, privateSelections: Map<String, Int>, onToggleBought: (String) -> Unit,
     onEditRecipes: () -> Unit, onSettings: () -> Unit, kitchen: @Composable () -> Unit, dirty: Boolean,
     readOnly: Boolean, currentKitchen: Kitchen?, catalog: RecipeCatalog?, privateRecipes: List<PrivateRecipe>, ingredientNotes: List<ShoppingIngredientNote>,
-    scheduledDay: String?, onScheduleMeal: (String?) -> Unit,
+    scheduledDay: String?, onScheduleMeal: (String?) -> Unit, savedBasket: Basket, today: String,
 ) {
     fun key(row: ShoppingListItem) = "${row.name.length}:${row.name}${row.unit}"
     val pending = shoppingItems.filterNot { key(it) in bought }
@@ -138,6 +146,13 @@ internal fun ShoppingScreen(
     val sources = mealSources(catalog, publicSelections, privateSelections, privateRecipes)
     var showPurchased by rememberSaveable { mutableStateOf(false) }
     val canToggle = !dirty && !loading && !readOnly
+    val pendingShareLines = if (currentKitchen == null) savedBasket.rows.mapNotNull { row ->
+        val remaining = row.quantity.toBigDecimal() - row.purchased.toBigDecimal()
+        remaining.takeIf { it.signum() > 0 }?.let { "${row.name} ${it.stripTrailingZeros().toPlainString()} ${row.unit}" }
+    } else emptyList()
+    val canSharePending = currentKitchen == null && !dirty && !loading && savedBasket.rows.isNotEmpty() &&
+        (scheduledDay == null || scheduledDay >= today) && pendingShareLines.isNotEmpty()
+    val context = LocalContext.current
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
             AppHeader("采购", when {
@@ -147,6 +162,16 @@ internal fun ShoppingScreen(
                 pending.isEmpty() -> "${purchased.size} 项已买齐"
                 else -> "已买 ${purchased.size} / ${shoppingItems.size} 项 · 还差 ${pending.size} 项"
             }, trailing = { TextAction("设置", onSettings) })
+            if (canSharePending) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextAction("分享待买", {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TITLE, "待买清单")
+                        putExtra(Intent.EXTRA_TEXT, pendingShareLines.joinToString("\n"))
+                    }
+                    context.startActivity(Intent.createChooser(send, "待买清单"))
+                })
+            }
             if (shoppingItems.isNotEmpty()) LinearProgressIndicator(
                 progress = purchased.size.toFloat() / shoppingItems.size,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(3.dp),

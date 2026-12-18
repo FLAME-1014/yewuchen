@@ -11,6 +11,9 @@ export interface PrivateRecipeShoppingSelection { recipe: PrivateRecipeRecord; s
 
 interface AuthResponse { user: AccountIdentity; token: string; expiresAt: string; }
 interface AccountAuthRequestBody { username: string; password: string; inviteCode?: string; }
+interface AccountPasswordChangeRequestBody { currentPassword: string; newPassword: string; }
+interface AccountRevokeSessionsRequestBody { currentPassword: string; }
+interface AccountSecurityResponse { ok: boolean; revokedSessions: number; }
 interface AccountRecipeImportRequestBody { url: string; }
 interface AccountPrivateShoppingSelectionBody { recipeId: string; servings: number; }
 interface AccountPublicShoppingListRequestBody { selections: RecipeSelection[]; }
@@ -257,6 +260,27 @@ export class AccountRepository {
 
   login(username: string, password: string): Promise<AccountIdentity> {
     return this.authRequest('/auth/login', username, password, 200);
+  }
+
+  private async securityRequest(path: string, body: Object): Promise<void> {
+    const raw = await this.privateText(path, http.RequestMethod.POST, body, 200);
+    let response: AccountSecurityResponse;
+    try { response = JSON.parse(raw) as AccountSecurityResponse; }
+    catch { throw new Error('账号安全操作响应格式无效'); }
+    if (!response || response.ok !== true || !Number.isSafeInteger(response.revokedSessions) || response.revokedSessions < 0) {
+      throw new Error('账号安全操作响应格式无效');
+    }
+    // The server preserves this Bearer and its expiry; keep local session and draft ownership unchanged.
+  }
+
+  changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    const body: AccountPasswordChangeRequestBody = { currentPassword: currentPassword, newPassword: newPassword };
+    return this.securityRequest('/auth/password/change', body);
+  }
+
+  revokeOtherSessions(currentPassword: string): Promise<void> {
+    const body: AccountRevokeSessionsRequestBody = { currentPassword: currentPassword };
+    return this.securityRequest('/auth/sessions/revoke-others', body);
   }
 
   async logout(): Promise<void> {

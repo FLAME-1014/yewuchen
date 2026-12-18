@@ -498,7 +498,7 @@ private fun MainNavigation(
             FeedbackBanner(notice, onDismissNotice)
             when (page) {
                 AppPage.RECIPES -> if (catalog == null) Text("随包菜谱暂时无法读取，请检查应用资源。") else RecipesScreen(
-                    recipeListState,
+                    recipeListState, today,
                     catalog, privateRecipes, privateLoading, privateError, publicSelections, privateSelections,
                     onAddPublic, onAddPrivate, onRefreshPrivate, onSignIn, onImport, onCreateRecipe,
                     onEditRecipe, onDeleteRecipe, viewModel,
@@ -534,6 +534,7 @@ private fun MainNavigation(
                     readOnly = kitchen != null || viewModel.cookingInProgress.value || viewModel.loadingHealth.value || viewModel.healthError.value != null,
                     catalog = catalog, privateRecipes = privateRecipes, ingredientNotes = if (kitchen == null) shoppingIngredientNotes else emptyList(),
                     scheduledDay = basket.scheduledDay, onScheduleMeal = viewModel::scheduleMeal,
+                    savedBasket = basket, today = today,
                 )
                 AppPage.COOKING -> CookingScreen(
                     kitchen = kitchen, catalog = catalog, busy = viewModel.cookingInProgress.value,
@@ -543,7 +544,7 @@ private fun MainNavigation(
                 )
                 AppPage.COOKED -> {
                     val meal = viewModel.completedMealId.value?.let { id -> viewModel.life.value.meals.firstOrNull { it.id == id } }
-                    MealCompletionScreen(meal, catalog) { viewModel.page.value = AppPage.TODAY }
+                    MealCompletionScreen(meal, catalog, onSaveReview = viewModel::saveMealReview) { viewModel.page.value = AppPage.TODAY }
                 }
                 AppPage.STATS -> stats()
                 else -> TodayScreen(
@@ -572,6 +573,7 @@ private fun MainNavigation(
 @Composable
 private fun RecipesScreen(
     listState: androidx.compose.foundation.lazy.LazyListState,
+    today: String,
     catalog: RecipeCatalog,
     privateRecipes: List<PrivateRecipe>,
     privateLoading: Boolean,
@@ -606,6 +608,10 @@ private fun RecipesScreen(
     var limit by rememberSaveable { mutableStateOf("") }
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     var confirmDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var recommendationId by rememberSaveable { mutableStateOf<String?>(null) }
+    var recommendationKey by rememberSaveable { mutableStateOf("") }
+    var showRecommendation by rememberSaveable { mutableStateOf(false) }
+    var showRecentCooked by rememberSaveable { mutableStateOf(false) }
     val selectedPrivateRecipe = privateRecipes.firstOrNull { it.id == selectedPrivateRecipeId }
     if (selectedPrivateRecipe != null) {
         PrivateRecipeDetailScreen(
@@ -639,6 +645,18 @@ private fun RecipesScreen(
     val featured = catalog.recipes.firstOrNull { it.id == "shredded-cabbage" && it.imageAsset != null }
         ?: catalog.recipes.firstOrNull { it.imageAsset != null }
     val listRecipes = filtered.filterNot { showFeature && it.id == featured?.id }
+    val recentCookedIds = recentlyCookedRecipeIds(viewModel.life.value.meals, catalog.recipes, today)
+    val recentIdsKey = recentCookedIds.sorted().joinToString("|")
+    val candidateIdsKey = filtered.joinToString("|") { it.id }
+    val recommendationStateKey = "$today#$candidateIdsKey#$recentIdsKey"
+    val recentCooked = recentCookedRecipes(viewModel.life.value.meals, catalog.recipes, today)
+    LaunchedEffect(recommendationStateKey) {
+        recommendationId = nextRecipeRecommendation(filtered, recentCookedIds)?.id
+        recommendationKey = recommendationStateKey
+    }
+    val recommendation = if (recommendationKey == recommendationStateKey) {
+        filtered.firstOrNull { it.id == recommendationId }
+    } else null
     LazyColumn(
         Modifier.fillMaxSize(),
         state = listState,
@@ -686,6 +704,53 @@ private fun RecipesScreen(
                 Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("all" to "全部餐次", "breakfast" to "早餐", "lunch" to "午餐", "dinner" to "晚餐").forEach { (key, label) ->
                         androidx.compose.material3.FilterChip(mealSlot == key, { mealSlot = key }, { Text(label) })
+                    }
+                }
+            }
+        }
+        if (filtered.isNotEmpty()) item(key = "recommendation-entry") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (!showRecommendation || filtered.size > 1) {
+                    TextAction(if (showRecommendation) "换一道" else "帮我选一道", {
+                        if (!showRecommendation) {
+                            recommendationId = nextRecipeRecommendation(filtered, recentCookedIds)?.id
+                        } else {
+                            recommendationId = nextRecipeRecommendation(filtered, recentCookedIds, recommendationId)?.id
+                        }
+                        recommendationKey = recommendationStateKey
+                        showRecommendation = true
+                    })
+                }
+            }
+        }
+        if (showRecommendation && recommendation != null) item(key = "recommendation-${recommendationStateKey}") {
+            ContentCard {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    RecipeCover(recommendation.id, recommendation.name, recommendation.imageAsset, Modifier.size(56.dp).clickable { onOpenPublicRecipe(recommendation.id) })
+                    Column(Modifier.weight(1f).clickable { onOpenPublicRecipe(recommendation.id) }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("这道试试", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                        Text(recommendation.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("${recommendation.minutes} 分钟 · ${recommendation.baseServings} 人份", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextAction("查看做法", { onOpenPublicRecipe(recommendation.id) })
+                }
+            }
+        }
+        if (recentCooked.isNotEmpty()) item(key = "recent-cooked") {
+            ContentCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("最近做过", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    TextAction(if (showRecentCooked) "收起" else "展开", { showRecentCooked = !showRecentCooked })
+                }
+                if (showRecentCooked) recentCooked.forEach { entry ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 40.dp).clickable { onOpenPublicRecipe(entry.recipe.id) }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(entry.recipe.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Text(entry.day.replace('-', '.'), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -1248,8 +1313,10 @@ private fun PrivateRecipeDetailScreen(
         bottomBar = {
             Column(
                 Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                // Secondary level: purchase and share stay available but never compete with the
+                // approved primary action. The G detail view has no primary purchase action.
                 if (selectedServings > 0) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         TextAction("−", { onAddPrivate(recipe.id, -1) }, modifier = Modifier.weight(1f))
@@ -1258,12 +1325,28 @@ private fun PrivateRecipeDetailScreen(
                         ShareRecipeAction(recipe, sharePhoto.value)
                     }
                 } else {
-                    PrimaryAction("加入采购", { onAddPrivate(recipe.id, 1) }, enabled = recipe.canPurchase)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { ShareRecipeAction(recipe, sharePhoto.value) }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SecondaryAction(
+                            RecipeDetailAction.PURCHASE.label,
+                            { onAddPrivate(recipe.id, 1) },
+                            Modifier.weight(1f),
+                            enabled = recipe.canPurchase,
+                        )
+                        ShareRecipeAction(recipe, sharePhoto.value)
+                    }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextAction("编辑菜谱", onEdit)
-                    TextButton(onClick = { deleteRequested = true }) { Text("删除", color = MaterialTheme.colorScheme.error) }
+                // Approved G detail footer: 删除 secondary, then 编辑菜谱 as the single primary action.
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SecondaryAction(RecipeDetailAction.DELETE.label, { deleteRequested = true })
+                    PrimaryAction(
+                        RecipeDetailAction.EDIT.label,
+                        onEdit,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         },

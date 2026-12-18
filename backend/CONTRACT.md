@@ -196,11 +196,17 @@
 | `/auth/login` | `POST` | 同上 | `200`，同上形状，新令牌 |
 | `/auth/logout` | `POST` | 无（带令牌） | `200 {"ok":true}`，当前令牌立即失效 |
 | `/auth/me` | `GET` | 无（带令牌） | `200 {"user":{"id","username","createdAt"}}` |
+| `/auth/password/change` | `POST` | `currentPassword`、`newPassword`（带当前令牌） | `200 {"ok":true,"revokedSessions":<数量>}`；保留当前令牌，撤销该账号其他会话 |
+| `/auth/sessions/revoke-others` | `POST` | `currentPassword`（带当前令牌） | `200 {"ok":true,"revokedSessions":<数量>}`；仅保留发起请求的当前会话 |
 
 - 用户名：3–32 位字母、数字、`_`、`.`、`-`，**大小写不敏感**唯一；重复注册 `409 用户名已被占用`。
 - 邀请制（内测期）：存在邀请码（文件 `data/private/invite-codes.json` 或环境变量 `MEAL_INVITE_CODES`）或设了 `MEAL_INVITE_REQUIRED=1` 时，注册必须带 `inviteCode`；缺码、错码、码已使用都回 `400 邀请码无效或已使用`。文件里的码一次性，环境变量的码可重复用；`npm run invite:new/list/revoke` 管理。
 - 注册限流：同一 IP 每小时 20 次，超出 `429 尝试过于频繁，请稍后再试` 并带 `Retry-After`；登录同一 IP+用户名 10 分钟 10 次，同样 `429`。进程内计数，重启清零。
 - 口令长度 8–128；登录失败与账号不存在都给 `401 用户名或密码不正确`，不探测用户名是否存在。
+- 改密和撤销其他会话均须再次提供当前口令；新口令长度 8–128。错误当前口令回 `403 当前密码不正确`，未认证仍回标准 `401`，避免客户端把口令错误当成会话失效清除登录。两接口按来源 IP 与账号限流，每 10 分钟最多 5 次，超限 `429` 带 `Retry-After`。
+- 修改口令以 scrypt 新盐/新哈希保存，同时撤销该账号其他有效会话；本请求 bearer 会话保留且原过期时间不变。`revokedSessions` 只表示本次撤销的有效其他会话数，不返回设备、令牌或会话标识。
+- `POST /auth/sessions/revoke-others` 复用当前口令校验并保留当前 bearer，撤销同账号所有其他有效会话；重复请求幂等，第二次 `revokedSessions` 为 0。服务端不声称识别设备，也不提供会话列表或指定设备撤销。
+- 当前契约不提供无验证渠道的忘记/重置密码，也不提供账号删除。账号删除需先冻结私有菜谱与随机照片级联、邀请码 `usedBy` 历史、服务运行方备份和删除保留期，之后才可对用户承诺清理范围。
 - 所有受保护接口都要 `Authorization: Bearer <token>`；缺头 `401 缺少会话令牌`，令牌未知或过期 `401 会话无效或已过期`（同时带 `WWW-Authenticate: Bearer`）。
 - 响应里**不会**出现盐、哈希或明文口令。
 - 样例：`45-auth-register`（带 `inviteCode`）、`46-auth-register-duplicate`、`47-auth-login`、`48-auth-login-wrong-password`、`49-auth-me`、`50-auth-me-no-token`、`51-auth-me-bad-token`、`75-auth-register-no-invite`（缺码 400）、`76-auth-register-bad-invite`（错码 400）。样例中的 `<token>`、`<username>`、`<invite-code>` 由 `npm test` 在回放前换成真实临时值。

@@ -96,3 +96,15 @@ export function retainedBoughtKeys(previous: ShoppingState, nextItems: Ingredien
 export function shoppingItemKey(item: Ingredient): string {
   return itemKey(item)
 }
+
+export function pendingListText(state: ShoppingState, additionalItems: Ingredient[] = []): string {
+  if (state.dirty) return ''
+  const items = [...state.items]
+  for (const item of additionalItems) {
+    if (!items.some(existing => itemKey(existing) === itemKey(item))) items.push(item)
+  }
+  const lines = items
+    .filter(item => !state.boughtKeys.includes(itemKey(item)))
+    .map(item => `${item.name} ${item.quantity} ${item.unit}`)
+  return lines.length ? ['待买清单', ...lines].join('\n') : ''
+}

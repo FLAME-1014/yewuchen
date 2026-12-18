@@ -22,6 +22,33 @@ export function accountFieldError(name: string, password: string, confirm: strin
   return undefined;
 }
 
+export function accountSecurityFieldError(currentPassword: string, newPassword: string, confirm: string,
+  changePassword: boolean): AccountFailure | undefined {
+  if (currentPassword.length < 8 || currentPassword.length > 128) {
+    return { field: 'currentPassword', message: '当前密码需为 8–128 位' };
+  }
+  if (changePassword && (newPassword.length < 8 || newPassword.length > 128)) {
+    return { field: 'newPassword', message: '新密码需为 8–128 位' };
+  }
+  if (changePassword && confirm !== newPassword) {
+    return { field: 'confirm', message: '两次输入的新密码不一致' };
+  }
+  return undefined;
+}
+
+export function accountSecurityFailure(raw: string): AccountFailure {
+  if (raw.includes('HTTP 403') || raw.includes('当前密码不正确')) {
+    return { field: 'currentPassword', message: '当前密码不正确，请重新输入。' };
+  }
+  if (raw.includes('新密码') || raw.includes('新口令')) {
+    return { field: 'newPassword', message: '新密码需为 8–128 位。' };
+  }
+  if (/timeout|timed out|connect|resolve|network|23000|网络|连接/i.test(raw)) {
+    return { field: '', message: '连不上服务，请检查网络后重试。' };
+  }
+  return accountFailure(raw);
+}
+
 // Keep arbitrary HTTP bodies and network diagnostics out of the form.
 export function accountFailure(raw: string): AccountFailure {
   if (raw.includes('HTTP 429') || raw.includes('尝试过于频繁')) {

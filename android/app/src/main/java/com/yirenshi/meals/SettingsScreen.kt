@@ -246,6 +246,7 @@ private fun AccountSettingsScreen(
     onOpenRecipes: () -> Unit,
 ) {
     val user = viewModel.authUser.value
+    var securityAction by remember(user?.id, viewModel.serviceAddress.value) { mutableStateOf<AccountSecurityAction?>(null) }
     val expiry = viewModel.authExpiresAt.value?.let { raw ->
         runCatching {
             DateTimeFormatter.ofPattern("yyyy-MM-dd")
@@ -276,11 +277,38 @@ private fun AccountSettingsScreen(
                     Text("健康记录、每日目标和生活计划只保存在本机。登录只同步个人菜谱与照片。",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (!viewModel.sessionAuthenticated.value) TextAction("重新登录", onSignIn)
-                    PrimaryAction(if (viewModel.logoutInProgress.value) "正在退出…" else "退出登录", onLogout, enabled = !viewModel.logoutInProgress.value)
+                    PrimaryAction(if (viewModel.logoutInProgress.value) "正在退出…" else "退出登录", onLogout,
+                        enabled = !viewModel.logoutInProgress.value && !viewModel.accountSecurityInProgress.value)
                 }
-                SecondaryAction("我的菜谱", onOpenRecipes, enabled = !viewModel.logoutInProgress.value)
+                SecondaryAction("我的菜谱", onOpenRecipes, enabled = !viewModel.logoutInProgress.value && !viewModel.accountSecurityInProgress.value)
             }
         }
+        if (user != null && viewModel.sessionAuthenticated.value) {
+            item { SettingsListSection("账号安全") {
+                Column {
+                    SettingsAction("修改密码", "重新验证当前密码；其他已登录端将失效", enabled = !viewModel.logoutInProgress.value && !viewModel.accountSecurityInProgress.value) {
+                        viewModel.accountSecurityNotice.value = null
+                        securityAction = AccountSecurityAction.CHANGE_PASSWORD
+                    }
+                    SettingsDivider()
+                    SettingsAction("退出其他会话", "退出其他登录会话，本机保持登录", enabled = !viewModel.logoutInProgress.value && !viewModel.accountSecurityInProgress.value) {
+                        viewModel.accountSecurityNotice.value = null
+                        securityAction = AccountSecurityAction.REVOKE_OTHER_SESSIONS
+                    }
+                }
+            } }
+        }
+    }
+    securityAction?.takeIf { viewModel.sessionAuthenticated.value }?.let { action ->
+        AccountSecurityDialog(
+            action = action, loading = viewModel.accountSecurityInProgress.value,
+            notice = viewModel.accountSecurityNotice.value,
+            onDismissNotice = { viewModel.accountSecurityNotice.value = null },
+            onDismiss = { securityAction = null; viewModel.accountSecurityNotice.value = null },
+            onSubmit = { current, next, confirmation ->
+                viewModel.submitAccountSecurity(action, current, next, confirmation) { securityAction = null }
+            },
+        )
     }
 }
 

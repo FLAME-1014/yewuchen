@@ -92,8 +92,7 @@ private fun checksum(goals: DailyGoals, entries: JSONArray?): String {
 }
 
 internal fun encodeBackup(data: HealthData, reminderRules: String? = null): String {
-    data.validateAll()
-    val payload = journalJson.encodeToString(HealthData.serializer(), data)
+    val payload = encodeJournalPayload(data)
     val envelope = JSONObject().put("format", FORMAT).put("payload", payload)
     if (reminderRules == null) envelope.put("version", 3).put("checksum", digest(payload))
     else {
@@ -107,6 +106,14 @@ internal fun encodeBackup(data: HealthData, reminderRules: String? = null): Stri
 
 private fun digest(text: String) = Base64.encodeToString(MessageDigest.getInstance("SHA-256")
     .digest(text.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
+
+internal fun encodeJournalPayload(data: HealthData): String {
+    data.validateAll()
+    return journalJson.encodeToString(HealthData.serializer(), data)
+}
+
+internal fun decodeJournalPayload(payload: String): HealthData =
+    journalJson.decodeFromString(HealthData.serializer(), payload).also(HealthData::validateAll)
 
 internal fun HealthData.validateAll() {
     goals.validate()
@@ -130,8 +137,7 @@ internal fun decodeBackup(raw: String): HealthBackup {
         val reminders = if (version == 4) root.text("reminders") else null
         require(digest(if (reminders == null) payload else "$payload\n$reminders") == root.text("checksum")) { "备份校验失败" }
         reminders?.let(ReminderEngine::validateBackup)
-        val data = journalJson.decodeFromString(HealthData.serializer(), payload)
-        data.validateAll()
+        val data = decodeJournalPayload(payload)
         return HealthBackup(data.goals, data.entries, data.life, reminders)
     }
     val fields = root.getJSONObject("goals")

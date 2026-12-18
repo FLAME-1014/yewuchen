@@ -443,6 +443,46 @@ export async function currentAccount(): Promise<AccountUser> {
   return user
 }
 
+function parseSessionRevocationResult(value: unknown): number {
+  if (!isRecord(value) || value.ok !== true || !Number.isSafeInteger(value.revokedSessions) ||
+    (value.revokedSessions as number) < 0) {
+    throw new Error('后端返回的会话操作结果格式有误。')
+  }
+  return value.revokedSessions as number
+}
+
+function validateAccountPassword(password: string): void {
+  if (password.length < 8 || password.length > 128) throw new Error('密码长度须为 8 至 128 位。')
+}
+
+async function currentPasswordRequest(path: string, currentPassword: string, newPassword?: string): Promise<number> {
+  validateAccountPassword(currentPassword)
+  if (newPassword !== undefined) validateAccountPassword(newPassword)
+  const session = currentSession()
+  if (!session) throw new Error('请先登录账号。')
+  const response = await requestJson(path, {
+    method: 'POST',
+    authenticated: true,
+    token: session.token,
+    baseUrl: session.apiBaseUrl,
+    json: { currentPassword, ...(newPassword !== undefined ? { newPassword } : {}) },
+  })
+  const revokedSessions = parseSessionRevocationResult(response)
+  const current = currentSession()
+  if (!current || current.token !== session.token || current.apiBaseUrl !== session.apiBaseUrl) {
+    throw new Error('账号已切换，请重新读取账号信息。')
+  }
+  return revokedSessions
+}
+
+export async function changeAccountPassword(currentPassword: string, newPassword: string): Promise<number> {
+  return currentPasswordRequest('/auth/password/change', currentPassword, newPassword)
+}
+
+export async function revokeOtherAccountSessions(currentPassword: string): Promise<number> {
+  return currentPasswordRequest('/auth/sessions/revoke-others', currentPassword)
+}
+
 export async function logoutAccount(): Promise<void> {
   const session = currentSession()
   invalidateAuthAttempts()

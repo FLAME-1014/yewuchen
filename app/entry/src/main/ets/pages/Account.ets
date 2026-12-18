@@ -1,6 +1,6 @@
 import { ColorMetrics, FrameCallback, LengthMetrics } from '@kit.ArkUI';
 import { accountRepository } from '../data/AccountService';
-import { accountFieldError, accountFailure, AccountFailure } from '../data/AccountAuth';
+import { accountFieldError, accountFailure, accountSecurityFieldError, accountSecurityFailure, AccountFailure } from '../data/AccountAuth';
 
 interface AccountRoute { from?: string; }
 
@@ -29,9 +29,14 @@ struct Account {
   @State username: string = '';
   @State password: string = '';
   @State confirm: string = '';
+  @State currentPassword: string = '';
+  @State newPassword: string = '';
+  @State securityAction: string = '';
+  @State securitySuccess: boolean = false;
   @State invite: string = '';
   @State showPassword: boolean = false;
   @State showConfirm: boolean = false;
+  @State showCurrent: boolean = false;
   @State notice: string = '';
   @State expired: boolean = false;
   @State focusKey: string = '';
@@ -58,22 +63,34 @@ struct Account {
   onPageHide(): void {
     this.statusRevision++;
     this.clearSecrets();
+    this.securityAction = '';
   }
 
-  onBackPress(): boolean { return this.busy; }
+  onBackPress(): boolean {
+    if (this.busy) { return true; }
+    if (this.securityAction) { this.closeSecurity(); return true; }
+    return false;
+  }
 
-  private applySession(): boolean {
+  private applySession(clearFeedback: boolean = true): boolean {
     const state = accountRepository.sessionState();
     const expiry = state.expiresAt ?? '';
     const active = state.phase === 'signed-in' && Date.parse(expiry) > Date.now();
     this.signedName = active ? (state.user?.username ?? '') : '';
     this.signedExpiry = active ? this.formatDate(expiry) : '';
     if (active) {
-      this.clearError();
-    } else if (state.phase === 'signed-in' || state.message?.includes('已过期')) {
-      this.register = false;
-      this.expired = true;
-      this.notice = '登录状态已过期，请重新登录。';
+      if (clearFeedback) { this.clearError(); }
+    } else {
+      if (this.securityAction) {
+        this.clearSecrets();
+        this.clearError();
+        this.securityAction = '';
+      }
+      if (state.phase === 'signed-in' || state.message?.includes('已过期')) {
+        this.register = false;
+        this.expired = true;
+        this.notice = '登录状态已过期，请重新登录。';
+      }
     }
     return active;
   }
@@ -83,9 +100,9 @@ struct Account {
     this.serviceStatus = '检查中';
     try {
       await accountRepository.refreshIdentity();
-      if (revision === this.statusRevision && this.applySession()) { this.serviceStatus = '已连接'; }
+      if (revision === this.statusRevision && this.applySession(false)) { this.serviceStatus = '已连接'; }
     } catch {
-      if (revision === this.statusRevision && this.applySession()) { this.serviceStatus = '暂时无法连接'; }
+      if (revision === this.statusRevision && this.applySession(false)) { this.serviceStatus = '暂时无法连接'; }
     }
   }
 
@@ -97,6 +114,7 @@ struct Account {
   }
 
   private titleText(): string {
+    if (this.signedName && this.securityAction) { return this.securityAction === 'password' ? '修改密码' : '退出其他会话'; }
     return this.signedName ? '账号' : this.register ? '创建账号' : '登录';
   }
 
@@ -110,14 +128,18 @@ struct Account {
     this.notice = '';
     this.invalidKey = '';
     this.invalidText = '';
+    this.securitySuccess = false;
   }
 
   private clearSecrets(): void {
     this.password = '';
     this.confirm = '';
+    this.currentPassword = '';
+    this.newPassword = '';
     this.invite = '';
     this.showPassword = false;
     this.showConfirm = false;
+    this.showCurrent = false;
   }
 
   private focusField(key: string): void {
@@ -143,6 +165,7 @@ struct Account {
   }
 
   private returnToSource(): void {
+    if (this.securityAction) { this.closeSecurity(); return; }
     this.clearSecrets();
     this.getUIContext().getRouter().back();
   }
@@ -150,16 +173,96 @@ struct Account {
   private fieldValue(key: string): string {
     if (key === 'username') { return this.username; }
     if (key === 'password') { return this.password; }
+    if (key === 'currentPassword') { return this.currentPassword; }
+    if (key === 'newPassword') { return this.newPassword; }
     return key === 'confirm' ? this.confirm : this.invite;
   }
 
   private edit(key: string, value: string): void {
     if (key === 'username') { this.username = value; }
     if (key === 'password') { this.password = value; }
+    if (key === 'currentPassword') { this.currentPassword = value; }
+    if (key === 'newPassword') { this.newPassword = value; }
     if (key === 'confirm') { this.confirm = value; }
     if (key === 'invite') { this.invite = value; }
     if (!this.expired && (!this.invalidKey || this.invalidKey === key ||
-      (this.invalidKey === 'confirm' && key === 'password'))) { this.clearError(); }
+      (this.invalidKey === 'confirm' && (key === 'password' || key === 'newPassword')))) { this.clearError(); }
+  }
+
+  private passwordVisible(key: string): boolean {
+    if (key === 'currentPassword') { return this.showCurrent; }
+    return key === 'confirm' ? this.showConfirm : this.showPassword;
+  }
+
+  private togglePassword(key: string): void {
+    if (key === 'currentPassword') { this.showCurrent = !this.showCurrent; }
+    else if (key === 'confirm') { this.showConfirm = !this.showConfirm; }
+    else { this.showPassword = !this.showPassword; }
+  }
+
+  private openSecurity(action: string): void {
+    if (this.busy || !this.applySession()) { return; }
+    this.clearSecrets();
+    this.securityAction = action;
+    this.scroll.scrollEdge(Edge.Top);
+    this.focusField('currentPassword');
+  }
+
+  private closeSecurity(): void {
+    if (this.busy) { return; }
+    this.getUIContext().getFocusController().clearFocus();
+    this.clearSecrets();
+    this.clearError();
+    this.securityAction = '';
+    this.scroll.scrollEdge(Edge.Top);
+  }
+
+  private async submitSecurity(): Promise<void> {
+    if (this.busy || !this.securityAction) { return; }
+    this.clearError();
+    if (!this.applySession(false)) {
+      this.clearSecrets();
+      this.securityAction = '';
+      return;
+    }
+    const changePassword = this.securityAction === 'password';
+    const invalid = accountSecurityFieldError(this.currentPassword, this.newPassword, this.confirm, changePassword);
+    if (invalid) {
+      this.invalidKey = invalid.field;
+      this.invalidText = invalid.message;
+      this.focusField(invalid.field);
+      return;
+    }
+    this.getUIContext().getFocusController().clearFocus();
+    this.busy = true;
+    this.showCurrent = false;
+    this.showPassword = false;
+    this.showConfirm = false;
+    try {
+      if (changePassword) { await accountRepository.changePassword(this.currentPassword, this.newPassword); }
+      else { await accountRepository.revokeOtherSessions(this.currentPassword); }
+      this.clearSecrets();
+      this.securityAction = '';
+      if (this.applySession()) {
+        this.securitySuccess = true;
+        this.notice = changePassword ? '密码已修改，其他端需要重新登录。本机保持登录。' : '其他会话已退出，其他端需要重新登录。本机保持登录。';
+      }
+    } catch (error) {
+      if (!this.applySession(false)) {
+        this.clearSecrets();
+        this.securityAction = '';
+      } else {
+        const failure = accountSecurityFailure(error instanceof Error ? error.message : '');
+        this.invalidKey = failure.field;
+        this.invalidText = failure.message;
+        this.notice = failure.field ? '' : failure.message;
+        if (failure.field === 'currentPassword') { this.currentPassword = ''; }
+      }
+    } finally {
+      this.busy = false;
+    }
+    if (this.invalidKey) { this.focusField(this.invalidKey); }
+    else { this.scroll.scrollEdge(Edge.Top); }
   }
 
   private async submit(): Promise<void> {
@@ -221,6 +324,10 @@ struct Account {
   }
 
   private nextField(key: string): string {
+    if (this.securityAction) {
+      if (key === 'currentPassword' && this.securityAction === 'password') { return 'newPassword'; }
+      return key === 'newPassword' ? 'confirm' : '';
+    }
     if (key === 'username') { return 'password'; }
     if (this.register && key === 'password') { return 'confirm'; }
     if (this.register && key === 'confirm') { return 'invite'; }
@@ -235,9 +342,9 @@ struct Account {
         TextInput({ text: this.fieldValue(key), placeholder: placeholder })
           .id('auth-' + key)
           .type(password ? InputType.Password : InputType.Normal)
-          .showPassword(password && (key === 'password' ? this.showPassword : this.showConfirm))
+          .showPassword(password && this.passwordVisible(key))
           .showPasswordIcon(false)
-          .enableAutoFill(key !== 'invite')
+          .enableAutoFill(key !== 'invite' && !this.securityAction)
           .accessibilityText(this.invalidKey === key ? `${label}，${this.invalidText}` : label)
           .maxLength(key === 'username' ? 32 : key === 'invite' ? 80 : 128)
           .height(50).layoutWeight(1).fontSize(16).fontColor($r('app.color.v4_ink'))
@@ -247,19 +354,17 @@ struct Account {
           .onSubmit((): void => {
             const next = this.nextField(key);
             if (next) { this.focusField(next); }
+            else if (this.securityAction) { this.submitSecurity(); }
             else { this.submit(); }
           })
           .onChange((value: string): void => { this.edit(key, value); })
           .onFocus((): void => { this.focusKey = key; })
           .onBlur((): void => { if (this.focusKey === key) { this.focusKey = ''; } })
         if (password) {
-          Button((key === 'password' ? this.showPassword : this.showConfirm) ? '隐藏' : '显示', { type: ButtonType.Normal })
+          Button(this.passwordVisible(key) ? '隐藏' : '显示', { type: ButtonType.Normal })
             .accountControl().fontSize(13).padding({ left: 8, right: 8 })
-            .accessibilityText((key === 'password' ? this.showPassword : this.showConfirm) ? `隐藏${label}` : `显示${label}`)
-            .onClick((): void => {
-              if (key === 'password') { this.showPassword = !this.showPassword; }
-              else { this.showConfirm = !this.showConfirm; }
-            })
+            .accessibilityText(this.passwordVisible(key) ? `隐藏${label}` : `显示${label}`)
+            .onClick((): void => { this.togglePassword(key); })
         }
       }
       .width('100%').constraintSize({ minHeight: 52 }).borderRadius(10).enabled(!this.busy)
@@ -278,9 +383,9 @@ struct Account {
   banner() {
     if (this.notice.length > 0) {
       Text(this.notice).fontSize(14).lineHeight(21)
-        .fontColor(this.expired ? $r('app.color.v4_ink') : $r('app.color.v4_warning'))
+        .fontColor(this.securitySuccess ? $r('app.color.v4_accent') : this.expired ? $r('app.color.v4_ink') : $r('app.color.v4_warning'))
         .width('100%').padding(12).borderRadius(10)
-        .backgroundColor(this.expired ? $r('app.color.v4_tint') : $r('app.color.v4_warm'))
+        .backgroundColor(this.expired || this.securitySuccess ? $r('app.color.v4_tint') : $r('app.color.v4_warm'))
     }
   }
 
@@ -334,6 +439,34 @@ struct Account {
   }
 
   @Builder
+  securityForm() {
+    Column({ space: 16 }) {
+      Text(this.securityAction === 'password' ? '修改后，其他端需要使用新密码重新登录。本机保持登录。' :
+        '确认后，其他端需要重新登录。本机保持登录。')
+        .fontSize(15).lineHeight(24).fontColor($r('app.color.v4_ink')).width('100%')
+      this.banner()
+      this.field('currentPassword', '当前密码', '输入当前密码', '为保护账号，需要再次验证当前密码', true)
+      if (this.securityAction === 'password') {
+        this.field('newPassword', '新密码', '8–128 位', '8–128 位，区分大小写', true)
+        this.field('confirm', '确认新密码', '再次输入新密码', '需与上面的新密码一致', true)
+      }
+      Button({ type: ButtonType.Normal }) {
+        Row({ space: 9 }) {
+          if (this.busy) { LoadingProgress().width(18).height(18).color($r('app.color.v4_on_primary')) }
+          Text(this.busy ? '正在处理…' : this.securityAction === 'password' ? '确认修改密码' : '确认退出其他会话')
+            .fontSize(17).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_on_primary'))
+        }.width('100%').justifyContent(FlexAlign.Center)
+      }
+      .accountControl().width('100%').constraintSize({ minHeight: 50 }).borderRadius(12).backgroundColor($r('app.color.v4_primary'))
+      .enabled(!this.busy).opacity(this.busy ? 0.78 : 1)
+      .onClick((): void => { this.submitSecurity(); })
+      Button('取消，返回账号', { type: ButtonType.Normal }).accountControl().width('100%')
+        .fontColor($r('app.color.v4_muted')).enabled(!this.busy)
+        .onClick((): void => { this.closeSecurity(); })
+    }.width('100%').alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
   accountRow(title: string, detail: string, value: string, section: string) {
     Button({ type: ButtonType.Normal }) {
       Row({ space: 12 }) {
@@ -347,7 +480,11 @@ struct Account {
     }
     .accountControl().width('100%').padding({ left: 0, right: 0 }).borderRadius(0)
     .border({ width: { bottom: 1 }, color: $r('app.color.v4_rule') })
-    .onClick((): void => { this.openSettings(section); })
+    .enabled(!this.busy)
+    .onClick((): void => {
+      if (section === 'password' || section === 'sessions') { this.openSecurity(section); }
+      else { this.openSettings(section); }
+    })
   }
 
   @Builder
@@ -362,6 +499,12 @@ struct Account {
         .width('100%').constraintSize({ minHeight: 56 }).margin({ top: 16 })
       this.accountRow('我的菜谱', '管理个人菜谱与照片', '进入', 'recipes')
       this.accountRow('服务状态', '查看同步服务地址', this.serviceStatus, 'sync')
+      Row() { Text('账号安全').fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_ink')) }
+        .width('100%').constraintSize({ minHeight: 56 }).margin({ top: 16 })
+      Text('以下操作会让其他端重新登录，本机保持登录。')
+        .fontSize(14).lineHeight(23).fontColor($r('app.color.v4_muted')).width('100%')
+      this.accountRow('修改密码', '验证当前密码，并退出其他会话', '修改', 'password')
+      this.accountRow('退出其他会话', '验证当前密码，保留本机会话', '继续', 'sessions')
       this.banner()
       Text('饮水、睡眠、运动、计划、短记及提醒仍保存在本机，不随账号同步。')
         .fontSize(14).lineHeight(23).fontColor($r('app.color.v4_muted')).width('100%').margin({ top: 18 })
@@ -383,7 +526,8 @@ struct Account {
       }.width('100%').constraintSize({ minHeight: 56, maxWidth: 480 }).padding({ left: 10, right: 20 })
       Scroll(this.scroll) {
         Column() {
-          if (this.signedName) { this.signedPanel() }
+          if (this.signedName && this.securityAction) { this.securityForm() }
+          else if (this.signedName) { this.signedPanel() }
           else { this.authForm() }
         }.width('100%').constraintSize({ maxWidth: 480 }).padding({ left: 20, right: 20, top: 8, bottom: 28 })
       }

@@ -6,13 +6,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import java.math.RoundingMode
 
 @Composable
@@ -153,8 +158,12 @@ internal fun CookingScreen(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun MealCompletionScreen(meal: CookedMeal?, catalog: RecipeCatalog?, onToday: () -> Unit) {
+internal fun MealCompletionScreen(
+    meal: CookedMeal?, catalog: RecipeCatalog?,
+    onSaveReview: suspend (CookedMeal, String, Int?) -> Boolean, onToday: () -> Unit,
+) {
     if (meal == null) {
         Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("这餐已记录", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
@@ -164,15 +173,65 @@ internal fun MealCompletionScreen(meal: CookedMeal?, catalog: RecipeCatalog?, on
     }
     val first = meal.dishes.firstOrNull().orEmpty()
     val recipe = catalog?.let { (it.recipes + it.legacyRecipes).distinctBy { item -> item.id }.find { item -> item.name == first } }
-    Column(Modifier.fillMaxSize()) {
-        TextAction("返回今日", onToday, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
+    var minutes by rememberSaveable(meal.id, meal.actualMinutes) { mutableStateOf(meal.actualMinutes?.toString().orEmpty()) }
+    var rating by rememberSaveable(meal.id, meal.rating) { mutableStateOf(meal.rating) }
+    var saving by remember(meal.id) { mutableStateOf(false) }
+    var saveError by remember(meal.id) { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val parsedMinutes = runCatching { mealReviewMinutes(minutes) }
+    val changed = parsedMinutes.getOrNull() != meal.actualMinutes || rating != meal.rating
+    Column(Modifier.fillMaxSize().imePadding()) {
+        TextAction("返回今日", onToday, enabled = !saving, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { RecipeCover(recipe?.id ?: first, first, recipe?.imageAsset, Modifier.fillMaxWidth().height(256.dp)) }
             item { Text("这餐做好了", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold) }
             item { Text(meal.day + " · 自炊已记录", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(meal.dishes, key = { "cooked-" + it }) { dish -> Text(dish, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium) }
             item { Text("完成 " + meal.dishes.size + " 道菜，本餐记录 1 次。", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text("这餐回顾 · 选填", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text(meal.reviewSummary, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = minutes, onValueChange = { minutes = it; saveError = null },
+                        modifier = Modifier.fillMaxWidth(), enabled = !saving,
+                        label = { Text("实际用时（分钟）") }, placeholder = { Text("未记录") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true,
+                        isError = parsedMinutes.isFailure,
+                        supportingText = { Text(if (parsedMinutes.isFailure) "请输入正整数分钟，或留空不记录" else "可留空；只记录你实际填写的用时") },
+                    )
+                    Text("口味评分", style = MaterialTheme.typography.titleMedium)
+                    androidx.compose.foundation.layout.FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        (1..5).forEach { score ->
+                            FilterChip(
+                                selected = rating == score, onClick = { rating = if (rating == score) null else score; saveError = null },
+                                label = { Text("$score 分") }, enabled = !saving, modifier = Modifier.heightIn(min = 48.dp),
+                            )
+                        }
+                    }
+                    TextAction(if (rating == null) "不评分 · 未记录" else "不评分", { rating = null; saveError = null }, enabled = !saving)
+                    saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    PrimaryAction(
+                        if (saving) "正在保存…" else "保存回顾",
+                        onClick = {
+                            saving = true
+                            saveError = null
+                            scope.launch {
+                                try {
+                                    if (!onSaveReview(meal, minutes, rating)) saveError = "回顾未保存，请检查本机存储后重试"
+                                } finally { saving = false }
+                            }
+                        },
+                        enabled = !saving && parsedMinutes.isSuccess && changed,
+                    )
+                }
+            }
         }
-        PrimaryAction("回到今日", onToday, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+        SecondaryAction("回到今日", onToday, enabled = !saving, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp))
     }
 }

@@ -10,7 +10,7 @@ Object.defineProperty(globalThis, 'localStorage', {
   },
 })
 
-const { emptyShoppingState, loadShoppingState, retainedBoughtKeys, saveShoppingState } =
+const { emptyShoppingState, loadShoppingState, pendingListText, retainedBoughtKeys, saveShoppingState } =
   await import('../src/shopping-state.ts')
 
 test.beforeEach(() => storage.clear())
@@ -52,4 +52,18 @@ test('does not return a malformed record or a bought key for an absent ingredien
     boughtKeys: ['["鸡蛋","个"]'],
   }), /采购清单本地资料无效/)
   assert.deepEqual(loadShoppingState('alice'), emptyShoppingState())
+})
+
+test('shares only pending quantities, excludes bought items, and blocks stale lists', () => {
+  const state = {
+    ...emptyShoppingState(),
+    items: [
+      { name: '番茄', quantity: 3, unit: '个' },
+      { name: '鸡蛋', quantity: 2, unit: '个' },
+    ],
+    boughtKeys: ['["番茄","个"]'],
+  }
+  assert.equal(pendingListText(state), '待买清单\n鸡蛋 2 个')
+  assert.equal(pendingListText({ ...state, dirty: true }), '')
+  assert.equal(pendingListText({ ...state, boughtKeys: ['["番茄","个"]', '["鸡蛋","个"]'] }), '')
 })

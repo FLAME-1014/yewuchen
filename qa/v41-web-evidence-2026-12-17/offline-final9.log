@@ -1,0 +1,53 @@
+OUT C:\Users\25618\AppData\Local\Temp\V41-WEB-02-vcbb5pfx.vh1\offline-dQkitS
+STATIC http://127.0.0.1:54112
+CHROMIUM 159.0.8154.6
+PASS Backend unavailable, production offline bundle loaded 15 recipes, anonymous
+NOTICE {"text":"在线菜谱暂不可用，当前显示随页面提供的离线版本。","hidden":false,"privatePanelHidden":true,"publicPanelHidden":false,"hasCards":15}
+SHOPPING_ITEMS [["鸡蛋","4 个"],["水","200 毫升"],["盐","5 克"],["洋葱","50 克"],["食用油","50 毫升"],["葱","0.5 根"],["料酒","2 毫升"]]
+FOCUS #shopping-bought-items input
+PASS selections + one bought ingredient survive reload
+PASS cooking persisted at step 2/7 before interruption
+PASS reopened static origin resumes same meal at step 2/7
+SECOND DISH PROGRESS 微波炉鸡蛋羹、洋葱炒鸡蛋 · 整餐第 5 / 7 步 · 洋葱炒鸡蛋第 1 步
+PASS completion page reload retains one pending session before meal record
+PASS back navigation and reload preserve exactly one dinner
+PASS isolated Backend received only expected catalog manifest failures 4
+ERROR AssertionError Expected values to be strictly deep-equal:
++ actual - expected
+
++ [
++   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document.",
++   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
++ ]
+- []
+
+route #stats focus
+CLOSED browser
+CLOSED static
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
++ [
++   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document.",
++   "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
++ ]
+- []
+
+    at run (file:///C:/Users/25618/AppData/Local/Temp/V41-WEB-02-vcbb5pfx.vh1/core.mjs:96:10)
+    at async file:///C:/Users/25618/AppData/Local/Temp/V41-WEB-02-vcbb5pfx.vh1/offline.mjs:2:1 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [
+    "Failed to read the 'localStorage' property from 'Window': Access is denied for this document.",
+    "Failed to read the 'localStorage' property from 'Window': Access is denied for this document."
+  ],
+  expected: [],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.15.0

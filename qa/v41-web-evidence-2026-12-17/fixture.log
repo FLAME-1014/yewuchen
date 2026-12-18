@@ -1,0 +1,12 @@
+PASS selecting and cancelling a photo neither uploads nor discards text
+PASS applying a photo remains a draft until recipe save; discard has no writes
+PASS failed photo upload preserves drafts and retries the same created recipe
+PASS photo removal is staged and only committed by recipe save
+PASS import parses without saving, edit has discard confirmation, and confirm saves once
+PASS session expiration preserves editor draft and same-account sign-in resumes it
+PASS locally expired sessions retain drafts as API-expired sessions do
+PASS changing account never sends the original account draft to the new account
+PASS 360/390/420 and dark photo pages have no horizontal overflow or page errors
+PASS cancelling personal-recipe login cannot send a later settings registration to recipes
+VISUAL_SCREENSHOTS C:\Users\25618\AppData\Local\Temp\V41-WEB-02-vcbb5pfx.vh1\web-fg-visual-81UW0o
+ISOLATED_BROWSER_CHECKS_PASSED API calls=21

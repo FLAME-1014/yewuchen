@@ -33,6 +33,8 @@
 
 本轮任务卡和派发状态见 [当前推进计划](../design/v4/推进计划.md)。下表链接到实际交付报告；进行中的核对保持待验，不预记通过。
 
+提交后的剩余验收基于 `ebdece6` 并行执行，见[本轮任务卡](v41-acceptance-followup-2026-12-17.md)与[候选来源索引](v41-candidate-index-2026-12-17.json)。Android G/适配/恢复正在原专用 AVD 续测；Web 已对本机隔离后端验证注册、菜谱新建与保存后重开读取，照片及完整公共流程仍测；HarmonyOS 候选已重建但 API≥24 设备门槛阻塞。下表历史通过结果仍只对应各自受检版本。
+
 | 任务 | 证据路径 | 当前登记 |
 |---|---|---|
 | V41-AND-01 | [v41-android-build-2026-12-14.md](v41-android-build-2026-12-14.md) | 已完成原范围：APK `c0fe0a…f5fab` 的 AND-CATALOG-01 / P1 随 2.0.0 离线目录按报告范围关闭，12 项兼容回归和 1.3→2.0 隔离原地升级通过。后续批次各自候选按独立报告记录；不将其 app version 元数据或设备证据外推至本轮候选。 |
@@ -44,9 +46,12 @@
 | V41-AND-07 | [集成核验报告](v41-android-next-integration-2026-12-17.md)、来源清单（本机 `android/.gradle/v41-integration-source-manifest.json`）、设备证据索引（本机 `android/.gradle/v41-integration-evidence-index.json`） | 候选 APK SHA-256 `4d85516f…b76f97`，versionCode 1 / versionName 0.1.0，内置菜谱 contentVersion 2.0.0；完整重建 37/37 actions、8/8 JVM 入口退出码 0，103 个 `android/app/src` 输入绑定；在 `v41_g_refine` Android 35 隔离 AVD 安装回读同 hash，离线主链路到统计回看通过，0 FATAL/0 ANR，47 个 PNG/XML 证据。账号个人菜谱/照片、显示与无障碍矩阵、实体设备/服务及跨端候选冻结/试用准入仍待验 |
 | V41-WEB-01 | [v41-web-2026-12-14.md](v41-web-2026-12-14.md) | 已完成：web/package-lock.json 固定依赖，npm test 30/30、TypeScript 5.9.3、Vite 7.3.8 生产构建通过；10 组隔离 Chromium 沿用既有证据；真实服务/设备未验 |
 | V41-BE-01 | [v41-catalog-2026-12-14.md](v41-catalog-2026-12-14.md) | 历史报告记录 Backend 自测 209 项；2026-12-17 当前工作区 npm run test:qa 为 240 项全绿，内容校验/检查和 QA 预期回放通过；Android 随包离线目录 2.0.0 与目录升级验收仍按原报告范围引用；线上状态未验 |
-| V41-HM-01 | [v41-harmony-2026-12-14.md](v41-harmony-2026-12-14.md)、[12-17 本机复核](v41-harmony-recheck-2026-12-17.md) | 本机自动化复核：Hypium 18/18、私有菜谱回归 10/10；设备验收仍因无 API≥24 在线/空白隔离目标阻塞；既有 HAP SHA-256 `166F4BF9…1560330A`，未重建 |
-| V41-TRIAL-01 | [v41-trial-plan-2026-12-17.md](v41-trial-plan-2026-12-17.md) | 一周真实试用执行卡已交付，未开始参与者试用；Android 当前候选隔离 AVD 冒烟证据已补充，账号/适配/无障碍缺口与 HarmonyOS 设备阻塞仍限制准入 |
-| V41-ACCOUNT-01 | [v41-account-migration-decision-2026-12-17.md](v41-account-migration-decision-2026-12-17.md) | 账号生命周期缺口、完整备份与 life-v1 边界已核对；忘记密码、账号删除、多设备会话仍需产品决定，未擅自实现 |
+| V41-HM-02 | [当前候选构建报告](v41-harmony-candidate-2026-12-17.md)、[历史设备复核](v41-harmony-recheck-2026-12-17.md) | 从已推送基线全量重建；signed HAP SHA `B6DCEC50…22E5EC80`，151 项输入稳定、33/33 构建任务执行、包内映射检查通过。HDC 为空；API≥24 设备缺失，安装和 A–G 仍阻塞 |
+| V41-AND-08 | [提交后验收任务卡](v41-acceptance-followup-2026-12-17.md)、[部分设备报告](v41-android-acceptance-followup-2026-12-17.md)、[候选索引](v41-candidate-index-2026-12-17.json) | Android 35 专用 AVD 上部分核验 APK/source、旧菜详情与 G 表单；G03 主次动作与稿不符列 P2，保存/重开、导入、照片、恢复及 TalkBack 朗读未验。专用 AVD、应用资料、private fixture、reverse 和隔离服务均已核实清理 |
+| V41-WEB-02 | [提交后验收任务卡](v41-acceptance-followup-2026-12-17.md)、[部分浏览器报告](v41-web-acceptance-followup-2026-12-17.md)、[P2 修复报告](v41-web-fallback-fix-2026-12-18.md)、[候选索引](v41-candidate-index-2026-12-17.json)、[修复证据目录](v41-web-fallback-evidence-2026-12-18/) | 离线回退提示 P2 已修复：公共面板可见、15 菜可用、筛选/详情/收藏和 1280/420/390/360 浅深色无横向溢出；npm test 35/35、build 19 modules、Chromium 159 定向复测通过。完整 private-flow、真实设备、读屏、认证来源返回仍未验 |
+| V41-TRIAL-01 | [v41-trial-plan-2026-12-17.md](v41-trial-plan-2026-12-17.md) | 一周真实试用执行卡已交付，参与者试用未开始；Android G03 P2 待修复与复测，Web 离线回退提示 P2 待修复与复测，HarmonyOS API≥24 设备门槛未解除，当前不准入试用 |
+| V41-ACCOUNT-01 | [v41-account-migration-decision-2026-12-17.md](v41-account-migration-decision-2026-12-17.md) | 服务端账号资料、随机照片、邀请码使用历史与运行方备份责任已核对；忘记密码因无已验证恢复渠道暂缓，账号删除因级联清理和备份保留规则未定暂缓。当前可改密、可撤销其他会话，但不提供设备/会话识别清单 |
+| V41-ACCOUNT-02 | [契约](../backend/CONTRACT.md)、[账号决策](v41-account-migration-decision-2026-12-17.md#2026-12-18-服务端责任核对与确定实现范围)、当前工作区各端回归入口 | 已实现改密与退出其他会话。Backend 247、Android 45、Web 43、HarmonyOS Node 6 项定向/自测通过；Android APK 与 HarmonyOS signed HAP 构建成功，Web `npm run build` 通过。未进行真实服务/设备验收，未提交或推送 |
 
 ## 预期口径
 

@@ -2,15 +2,17 @@ import { common } from '@kit.AbilityKit';
 import { ColorMetrics, LengthMetrics } from '@kit.ArkUI';
 import { MealDetail } from '../data/Catalog';
 import { loadJournal, saveJournal, updateJournal } from '../data/JournalFile';
-import { Journal, MealPlan, CookingCard, newJournal, dayKey, newMeal, validDay } from '../model/Journal';
+import { Journal, MealPlan, CookingCard, CookingLog, newJournal, dayKey, newMeal, validDay } from '../model/Journal';
 import { MAX_SELECTION_SERVINGS, MealRecipe, RecipeIngredient, RecipeSelection } from '../data/Recipes';
 import { groceriesForServings, GroceryItem, toggleKey } from '../model/ShoppingList';
 import { availableIngredients, findRecipes, RecipeMatch } from '../model/RecipeDiscovery';
 import { readAppPreferences } from '../data/AppPreferences';
 import { catalogSyncStatus, loadCatalogSnapshot, recipeImageSource, refreshCatalog, watchCatalog } from '../data/CatalogSync';
-import { checkIn, slotAt, suggestRecipes } from '../model/Cooking';
+import { checkIn, cookingLogForMeal, slotAt, suggestRecipes } from '../model/Cooking';
+import { CookingReviewFields } from '../components/CookingReviewFields';
+import { cookingReviewSummary, parseCookingReview, updateCookingReview, CookingReviewValues } from '../model/CookingReview';
 
-interface MealRoute { mealId: string; intent?: string; recipeId?: string; mealSlot?: string; }
+interface MealRoute { mealId: string; intent?: string; recipeId?: string; mealSlot?: string; reviewRecordId?: string; }
 interface MealStepPosition { card: CookingCard; localIndex: number; }
 interface MealPortionView { recipe: MealRecipe; servings: number; }
 
@@ -51,6 +53,10 @@ struct Index {
   @State pantry: string[] = [];
   @State maxMinutes: number = 0;
   @State reviewingShopping: boolean = false;
+  @State reviewingCompletion: boolean = false;
+  @State reviewMinutesText: string = '';
+  @State reviewRating: number = 0;
+  @State reviewRecordId: string = '';
   @State increaseNames: string[] = [];
   @State planDay: string = dayKey(new Date());
   @State draftDay: string = dayKey(new Date());
@@ -81,6 +87,7 @@ struct Index {
   private routeMealSlot: string = '';
   private detailReturnView: string = 'browse';
   private detailReturnDiscovery: string = '';
+  private reviewRecordSnapshot: string = '';
   private catalogEndpoint: string = '';
   private stepScroller: Scroller = new Scroller();
 
@@ -111,6 +118,25 @@ struct Index {
       this.favorites = this.journal.favorites;
       const params = this.getUIContext().getRouter().getParams() as MealRoute;
       this.routeMealSlot = params?.mealSlot === 'breakfast' || params?.mealSlot === 'lunch' || params?.mealSlot === 'dinner' ? params.mealSlot : '';
+      if (params?.reviewRecordId) {
+        const record = this.journal.local?.cooking.find((row: CookingLog): boolean => row.id === params.reviewRecordId);
+        if (!record) { this.enteringMeal = false; this.failure = '本餐记录已变化，请从历史重新打开'; return; }
+        this.selectedIds = record.recipeIds.slice(); this.planDay = record.day; this.phase = 'done';
+        this.reviewRecordId = record.id; this.cards = record.recipeIds.map((id: string): CookingCard => ({
+          id: id, name: id, steps: ['']
+        }));
+        this.openCookingReview();
+        this.reloadCatalog().finally((): void => {
+          const current = this.journal.local?.cooking.find((row: CookingLog): boolean => row.id === this.reviewRecordId);
+          if (current) {
+            this.cards = current.recipeIds.map((id: string): CookingCard => ({
+              id: id, name: this.recipeById(id)?.name ?? '已保存菜谱', steps: ['']
+            }));
+          }
+          this.enteringMeal = false;
+        });
+        return;
+      }
       if (params?.mealId) {
         this.plan = this.journal.meals.find((m: MealPlan): boolean => m.id === params.mealId) ?? this.plan;
         this.syncWithLatest();
@@ -133,6 +159,7 @@ struct Index {
     if (this.phase === 'cook' || this.phase === 'done') {
       if (this.phase === 'cook' && this.routeMealSlot && !this.plan.mealSlot) { this.persist(); }
       this.reviewingShopping = intent === 'shopping';
+      if (this.phase === 'done') { this.reviewRecordId = ''; }
       if (intent === 'recipe') { await this.openDetail(recipeId || this.selectedIds[0]); this.detailFromRoute = !!this.detail; }
       return;
     }
@@ -387,8 +414,55 @@ struct Index {
           slot: meal.mealSlot || this.routeMealSlot || slotAt(new Date().getHours()), recipeIds: meal.selected });
       });
       this.syncWithLatest(); this.failure = ''; this.feedback = '自炊记录已保存';
+      this.openCookingReview();
     } catch (error) {
       this.failure = error instanceof Error ? error.message : '记录保存失败，请重试'; this.syncFromDisk();
+    } finally { this.loading = false; }
+  }
+
+  private savedCookingReview(): CookingLog | undefined {
+    if (this.reviewRecordId) {
+      return this.journal.local?.cooking.find((record: CookingLog): boolean => record.id === this.reviewRecordId);
+    }
+    return cookingLogForMeal(this.journal, this.plan.id);
+  }
+
+  private openCookingReview(): void {
+    const record = this.savedCookingReview();
+    this.reviewRecordId = record?.id ?? '';
+    this.reviewRecordSnapshot = record ? JSON.stringify(record) : '';
+    this.reviewMinutesText = record?.actualMinutes?.toString() ?? '';
+    this.reviewRating = record?.rating ?? 0;
+    this.reviewingCompletion = true;
+    this.failure = '';
+  }
+
+  private closeCookingReview(): void { this.reviewingCompletion = false; this.failure = ''; }
+
+  private saveCookingReview(): void {
+    if (this.loading) { return; }
+    try {
+      const review: CookingReviewValues = parseCookingReview(this.reviewMinutesText, this.reviewRating);
+      this.loading = true;
+      this.journal = updateJournal(this.folder, (journal: Journal): void => {
+        if (this.reviewRecordId) {
+          updateCookingReview(journal, this.reviewRecordId, review, this.reviewRecordSnapshot);
+          return;
+        }
+        const meal = journal.meals.find((row: MealPlan): boolean => row.id === this.plan.id && row.phase === 'done');
+        if (!meal) { throw new Error('本餐记录已变化，请重新打开'); }
+        checkIn(journal, this.offline, { mealId: meal.id, day: meal.day,
+          slot: meal.mealSlot || this.routeMealSlot || slotAt(new Date().getHours()), recipeIds: meal.selected,
+          actualMinutes: review.actualMinutes, rating: review.rating });
+      });
+      const existing = this.journal.meals.find((meal: MealPlan): boolean => meal.id === this.plan.id);
+      if (existing) { this.syncWithLatest(); }
+      this.reviewRecordId = this.reviewRecordId || this.savedCookingReview()?.id || '';
+      const saved = this.savedCookingReview(); this.reviewRecordSnapshot = saved ? JSON.stringify(saved) : '';
+      this.reviewingCompletion = false; this.failure = ''; this.feedback = '餐食回顾已保存';
+    } catch (error) {
+      this.failure = error instanceof Error ? error.message : '餐食回顾保存失败，请重试';
+      try { this.journal = loadJournal(this.folder); } catch { /* Preserve the editable fields for retry. */ }
     } finally { this.loading = false; }
   }
 
@@ -397,6 +471,7 @@ struct Index {
     this.planDay = this.plan.day; this.draftDay = this.plan.day; this.favorites = this.journal.favorites;
     this.selectedIds = []; this.portionsByDish = []; this.groceryItems = []; this.boughtKeys = []; this.increaseNames = [];
     this.cards = []; this.stepIndex = 0; this.phase = 'pick'; this.showingList = false; this.reviewingShopping = false;
+    this.reviewingCompletion = false; this.reviewRecordId = ''; this.reviewMinutesText = ''; this.reviewRating = 0;
     this.detail = undefined; this.feedback = ''; this.view = 'browse'; this.discovery = ''; this.ingredientsOpen = false;
   }
 
@@ -539,6 +614,7 @@ struct Index {
   }
 
   onBackPress(): boolean {
+    if (this.reviewingCompletion) { this.closeCookingReview(); return true; }
     if (this.detail) {
       if (this.detailFromRoute) { this.detailFromRoute = false; return false; }
       this.detail = undefined; this.view = this.detailReturnView; this.discovery = this.detailReturnDiscovery; return true;
@@ -1074,7 +1150,24 @@ struct Index {
           Text(`${card.name} · ${this.servingsLabel(card.id)}`).fontSize(18).fontColor($r('app.color.v4_ink')).width('100%').textAlign(TextAlign.Center)
         }, (card: CookingCard): string => card.id)
         Text(`完成 ${this.selectedIds.length} 道菜，本餐记录 1 次。`).fontSize(13).fontColor($r('app.color.v4_muted'))
-        Button('另选新餐', { type: ButtonType.Normal }).mealControl().onClick((): void => { this.routeMealSlot = ''; this.failure = ''; this.resetMeal(); this.loadRecipes(); })
+        Text(cookingReviewSummary(this.savedCookingReview())).fontSize(15).fontColor($r('app.color.v4_ink')).width('100%')
+          .textAlign(TextAlign.Center).padding({ top: 12, bottom: 8 })
+        if (this.reviewingCompletion) {
+          CookingReviewFields({ minutesText: this.reviewMinutesText, rating: this.reviewRating, editingEnabled: !this.loading,
+            onMinutesChange: (value: string): void => { this.reviewMinutesText = value; },
+            onRatingChange: (value: number): void => { this.reviewRating = value; } })
+          Row({ space: 8 }) {
+            Button('跳过回顾', { type: ButtonType.Normal }).mealControl().layoutWeight(1).enabled(!this.loading)
+              .onClick((): void => { this.closeCookingReview(); })
+            Button('保存回顾', { type: ButtonType.Normal }).mealControl().layoutWeight(1).enabled(!this.loading)
+              .backgroundColor($r('app.color.v4_primary')).fontColor($r('app.color.v4_on_primary'))
+              .onClick((): void => { this.saveCookingReview(); })
+          }.width('100%').margin({ top: 18 })
+        } else {
+          Button('补录 / 修改回顾', { type: ButtonType.Normal }).mealControl().width('100%')
+            .margin({ top: 12 }).onClick((): void => { this.openCookingReview(); })
+        }
+        Button('另选新餐', { type: ButtonType.Normal }).mealControl().onClick((): void => { this.routeMealSlot = ''; this.reviewRecordId = ''; this.failure = ''; this.resetMeal(); this.loadRecipes(); })
       }.width('100%').padding({ left: 20, right: 20, top: 35, bottom: 20 })
     }.width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)
     this.footer('回到今日', (): void => { this.openMain(0); })

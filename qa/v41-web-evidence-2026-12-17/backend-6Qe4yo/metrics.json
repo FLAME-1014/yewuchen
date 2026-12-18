@@ -1,0 +1,74 @@
+[
+  {
+    "label": "register",
+    "theme": "light",
+    "width": 390,
+    "height": 844,
+    "docWidth": 390,
+    "scopeWidth": 350,
+    "client": 350,
+    "rect": [
+      20,
+      0,
+      350,
+      844
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "register-390-light.png"
+  },
+  {
+    "label": "reopened-recipe",
+    "theme": "light",
+    "width": 390,
+    "height": 844,
+    "docWidth": 390,
+    "scopeWidth": 362,
+    "client": 362,
+    "rect": [
+      14,
+      334,
+      362,
+      656
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "reopened-recipe-390-light.png"
+  },
+  {
+    "label": "photo-added",
+    "theme": "light",
+    "width": 390,
+    "height": 844,
+    "docWidth": 390,
+    "scopeWidth": 362,
+    "client": 362,
+    "rect": [
+      14,
+      130,
+      362,
+      656
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "photo-added-390-light.png"
+  },
+  {
+    "label": "logout",
+    "theme": "light",
+    "width": 390,
+    "height": 844,
+    "docWidth": 390,
+    "scopeWidth": 362,
+    "client": 362,
+    "rect": [
+      14,
+      140,
+      362,
+      1528
+    ],
+    "offline": false,
+    "bad": [],
+    "file": "logout-390-light.png"
+  }
+]

@@ -1,0 +1,206 @@
+{
+  "generated": "2026-12-18",
+  "count": 40,
+  "files": [
+    {
+      "path": "backend-6Qe4yo/errors.json",
+      "bytes": 200,
+      "sha256": "4a87729c914a4ee6434325bca86eed7bf5c1da5e78f3b11c6e15f9716a78393b"
+    },
+    {
+      "path": "backend-6Qe4yo/logout-390-light.png",
+      "bytes": 123771,
+      "sha256": "8146ba34f7083ed4e0e153f5113090a3ee632bb41776e786322040880d51e801"
+    },
+    {
+      "path": "backend-6Qe4yo/metrics.json",
+      "bytes": 1189,
+      "sha256": "ec85bb51bdc505b706232ac1f2fff2e8f19a37b786f493fcbbe96d19983cdf2b"
+    },
+    {
+      "path": "backend-6Qe4yo/photo-added-390-light.png",
+      "bytes": 145523,
+      "sha256": "05fbdeddc96168f904e115efd4627d1e58885788004c51d4335860544a3ad8b1"
+    },
+    {
+      "path": "backend-6Qe4yo/register-390-light.png",
+      "bytes": 27821,
+      "sha256": "f893defa5a4516bca59dbd374d5ad4e1d4446a8bbc1bdf3a5773aeec24bd5bd1"
+    },
+    {
+      "path": "backend-6Qe4yo/reopened-recipe-390-light.png",
+      "bytes": 54131,
+      "sha256": "861a2a48bb6444fc9d6ed0ef5fca7d2e19dcc87f935cf3f47944c0051784b015"
+    },
+    {
+      "path": "backend-6Qe4yo/run.log",
+      "bytes": 916,
+      "sha256": "b36b0ff42f9078372d0b394fedc3571e03b7ba6f0c84b299783970c9a91f545d"
+    },
+    {
+      "path": "backend-photo-removal-attempt/run.log",
+      "bytes": 1032,
+      "sha256": "59af05e053db9ec2a852a26eba12ac05107e32bf33fc33f9ee4bac5b10a3bbde"
+    },
+    {
+      "path": "build.log",
+      "bytes": 1498,
+      "sha256": "4b23f7595d349e5f9d4585bcc4a64670c62a9530c0c3105e37b95c1962e805c1"
+    },
+    {
+      "path": "fixture.log",
+      "bytes": 941,
+      "sha256": "c0699f14f85d2d491f43f83b60f63af55b95f3329588a0e76eb0b67936b65a5a"
+    },
+    {
+      "path": "offline-dQkitS/cook-complete-1280-dark.png",
+      "bytes": 326083,
+      "sha256": "48c4d9d8095de5e09fc2a7dcdf098a1e7114cc4aea7d611d3806d8a100e0de2b"
+    },
+    {
+      "path": "offline-dQkitS/cook-resumed-1280-dark.png",
+      "bytes": 355385,
+      "sha256": "a0fdd5c9dc2e2355bdf219191fa9848b709de00f524eeabe5f47414970b077d5"
+    },
+    {
+      "path": "offline-dQkitS/cook-second-recipe-1280-dark.png",
+      "bytes": 249472,
+      "sha256": "88cab323b06ab878efcae2a2372f1c290604b4769cb9457c0bfd549fc55782ac"
+    },
+    {
+      "path": "offline-dQkitS/cook-step-1280-dark.png",
+      "bytes": 206885,
+      "sha256": "15ca6dd61958bedb1372419f4a55fad5f719f3db7f9b7e9f670817242dd99661"
+    },
+    {
+      "path": "offline-dQkitS/errors.json",
+      "bytes": 200,
+      "sha256": "4a87729c914a4ee6434325bca86eed7bf5c1da5e78f3b11c6e15f9716a78393b"
+    },
+    {
+      "path": "offline-dQkitS/metrics.json",
+      "bytes": 6370,
+      "sha256": "bb490a935a9fb6ba875cc68e79048a8edfa15aac8fe2cf9dee975075ecb444bf"
+    },
+    {
+      "path": "offline-dQkitS/offline-fallback-1280-light.png",
+      "bytes": 398442,
+      "sha256": "f5afe666ceb06ed9071aedb611aa72502a9252ed24f3b9400bf3176a37d96448"
+    },
+    {
+      "path": "offline-dQkitS/recipe-detail-1280-light.png",
+      "bytes": 189432,
+      "sha256": "486e545cad69e72dbf94fb16aa244d8e167c01b7447884a83e6afbf7f517e6f8"
+    },
+    {
+      "path": "offline-dQkitS/run.log",
+      "bytes": 1410,
+      "sha256": "0c32b80a8f46e2b9685b616fa9b6cc928d809abc54d7bb576f829cd14d5fe6b4"
+    },
+    {
+      "path": "offline-dQkitS/shopping-1280-light.png",
+      "bytes": 90376,
+      "sha256": "bb3af989ef6a4a2375565a96cdb4849f65058348e71e30a147e04c04c2e35269"
+    },
+    {
+      "path": "offline-dQkitS/shopping-grid-360-dark.png",
+      "bytes": 51828,
+      "sha256": "a16f2edb8a561a262c34ebe6031d42a6a8b8d8b475bf090241669be0c8b79e1f"
+    },
+    {
+      "path": "offline-dQkitS/shopping-grid-360-light.png",
+      "bytes": 50785,
+      "sha256": "8e694558c18d0d48f8e31aff71c404f4fc0fb81acd437a37177c064de46a9346"
+    },
+    {
+      "path": "offline-dQkitS/shopping-grid-390-dark.png",
+      "bytes": 51960,
+      "sha256": "5e286eb9b45c77a2b315d104df3cad5ec15e7ad45f100506700ddec331a38a28"
+    },
+    {
+      "path": "offline-dQkitS/shopping-grid-390-light.png",
+      "bytes": 50994,
+      "sha256": "c53e913a1961cf1a189cc877076fac049db76b56d732caad4b02245fa779698e"
+    },
+    {
+      "path": "offline-dQkitS/shopping-grid-420-dark.png",
+      "bytes": 54135,
+      "sha256": "b9d42dfcde08e4a2cc2381b9802e94877ffd6f1637fc072d3bba248fb8676770"
+    },
+    {
+      "path": "offline-dQkitS/shopping-grid-420-light.png",
+      "bytes": 53173,
+      "sha256": "ab1737a5c691e9b6e7db71d99c38a32dc16c4e6247d09cfb0b24f9e6fbbe6d13"
+    },
+    {
+      "path": "offline-dQkitS/stats-grid-360-dark.png",
+      "bytes": 47024,
+      "sha256": "eb29ec19ff561866fe416609514f4c638213c81e4cf911c1e13ce605b2873d9c"
+    },
+    {
+      "path": "offline-dQkitS/stats-grid-360-light.png",
+      "bytes": 36601,
+      "sha256": "f826b89c26f8100c8d1a5a7242d541fdb0bbff41dbd5c07b5fefb92177b72c75"
+    },
+    {
+      "path": "offline-dQkitS/stats-grid-390-dark.png",
+      "bytes": 51032,
+      "sha256": "2714ca9ad1fe81f65422027c88df0ef4cb35fbc25985cad2ed3c0c5c65822050"
+    },
+    {
+      "path": "offline-dQkitS/stats-grid-390-light.png",
+      "bytes": 50382,
+      "sha256": "729b81234eb93b9a2cf01cb3f4693fc053969b5b5882c4e0ef419dcc6c319c7a"
+    },
+    {
+      "path": "offline-dQkitS/stats-grid-420-dark.png",
+      "bytes": 52164,
+      "sha256": "d06377fb64c66fab8cf0fa9e1a6f3b2062b0715d4dbe5443ab9d831971f10e19"
+    },
+    {
+      "path": "offline-dQkitS/stats-grid-420-light.png",
+      "bytes": 52286,
+      "sha256": "4a3911b9769db744a7efe94d93acad0e8b22d41f4eafcecac8b7c0b29b7fe819"
+    },
+    {
+      "path": "offline-dQkitS/stats-one-meal-1280-dark.png",
+      "bytes": 56770,
+      "sha256": "5becf4afb4b81bf84b18d032f79f57830099a4f9ca6d35f88d361a8c5cbaae65"
+    },
+    {
+      "path": "offline-final9.log",
+      "bytes": 2390,
+      "sha256": "7f2c73cc97eecac72d8591c3903b82a334dbfddc9d01ddfd8e50aa1b76a02002"
+    },
+    {
+      "path": "real7.log",
+      "bytes": 2010,
+      "sha256": "9ad3c4041cf68df68c361fdd8794b72996d2c8b95991b5da33ed450fc410b15f"
+    },
+    {
+      "path": "return-final.log",
+      "bytes": 1493,
+      "sha256": "40e57a374e32d02641432fec975a1b62f70fc249e299d1d9ea73c142529b34cb"
+    },
+    {
+      "path": "web-fg-visual-81UW0o/photo-360-light.png",
+      "bytes": 39687,
+      "sha256": "cdd324439351a0adeb71a6ab0901c9204482c806e36ce14fcfd0973c7db09309"
+    },
+    {
+      "path": "web-fg-visual-81UW0o/photo-390-light.png",
+      "bytes": 39936,
+      "sha256": "d4d6fbb3f078d818e14472e3d410d4e682b2d1bc377be847e0fc4f6f9ee7dadf"
+    },
+    {
+      "path": "web-fg-visual-81UW0o/photo-420-dark.png",
+      "bytes": 42832,
+      "sha256": "6593341e073d1ba1eaac61fb9a33d5eaf0064f36935cf90558a66843fcf580d7"
+    },
+    {
+      "path": "web-fg-visual-81UW0o/photo-420-light.png",
+      "bytes": 41478,
+      "sha256": "af453caebee629d83d3ec935212a7df17b08160e281b2c0a23c158078cde9703"
+    }
+  ]
+}

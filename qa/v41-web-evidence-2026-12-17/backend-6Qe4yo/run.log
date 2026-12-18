@@ -1,0 +1,20 @@
+OUT C:\Users\25618\AppData\Local\Temp\V41-WEB-02-vcbb5pfx.vh1\backend-6Qe4yo
+STATIC http://127.0.0.1:57812
+BACKEND http://127.0.0.1:30182 pid=15496 MEAL_CATALOG_SYNC=off
+CHROMIUM 159.0.8154.6
+PASS real registration and return to private recipes qa_580004d51a9f
+FOCUS #recipe-name
+PASS real backend create
+PASS persisted meta and section survive browser reload
+PASS real backend photo upload and fetch
+PASS photo replacement
+PASS actual backend logout clears browser session
+ERROR TimeoutError locator.waitFor: Timeout 8500ms exceeded.
+Call log:
+[2m  - waiting for locator('#settings-page-account') to be visible[22m
+[2m    20 × locator resolved to hidden <section hidden="" class="settings-view" id="settings-page-account" data-settings-page="account" aria-labelledby="settings-account-title">…</section>[22m
+
+route #settings focus settings-title
+CLOSED browser
+STOPPED backend [null,"SIGTERM"]
+CLOSED static

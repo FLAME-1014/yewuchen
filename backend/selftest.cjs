@@ -36,6 +36,10 @@ process.env.MEAL_INVITE_CODES = TEST_INVITE;
 
 const { extractDraft } = require('./lib/recipe-import.cjs');
 const invites = require('./lib/invites.cjs');
+const auth = require('./lib/auth.cjs');
+const store = require('./lib/store.cjs');
+const rateLimit = require('./lib/rate-limit.cjs');
+const privateRecipes = require('./lib/private-recipes.cjs');
 
 const backendDir = __dirname;
 const argv = process.argv.slice(2);
@@ -902,6 +906,218 @@ async function checkPrivate(base) {
   else bad('注册限流', limited ? '缺 Retry-After' : '45 次内未触发 429');
 }
 
+// 只对默认自启服务的临时目录执行，不向 --base 指定的服务写入安全测试夹具。
+async function checkAccountSecurity() {
+  console.log('\n--- 账号安全：当前口令、凭据变更与会话撤销（临时目录）');
+  const password = randomBytes(16).toString('hex');
+  const newPassword = randomBytes(16).toString('hex');
+  const wrongPassword = password + '-wrong';
+  const expect = (condition, label) => condition ? ok(label) : bad(label);
+  const expectResult = (result, status, body, label) => expect(result.status === status && sameJson(result.body, body), label);
+  const snapshot = () => [store.usersFile, store.sessionsFile, invites.invitesFile].map(file => fs.readFileSync(file, 'utf8'));
+  const valid = token => !auth.authenticate('Bearer ' + token).status;
+  const fileInvite = invites.generate(1, 'selftest 账号安全')[0];
+  const regA = await auth.register('security_a', password, fileInvite);
+  const regB = await auth.register('security_b', password, TEST_INVITE);
+  if (regA.status !== 201 || regB.status !== 201) throw new Error('账号安全临时夹具注册失败');
+  const userId = regA.body.user.id;
+  const token = regA.body.token;
+  const digest = auth.tokenHash(token);
+  const otherA = await auth.login('security_a', password);
+  const otherA2 = await auth.login('security_a', password);
+  const otherB = await auth.login('security_b', password);
+  const expiredToken = randomBytes(32).toString('hex');
+  const sessions = store.readSessions();
+  const expired = { tokenHash: auth.tokenHash(expiredToken), userId,
+    createdAt: new Date(Date.now() - auth.SESSION_TTL_MS - 1000).toISOString(), expiresAt: new Date(Date.now() - 1000).toISOString() };
+  sessions.sessions.push(expired);
+  store.writeSessions(sessions);
+  const recipe = await privateRecipes.createRecipe(userId, { name: '账号安全保留菜谱', ingredients: [{ name: '番茄', quantity: 1, unit: '个' }] });
+  await privateRecipes.setPhoto(userId, recipe.id, buildPngWithGps());
+  const recipesBefore = fs.readFileSync(path.join(store.recipesDir, userId + '.json'), 'utf8');
+  const recipeDoc = store.readUserRecipes(userId);
+  const photoFile = store.photoPath(recipeDoc.recipes[0].photo.name);
+  const photoBefore = fs.readFileSync(photoFile);
+  const before = snapshot();
+  const usersBefore = store.readUsers();
+  const userBefore = usersBefore.users.find(user => user.id === userId);
+  const currentBefore = sessions.sessions.find(session => session.tokenHash === digest);
+  const foreignBefore = sessions.sessions.filter(session => session.userId !== userId);
+
+  expectResult(await auth.changePassword(userId, digest, wrongPassword, newPassword), 403, { error: '当前密码不正确' }, '改密错误当前密码 -> 403');
+  expectResult(await auth.revokeOtherSessions(userId, digest, wrongPassword), 403, { error: '当前密码不正确' }, '撤销错误当前密码 -> 403');
+  expect(sameJson(snapshot(), before) && [token, otherA.body.token, otherA2.body.token, regB.body.token, otherB.body.token].every(valid),
+    '错误当前密码不改凭据/会话/邀请文件，当前及其他会话全部保留');
+  const invalid = [
+    await auth.changePassword(userId, digest, password, 'x'.repeat(7)),
+    await auth.changePassword(userId, digest, password, 'x'.repeat(129)),
+    await auth.changePassword(userId, digest, password, 12345678),
+    await auth.changePassword(userId, digest, undefined, newPassword),
+    await auth.revokeOtherSessions(userId, digest, {}),
+  ];
+  expect(invalid.every(result => result.status === 400) && sameJson(snapshot(), before), '缺失/非字符串当前密码与不合法新密码 -> 400，文件不变');
+
+  expectResult(await auth.changePassword(userId, digest, password, newPassword), 200, { ok: true, revokedSessions: 2 },
+    '正确改密只返回 ok/revokedSessions，撤销数仅含有效其他会话');
+  const usersAfter = store.readUsers();
+  const userAfter = usersAfter.users.find(user => user.id === userId);
+  expect(userAfter.salt !== userBefore.salt && userAfter.hash !== userBefore.hash
+    && auth.verifyPassword(newPassword, userAfter.salt, userAfter.hash) && !auth.verifyPassword(password, userAfter.salt, userAfter.hash),
+  '改密重新生成 scrypt 盐/哈希，新密码可验证、旧密码不可验证');
+  const expectedUsers = JSON.parse(JSON.stringify(usersBefore));
+  Object.assign(expectedUsers.users.find(user => user.id === userId), { salt: userAfter.salt, hash: userAfter.hash });
+  expect(sameJson(usersAfter, expectedUsers), '改密仅修改当前账号 salt/hash，账号 ID/公开字段及其他用户不变');
+  const afterSessions = store.readSessions().sessions;
+  expect(valid(token) && sameJson(afterSessions.find(session => session.tokenHash === digest), currentBefore), '改密保留原 bearer、完整会话及原过期时间');
+  expect(!valid(otherA.body.token) && !valid(otherA2.body.token) && !valid(expiredToken)
+    && sameJson(afterSessions.find(session => session.tokenHash === expired.tokenHash), expired), '其他有效会话立即失效，已过期会话不计数、不改写');
+  expect(sameJson(afterSessions.filter(session => session.userId !== userId), foreignBefore) && valid(regB.body.token) && valid(otherB.body.token),
+    '改密不修改其他用户的会话');
+  const oldLogin = await auth.login('security_a', password);
+  const newLogin = await auth.login('security_a', newPassword);
+  expect(oldLogin.status === 401 && newLogin.status === 200, '改密后旧密码登录失败，新密码登录成功');
+  const usersAfterChange = fs.readFileSync(store.usersFile, 'utf8');
+  expectResult(await auth.revokeOtherSessions(userId, digest, newPassword), 200, { ok: true, revokedSessions: 1 }, '撤销其他会话保留当前 bearer');
+  expectResult(await auth.revokeOtherSessions(userId, digest, newPassword), 200, { ok: true, revokedSessions: 0 }, '重复撤销幂等，返回 0');
+  expect(valid(token) && !valid(newLogin.body.token) && sameJson(store.readSessions().sessions.find(session => session.tokenHash === digest), currentBefore)
+    && fs.readFileSync(store.usersFile, 'utf8') === usersAfterChange, '撤销不改凭据、当前会话或 expiry');
+  expect(fs.readFileSync(invites.invitesFile, 'utf8') === before[2]
+    && fs.readFileSync(path.join(store.recipesDir, userId + '.json'), 'utf8') === recipesBefore
+    && fs.readFileSync(photoFile).equals(photoBefore), '账号安全操作保留原邀请码历史、私有菜谱及照片');
+  expect([store.usersFile, store.sessionsFile, invites.invitesFile].every(file => path.dirname(file) === TEST_DATA_DIR && fs.existsSync(file)),
+    '用户/会话/邀请文件仍位于原临时存储目录');
+
+  const boundary = await auth.register('security_bounds', password, TEST_INVITE);
+  const boundsId = boundary.body.user.id;
+  const boundsDigest = auth.tokenHash(boundary.body.token);
+  const minChange = await auth.changePassword(boundsId, boundsDigest, password, 'm'.repeat(8));
+  const maxChange = await auth.changePassword(boundsId, boundsDigest, 'm'.repeat(8), 'M'.repeat(128));
+  expect(minChange.status === 200 && maxChange.status === 200 && valid(boundary.body.token), '新密码 8 位和 128 位边界均可保存，当前会话保留');
+  const raceOther = await auth.login('security_bounds', 'M'.repeat(128));
+  const raced = await Promise.all([
+    auth.changePassword(boundsId, boundsDigest, 'M'.repeat(128), newPassword),
+    auth.changePassword(boundsId, auth.tokenHash(raceOther.body.token), 'M'.repeat(128), password),
+    auth.login('security_bounds', 'M'.repeat(128)),
+  ]);
+  expect(sameJson(raced.map(result => result.status), [200, 401, 401]) && valid(boundary.body.token) && !valid(raceOther.body.token),
+    '并发改密/旧会话改密/旧密码登录按锁串行，撤销后的会话不能再改密');
+
+  checkAccountSecurityRateLimit();
+  await checkAccountSecurityRoutes({ password, newPassword, wrongPassword, expiredToken, expect, expectResult, snapshot });
+}
+
+function checkAccountSecurityRateLimit() {
+  console.log('\n--- 账号安全限流：IP/账号各 5 次固定 10 分钟窗口');
+  const originalNow = Date.now;
+  const start = originalNow();
+  let time = start;
+  const expect = (condition, label) => condition ? ok(label) : bad(label);
+  try {
+    Date.now = () => time;
+    rateLimit.reset();
+    const firstFive = Array.from({ length: 5 }, () => rateLimit.hitAccountSecurity('ip-a', 'user-a'));
+    const sixth = rateLimit.hitAccountSecurity('ip-a', 'user-a');
+    expect(firstFive.every(result => result.allowed) && !sixth.allowed && sixth.retryAfter === 600, '同 IP/账号前 5 次允许，第 6 次拒绝，Retry-After 为 600 秒');
+    time = start + 1001;
+    expect(rateLimit.hitAccountSecurity('ip-a', 'user-a').retryAfter === 599, 'Retry-After 随固定窗口剩余秒数向上取整');
+    time = start + 590000;
+    const nearEnd = rateLimit.hitAccountSecurity('ip-a', 'user-a');
+    time = start + 600000;
+    expect(nearEnd.retryAfter === 10 && rateLimit.hitAccountSecurity('ip-a', 'user-a').allowed, '被拒请求不延长窗口，10 分钟到期恢复');
+
+    rateLimit.reset();
+    const byAccount = Array.from({ length: 5 }, (_, index) => rateLimit.hitAccountSecurity('ip-' + index, 'target'));
+    expect(byAccount.every(result => result.allowed) && !rateLimit.hitAccountSecurity('new-ip', 'target').allowed
+      && rateLimit.hitAccountSecurity('other-ip', 'other-user').allowed, '换 IP 不能绕过账号窗口，独立账号/IP 不受影响');
+    rateLimit.reset();
+    const byIp = Array.from({ length: 5 }, (_, index) => rateLimit.hitAccountSecurity('same-ip', 'user-' + index));
+    expect(byIp.every(result => result.allowed) && !rateLimit.hitAccountSecurity('same-ip', 'another-user').allowed
+      && rateLimit.hitAccountSecurity('another-ip', 'another-user').allowed, '换账号不能绕过 IP 窗口，换到独立 IP 仍可尝试该账号');
+  } finally {
+    Date.now = originalNow;
+    rateLimit.reset();
+  }
+}
+
+async function checkAccountSecurityRoutes({ password, newPassword, wrongPassword, expiredToken, expect, expectResult, snapshot }) {
+  console.log('\n--- 账号安全 HTTP：鉴权、路由、响应及共享限流');
+  const changePath = '/auth/password/change';
+  const revokePath = '/auth/sessions/revoke-others';
+  const reg = await auth.register('security_http', password, TEST_INVITE);
+  const other = await auth.login('security_http', password);
+  const other2 = await auth.login('security_http', password);
+  const foreign = await auth.login('security_b', password);
+  const token = reg.body.token;
+  const headers = { Authorization: 'Bearer ' + token };
+  const currentBefore = auth.authenticate(headers.Authorization).session;
+  let spawned;
+  try {
+    spawned = await startServer();
+    const base = spawned.base;
+    for (const urlPath of [changePath, revokePath]) {
+      const options = await request(base, 'OPTIONS', urlPath);
+      const method = await request(base, 'GET', urlPath);
+      expect(options.status === 204 && options.headers['access-control-allow-methods'] === 'POST, OPTIONS'
+        && method.status === 405 && method.headers.allow === 'POST, OPTIONS', urlPath + ' OPTIONS/405 与 Allow 正确');
+      const noToken = await request(base, 'POST', urlPath, '{}');
+      const badToken = await request(base, 'POST', urlPath, '{}', { Authorization: 'Bearer ' + 'x'.repeat(40) });
+      const expired = await request(base, 'POST', urlPath, '{}', { Authorization: 'Bearer ' + expiredToken });
+      expect([noToken, badToken, expired].every(result => result.status === 401 && result.headers['www-authenticate'] === 'Bearer'),
+        urlPath + ' 缺失/无效/过期 bearer 均返回标准 401');
+    }
+    const routes = await Promise.all(['/auth/password/changes', '/auth/sessions/revoke-others/extra'].map(urlPath => request(base, 'POST', urlPath, '{}', headers)));
+    expect(routes.every(result => result.status === 404), '账号安全路由只匹配完整路径');
+    const before = snapshot();
+    const invalid = [
+      await request(base, 'POST', changePath, JSON.stringify({ newPassword }), headers),
+      await request(base, 'POST', revokePath, 'null', headers),
+      await request(base, 'POST', changePath, '{', headers),
+      await request(base, 'POST', revokePath, JSON.stringify({ currentPassword: password, padding: 'x'.repeat(16384) }), headers),
+      await request(base, 'POST', changePath, JSON.stringify({ currentPassword: password, newPassword: 'short' }), headers),
+    ];
+    expect(sameJson(invalid.map(result => result.status), [400, 400, 400, 413, 400]) && sameJson(snapshot(), before),
+      '缺字段、null、非法 JSON、超 16 KiB 与短新密码被拒，凭据与会话均不变');
+  } finally {
+    await stopServer(spawned?.child);
+  }
+
+  try {
+    spawned = await startServer();
+    const base = spawned.base;
+    const post = (urlPath, body, bearer = token) => request(base, 'POST', urlPath, JSON.stringify(body), { Authorization: 'Bearer ' + bearer });
+    const me = bearer => request(base, 'GET', '/auth/me', undefined, { Authorization: 'Bearer ' + bearer });
+    const before = snapshot();
+    const wrongChange = await post(changePath, { currentPassword: wrongPassword, newPassword });
+    const wrongRevoke = await post(revokePath, { currentPassword: wrongPassword });
+    expect([wrongChange, wrongRevoke].every(result => result.status === 403 && result.body.error === '当前密码不正确'
+      && !result.headers['www-authenticate']) && sameJson(snapshot(), before) && (await me(token)).status === 200,
+      'HTTP 错密码 -> 403，不清除或修改会话及凭据');
+    expectResult(await post(changePath, { currentPassword: password, newPassword }), 200, { ok: true, revokedSessions: 2 }, 'HTTP 改密成功仅返回 ok/revokedSessions');
+    const currentMe = await me(token);
+    const revokedMe = await me(other.body.token);
+    const revokedMe2 = await me(other2.body.token);
+    const foreignMe = await me(foreign.body.token);
+    expect(currentMe.status === 200 && revokedMe.status === 401 && revokedMe2.status === 401 && foreignMe.status === 200
+      && sameJson(auth.authenticate(headers.Authorization).session, currentBefore), 'HTTP 改密保留当前 expiry、撤销其他有效 bearer，其他用户仍有效');
+    const oldLogin = await post('/auth/login', { username: 'security_http', password });
+    const newLogin = await post('/auth/login', { username: 'security_http', password: newPassword });
+    expect(oldLogin.status === 401 && newLogin.status === 200, 'HTTP 改密后旧密码无法登录，新密码可登录');
+    expectResult(await post(revokePath, { currentPassword: newPassword }), 200, { ok: true, revokedSessions: 1 }, 'HTTP 撤销其他会话成功，仅返回数量');
+    expectResult(await post(revokePath, { currentPassword: newPassword }), 200, { ok: true, revokedSessions: 0 }, 'HTTP 再次撤销返回 0');
+    expect((await me(token)).status === 200 && (await me(newLogin.body.token)).status === 401 && (await me(foreign.body.token)).status === 200,
+      'HTTP 撤销后当前会话及其他用户保留，其他 bearer 失效');
+    const beforeLimit = snapshot();
+    const limited = await post(changePath, { currentPassword: newPassword, newPassword: password });
+    const limitedOtherAccount = await post(revokePath, { currentPassword: password }, foreign.body.token);
+    expect([limited, limitedOtherAccount].every(result => result.status === 429 && /^\d+$/.test(result.headers['retry-after'])
+      && Number(result.headers['retry-after']) > 0 && Number(result.headers['retry-after']) <= 600) && sameJson(snapshot(), beforeLimit),
+      '两接口共同计入 IP/账号前 5 次，之后返回 429 + Retry-After，换账号仍受 IP 限制且不写文件');
+    expect(String(limited.headers['access-control-expose-headers']).split(/,\s*/).includes('Retry-After'), 'CORS 向客户端暴露 Retry-After');
+  } finally {
+    await stopServer(spawned?.child);
+  }
+}
+
 /** 造一张带 GPS tEXt 块的 2×2 PNG，用来验证上传后元数据被清掉。 */
 function buildPngWithGps() {
   const chunk = (type, data) => {
@@ -976,6 +1192,8 @@ async function main() {
     qaCode = await checkQaExpectations(base);
     await checkProtocol(base);
     if (child) await checkCatalogRelease(base);
+    if (child) await checkAccountSecurity();
+    else console.log('\n跳过账号安全文件夹具与限流自测：仅默认自启的临时服务执行。');
   } catch (error) {
     bad('执行中断', error.message);
   } finally {

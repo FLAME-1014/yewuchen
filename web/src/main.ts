@@ -4,6 +4,7 @@ import './v41.css'
 import {
   ApiConnectionError,
   ApiError,
+  changeAccountPassword,
   deleteMyRecipe,
   deleteMyRecipePhoto,
   importRecipeDraft,
@@ -12,6 +13,7 @@ import {
   logoutAccount,
   onSessionExpired,
   registerAccount,
+  revokeOtherAccountSessions,
   saveConfirmedRecipe,
   updateMyRecipe,
   uploadMyRecipePhoto,
@@ -28,6 +30,7 @@ import type {
   RecipeWriteInput,
 } from './api'
 import { getApiBaseUrl, saveApiBaseUrl } from './api-config'
+import { catalogNoticeState } from './catalog-notice'
 import {
   createLocalBackup,
   deleteHealthEntry,
@@ -39,7 +42,7 @@ import {
   saveHealthEntry,
   saveLocalData,
 } from './local-data'
-import type { CookedMealSlot, DailyGoals, HealthEntry, HealthEntryDraft, LocalBackup } from './local-data'
+import type { CookedMeal, CookedMealSlot, DailyGoals, HealthEntry, HealthEntryDraft, LocalAppData, LocalBackup } from './local-data'
 import {
   createLocalShoppingList,
   createShoppingList,
@@ -54,16 +57,18 @@ import {
 import type { PublicCatalog, PublicRecipe, RecipeSummary, Selection, ShoppingIngredientNote } from './recipes'
 import {
   loadShoppingState,
+  pendingListText,
   retainedBoughtKeys,
   saveShoppingState,
   shoppingItemKey,
 } from './shopping-state'
 import type { ShoppingState } from './shopping-state'
 import { currentSession, takeSessionNotice } from './session'
-import { shareRecipeText } from './share'
+import { shareRecipeText, shareText } from './share'
 import { LifeUI } from './life-ui'
 import { discoverPublicRecipes } from './recipes'
 import { agendaFor, cookingStepCount, cookingStepAt, uid, dayKey as localDayKey } from './life-data'
+import { lastCookedByRecipe, pickRecipe, recentRecipes } from './meal-ideas'
 
 type Route = 'welcome' | 'auth' | 'today' | 'recipes' | 'shopping' | 'stats' | 'weekly' | 'settings'
 type AuthMode = 'login' | 'register'
@@ -148,6 +153,7 @@ let recipeDetailServings = 1
 let cookingPaused = false
 let selectedTodayDay = localDayKey()
 let pantryIngredients = new Set<string>()
+let recommendedRecipeId: string | null = null
 let toastTimer: number | null = null
 const photoUrls = new Map<string, string>()
 const pendingCatalogPhotos = new Map<string, Promise<string | null>>()
@@ -341,6 +347,8 @@ function updateAccountUi(): void {
     : '未登录 · 登录后可以保存自己的菜谱'
   required<HTMLElement>('#settings-account-status').textContent = session
     ? `${session.user.username} · 登录有效至 ${new Date(session.expiresAt).toLocaleDateString('zh-CN')}` : '未登录'
+  required<HTMLButtonElement>('#settings-change-password').hidden = !session
+  required<HTMLButtonElement>('#settings-revoke-others').hidden = !session
   required<HTMLElement>('#auth-server-value').textContent = getApiBaseUrl()
   required<HTMLInputElement>('#api-base-url').value = getApiBaseUrl()
   required<HTMLElement>('#offline-note').hidden = !authConnectionUnavailable
@@ -814,6 +822,13 @@ function mealSlotLabel(slot: CookedMealSlot): string {
   return slot === 'breakfast' ? '早餐' : slot === 'lunch' ? '午餐' : '晚餐'
 }
 
+function cookedMealReview(meal: CookedMeal): string {
+  return [
+    meal.actualMinutes === undefined ? '用时未记录' : '实际用时 ' + meal.actualMinutes + ' 分钟',
+    meal.rating === undefined ? '口味未记录' : '口味 ' + meal.rating + '/5',
+  ].join(' · ')
+}
+
 function renderTodayMeals(day: string): void {
   const meals = localData.cookedMeals.filter((meal) => meal.day === day)
     .sort((left, right) => left.mealSlot.localeCompare(right.mealSlot))
@@ -821,7 +836,9 @@ function renderTodayMeals(day: string): void {
   const list = required<HTMLUListElement>('#today-meals')
   list.replaceChildren(...meals.map((meal) => {
     const row = node('li', 'meal-log-row')
-    row.append(node('strong', '', mealSlotLabel(meal.mealSlot)), node('span', '', meal.recipeName))
+    const copy = node('div', 'meal-log-copy')
+    copy.append(node('strong', '', mealSlotLabel(meal.mealSlot) + ' · ' + meal.recipeName), node('span', 'meal-log-review', cookedMealReview(meal)))
+    row.append(copy)
     return row
   }))
   if (!meals.length) list.append(node('li', 'health-entry-empty', '今天还没有完成的自炊餐次'))
@@ -907,7 +924,7 @@ function renderHealthStats(): void {
       return item
     }))
     const dayMeals = localData.cookedMeals.filter((meal) => meal.day === summary.day)
-    for (const meal of dayMeals) history.append(node('li', 'weekly-plan-summary', `自炊 · ${meal.mealSlot === 'breakfast' ? '早餐' : meal.mealSlot === 'lunch' ? '午餐' : '晚餐'} · ${meal.recipeName}`))
+    for (const meal of dayMeals) history.append(node('li', 'weekly-plan-summary', '自炊 · ' + mealSlotLabel(meal.mealSlot) + ' · ' + meal.recipeName + ' · ' + cookedMealReview(meal)))
     const agenda = lifeUIAgendaFor(summary.day)
     if (agenda.length) {
       const plans = node('li', 'weekly-plan-summary')
@@ -1298,8 +1315,29 @@ function renderSettings(): void {
   updateAccountUi()
   renderGoals()
   required<HTMLElement>('#logout-panel').hidden = true
+  closeAccountSecurityPanels()
+  required<HTMLElement>('#settings-status').textContent = ''
   renderSettingsSummaries()
   showSettingsPage('root')
+}
+
+function closeAccountSecurityPanels(): void {
+  required<HTMLFormElement>('#change-password-panel').hidden = true
+  required<HTMLFormElement>('#revoke-others-panel').hidden = true
+}
+
+function setAccountSecurityBusy(form: HTMLFormElement, busy: boolean): void {
+  form.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button').forEach((control) => {
+    control.disabled = busy
+  })
+  form.setAttribute('aria-busy', String(busy))
+}
+
+function resetAccountSecurityForm(form: HTMLFormElement): void {
+  form.reset()
+  form.querySelectorAll<HTMLInputElement>('input').forEach((input) => input.setCustomValidity(''))
+  const status = form.querySelector<HTMLElement>('[role="status"]')
+  if (status) status.textContent = ''
 }
 
 required('#settings-account').addEventListener('click', () => {
@@ -1310,6 +1348,86 @@ required('#cancel-logout').addEventListener('click', () => { required<HTMLElemen
 required('#confirm-logout').addEventListener('click', () => {
   required<HTMLElement>('#logout-panel').hidden = true
   void signOut(required<HTMLElement>('#settings-status'))
+})
+
+required<HTMLButtonElement>('#settings-change-password').addEventListener('click', () => {
+  const panel = required<HTMLFormElement>('#change-password-panel')
+  required<HTMLElement>('#logout-panel').hidden = true
+  required<HTMLFormElement>('#revoke-others-panel').hidden = true
+  panel.hidden = false
+  required<HTMLInputElement>('#change-current-password').focus()
+})
+
+required<HTMLButtonElement>('#settings-revoke-others').addEventListener('click', () => {
+  const panel = required<HTMLFormElement>('#revoke-others-panel')
+  required<HTMLElement>('#logout-panel').hidden = true
+  required<HTMLFormElement>('#change-password-panel').hidden = true
+  panel.hidden = false
+  required<HTMLInputElement>('#revoke-current-password').focus()
+})
+
+document.querySelectorAll<HTMLButtonElement>('[data-account-security-cancel]').forEach((button) => {
+  button.addEventListener('click', () => {
+    const formId = button.dataset.accountSecurityCancel
+    if (!formId) return
+    const form = document.getElementById(formId)
+    if (!(form instanceof HTMLFormElement)) return
+    resetAccountSecurityForm(form)
+    form.hidden = true
+  })
+})
+
+required<HTMLFormElement>('#change-password-panel').addEventListener('submit', async (event) => {
+  event.preventDefault()
+  const form = event.currentTarget as HTMLFormElement
+  if (!form.reportValidity()) return
+  const currentPassword = required<HTMLInputElement>('#change-current-password').value
+  const newPassword = required<HTMLInputElement>('#change-new-password').value
+  const confirmation = required<HTMLInputElement>('#change-confirm-password')
+  confirmation.setCustomValidity(newPassword === confirmation.value ? '' : '两次输入的新密码不一致。')
+  if (!form.reportValidity()) { confirmation.reportValidity(); return }
+  const status = required<HTMLElement>('#change-password-status')
+  setAccountSecurityBusy(form, true)
+  status.textContent = ''
+  try {
+    const revoked = await changeAccountPassword(currentPassword, newPassword)
+    status.textContent = '密码已修改；已退出 ' + revoked + ' 个其它会话。当前标签页仍保持登录。'
+    form.reset()
+    required<HTMLInputElement>('#change-confirm-password').setCustomValidity('')
+  } catch (error) {
+    status.textContent = errorMessage(error)
+  } finally {
+    setAccountSecurityBusy(form, false)
+  }
+})
+
+required<HTMLInputElement>('#change-new-password').addEventListener('input', () => {
+  const confirmation = required<HTMLInputElement>('#change-confirm-password')
+  confirmation.setCustomValidity(confirmation.value && confirmation.value !== required<HTMLInputElement>('#change-new-password').value
+    ? '两次输入的新密码不一致。' : '')
+})
+required<HTMLInputElement>('#change-confirm-password').addEventListener('input', () => {
+  const confirmation = required<HTMLInputElement>('#change-confirm-password')
+  confirmation.setCustomValidity(confirmation.value === required<HTMLInputElement>('#change-new-password').value
+    ? '' : '两次输入的新密码不一致。')
+})
+
+required<HTMLFormElement>('#revoke-others-panel').addEventListener('submit', async (event) => {
+  event.preventDefault()
+  const form = event.currentTarget as HTMLFormElement
+  if (!form.reportValidity()) return
+  const status = required<HTMLElement>('#revoke-others-status')
+  setAccountSecurityBusy(form, true)
+  status.textContent = ''
+  try {
+    const revoked = await revokeOtherAccountSessions(required<HTMLInputElement>('#revoke-current-password').value)
+    status.textContent = '已退出 ' + revoked + ' 个其它会话；当前标签页仍保持登录。'
+    form.reset()
+  } catch (error) {
+    status.textContent = errorMessage(error)
+  } finally {
+    setAccountSecurityBusy(form, false)
+  }
 })
 
 required<HTMLFormElement>('#api-form').addEventListener('submit', (event) => {
@@ -1972,12 +2090,24 @@ async function ensureCatalog(): Promise<void> {
     renderPantryChoices()
     renderPublicRecipes()
     renderTodaySummary()
+    renderCatalogNotice()
   })()
   try {
     await catalogPromise
   } finally {
     catalogPromise = null
   }
+}
+
+// Catalog source notices belong to the public recipes view that is actually visible;
+// #recipes-status stays reserved for private-recipe, shopping and local-data copy.
+function renderCatalogNotice(): void {
+  const notice = required<HTMLElement>('#catalog-status')
+  const state = catalogNoticeState(catalogLoadError, catalogRecipes.length + legacyCatalogRecipes.length)
+  notice.textContent = state.text
+  notice.hidden = state.hidden
+  notice.classList.toggle('banner-error', state.tone === 'error')
+  notice.classList.toggle('banner-info', state.tone === 'info')
 }
 
 function getRecipe(id: string): PublicRecipe | undefined {
@@ -2019,6 +2149,7 @@ function renderPublicRecipes(): void {
   if (!publicRecipesNode) return
   const matches = discoverPublicRecipes(catalogRecipes, { ...publicRecipeFilters(), ingredients: [...pantryIngredients] })
   const filtered = matches.map((match) => match.recipe)
+  renderMealIdeas(filtered)
   const cards = filtered.map((recipe) => {
     const match = matches.find((item) => item.recipe.id === recipe.id)
     const card = node('article', 'recipe-card public-recipe-card')
@@ -2063,6 +2194,42 @@ function renderPublicRecipes(): void {
   required<HTMLElement>('#public-recipe-count').textContent = `${filtered.length} 道${historicalCount ? ` · 历史收藏 ${historicalCount} 道` : ''}`
   publicRecipesEmpty.hidden = cards.length > 0
   if (selectedPublicRecipeId && getRecipe(selectedPublicRecipeId)) renderPublicRecipeDetail(selectedPublicRecipeId)
+}
+
+function renderMealIdeas(filtered: PublicRecipe[]): void {
+  const today = localDayKey()
+  const lastCooked = lastCookedByRecipe(localData.cookedMeals, today)
+  const recent = recentRecipes(catalogRecipes, lastCooked)
+  const recentRoot = required<HTMLDetailsElement>('#recent-recipes')
+  const recentList = required<HTMLElement>('#recent-recipe-list')
+  recentRoot.hidden = recent.length === 0
+  recentList.replaceChildren(...recent.map(({ recipe, day }) => {
+    const row = node('div', 'recent-recipe-row')
+    const open = node('button', 'text-button', recipe.name)
+    open.type = 'button'
+    open.dataset.publicAction = 'detail'
+    open.dataset.recipeId = recipe.id
+    const date = node('time', 'recent-recipe-day', `上次 ${day}`)
+    date.dateTime = day
+    row.append(open, date)
+    return row
+  }))
+
+  const choose = required<HTMLButtonElement>('#suggest-recipe')
+  const suggestion = required<HTMLElement>('#recipe-suggestion')
+  choose.hidden = filtered.length === 0
+  const current = filtered.find(recipe => recipe.id === recommendedRecipeId)
+  if (!current) { recommendedRecipeId = null; suggestion.replaceChildren() }
+  choose.textContent = current ? '换一道' : '帮我选一道'
+  choose.disabled = Boolean(current && filtered.length < 2)
+  choose.hidden = filtered.length === 0 || Boolean(current && filtered.length < 2)
+  if (!current) return
+  const card = node('div', 'recipe-suggestion-card')
+  card.append(node('strong', '', current.name), node('span', 'recipe-meta', publicRecipeMeta(current)))
+  const detail = node('button', 'text-button', '看详情')
+  detail.type = 'button'; detail.dataset.publicAction = 'detail'; detail.dataset.recipeId = current.id
+  card.append(detail)
+  suggestion.replaceChildren(card)
 }
 
 function renderPantryChoices(): void {
@@ -2258,6 +2425,30 @@ for (const selector of ['#public-recipe-search', '#public-recipe-difficulty', '#
   required(selector).addEventListener('input', renderPublicRecipes)
   required(selector).addEventListener('change', renderPublicRecipes)
 }
+required<HTMLButtonElement>('#suggest-recipe').addEventListener('click', () => {
+  const filtered = discoverPublicRecipes(catalogRecipes, { ...publicRecipeFilters(), ingredients: [...pantryIngredients] })
+    .map(match => match.recipe)
+  recommendedRecipeId = pickRecipe(filtered, lastCookedByRecipe(localData.cookedMeals, localDayKey()), localDayKey(), recommendedRecipeId ?? undefined)?.id ?? null
+  renderMealIdeas(filtered)
+})
+required<HTMLButtonElement>('#shopping-share').addEventListener('click', async (event) => {
+  const button = event.currentTarget as HTMLButtonElement
+  const listText = pendingListTextForDisplay()
+  if (!listText || shoppingState.dirty || button.disabled) return
+  button.disabled = true
+  try {
+    const result = await shareText('待买清单', listText)
+    if (result === 'shared') toast('已打开系统分享')
+    else if (result === 'copied') toast('待买清单已复制')
+  } catch (error) { shoppingStatus.textContent = errorMessage(error) }
+  finally { button.disabled = false }
+})
+required<HTMLElement>('.recipe-shortcuts').addEventListener('click', (event) => {
+  const target = event.target
+  if (!(target instanceof Element)) return
+  const button = target.closest<HTMLButtonElement>('[data-public-action="detail"]')
+  if (button?.dataset.recipeId) renderPublicRecipeDetail(button.dataset.recipeId)
+})
 publicRecipesNode.addEventListener('click', (event) => {
   const target = event.target
   if (!(target instanceof Element)) return
@@ -2313,9 +2504,45 @@ required('#cook-next').addEventListener('click', () => {
 document.querySelectorAll<HTMLButtonElement>('[data-cook-meal]').forEach((button) => {
   button.addEventListener('click', () => {
     const session = localData.life.cooking
-    const recipes = selectedCookingRecipes()
     const mealSlot = button.dataset.cookMeal as CookedMealSlot | undefined
-    if (!session || !recipes.length || !mealSlot || session.phase !== 'complete') return
+    if (!session || !mealSlot || session.phase !== 'complete') return
+    required<HTMLInputElement>('#cook-meal-slot').value = mealSlot
+    required<HTMLElement>('#cook-status').textContent = ''
+    const review = required<HTMLFormElement>('#cook-meal-review-form')
+    review.hidden = false
+    required<HTMLInputElement>('#cook-actual-minutes').value = ''
+    required<HTMLSelectElement>('#cook-rating').value = ''
+    required<HTMLInputElement>('#cook-actual-minutes').focus()
+  })
+})
+
+required<HTMLFormElement>('#cook-meal-review-form').addEventListener('submit', (event) => {
+    event.preventDefault()
+    const submitter = (event as SubmitEvent).submitter
+    const skipReview = submitter instanceof HTMLButtonElement && submitter.dataset.skipCookReview === 'true'
+    if (skipReview) {
+      required<HTMLInputElement>('#cook-actual-minutes').value = ''
+      required<HTMLSelectElement>('#cook-rating').value = ''
+    }
+    const session = localData.life.cooking
+    const recipes = selectedCookingRecipes()
+    const mealSlot = required<HTMLInputElement>('#cook-meal-slot').value as CookedMealSlot
+    const actualMinutesInput = required<HTMLInputElement>('#cook-actual-minutes')
+    const actualMinutesText = actualMinutesInput.value.trim()
+    const actualMinutes = actualMinutesText ? Number(actualMinutesText) : undefined
+    const ratingText = required<HTMLSelectElement>('#cook-rating').value
+    const rating = ratingText ? Number(ratingText) : undefined
+    if (!session || !recipes.length || !['breakfast', 'lunch', 'dinner'].includes(mealSlot) || session.phase !== 'complete') return
+    if (actualMinutesText && (!/^\d+$/.test(actualMinutesText) || !Number.isSafeInteger(actualMinutes) || (actualMinutes ?? 0) <= 0)) {
+      required<HTMLElement>('#cook-status').textContent = '实际用时须为正整数分钟，或留空不记录。'
+      required<HTMLInputElement>('#cook-actual-minutes').focus()
+      return
+    }
+    if (rating !== undefined && (!Number.isInteger(rating) || rating < 1 || rating > 5)) {
+      required<HTMLElement>('#cook-status').textContent = '口味评分请选择 1–5 分，或选择不评分。'
+      required<HTMLSelectElement>('#cook-rating').focus()
+      return
+    }
     const previous = localData
     try {
       localData = {
@@ -2323,6 +2550,8 @@ document.querySelectorAll<HTMLButtonElement>('[data-cook-meal]').forEach((button
         cookedMeals: saveCookedMeal(localData.cookedMeals, {
           day: session.day, mealSlot, recipeId: recipes[0].id, recipeName: recipes.map((recipe) => recipe.name).join('、'),
           sessionId: session.id, recipeIds: session.recipeIds,
+          ...(actualMinutes !== undefined ? { actualMinutes } : {}),
+          ...(rating !== undefined ? { rating } : {}),
         }),
         life: { ...localData.life, cooking: null },
       }
@@ -2330,6 +2559,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-cook-meal]').forEach((button
       const returnToToday = window.confirm(`已完成${mealSlotLabel(mealSlot)} · ${recipes.map((recipe) => recipe.name).join('、')}。要回到今日看看安排吗？`)
       cookingPaused = true
       cookPanel.hidden = true
+      required<HTMLFormElement>('#cook-meal-review-form').hidden = true
       renderHealthToday()
       renderHealthStats()
       toast(`已记下 · ${mealSlotLabel(mealSlot)}`)
@@ -2340,7 +2570,6 @@ document.querySelectorAll<HTMLButtonElement>('[data-cook-meal]').forEach((button
       localData = previous
       required<HTMLElement>('#cook-status').textContent = errorMessage(error)
     }
-  })
 })
 
 required<HTMLButtonElement>('#resume-cooking').addEventListener('click', () => {
@@ -2410,7 +2639,7 @@ async function loadPrivateRecipes(
 async function loadRecipeData(): Promise<void> {
   try {
     await ensureCatalog()
-    if (catalogLoadError) required<HTMLElement>('#recipes-status').textContent = catalogLoadError
+    renderCatalogNotice()
     setRecipeTab(recipeTab)
     renderCookSession()
     if (recipeTab === 'private') await loadPrivateRecipes()
@@ -2740,6 +2969,7 @@ function renderShoppingResult(): void {
   const pendingTitle = required<HTMLElement>('#shopping-pending-title')
   const boughtTitle = required<HTMLElement>('#shopping-bought-title')
   const buyAll = required<HTMLButtonElement>('#shopping-buy-all')
+  const sharePending = required<HTMLButtonElement>('#shopping-share')
   const boughtList = required<HTMLUListElement>('#shopping-bought-items')
   const startCooking = required<HTMLButtonElement>('#shopping-start-cooking')
   const hasPrivate = shoppingState.privateSelections.length > 0
@@ -2813,11 +3043,27 @@ function renderShoppingResult(): void {
   track.setAttribute('aria-valuemax', String(displayCount))
   pendingTitle.textContent = `待买 ${displayPending}`
   pendingTitle.hidden = displayCount === 0 || displayPending === 0
+  const shareTextValue = pendingListTextForDisplay()
+  sharePending.hidden = !shareTextValue || shoppingState.dirty
+  sharePending.disabled = !shareTextValue || shoppingState.dirty
   boughtTitle.textContent = `已买 ${displayBought}`
   boughtTitle.hidden = displayBought === 0
   buyAll.hidden = displayPending === 0
   shoppingEmpty.hidden = effectiveCount > 0
   shoppingEmpty.textContent = effectiveCount ? '' : '所选菜谱没有可采购的食材。'
+}
+
+function pendingListTextForDisplay(): string {
+  const selectedLegacy = shoppingState.publicSelections.filter(selection =>
+    legacyCatalogRecipes.some(recipe => recipe.id === selection.recipeId))
+  const additional = selectedLegacy.flatMap(selection => {
+    const recipe = getRecipe(selection.recipeId)
+    if (!recipe) return []
+    return (recipe.extraIngredientNames ?? []).map(name => ({
+      name, quantity: selection.servings / recipe.servings, unit: '项',
+    }))
+  })
+  return pendingListText(shoppingState, additional)
 }
 
 function shoppingNotesForDisplay(): ShoppingIngredientNote[] {

@@ -16,6 +16,7 @@ import { GroceryItem } from '../model/ShoppingList';
 import { PeriodTrend, TrendDay, periodTrend, weekDates } from '../model/WeekReview';
 import { readAppPreferences, writeAppPreferences, AppPreferenceValues } from '../data/AppPreferences';
 import { catalogSyncStatus, loadCatalogSnapshot, recipeImageSource, refreshCatalog, watchCatalog } from '../data/CatalogSync';
+import { shareRecipeText } from '../data/RecipeShare';
 
 interface V3TabItem {
   index: number;
@@ -45,6 +46,11 @@ interface V3FilterChip {
 
 interface V3RecipeMenuRow {
   item: CatalogRecipe;
+}
+
+interface V3RecentRecipeView {
+  item: CatalogRecipe;
+  day: string;
 }
 
 interface V3ShoppingRowView {
@@ -109,7 +115,10 @@ struct Main {
   @State statsMetric: string = 'meals';
   @State recipeQuery: string = '';
   @State recipeFilter: string = 'all';
+  @State recommendedRecipeId: string = '';
+  @State recentRecipesOpen: boolean = false;
   @State shoppingBoughtOpen: boolean = false;
+  @State sharingShopping: boolean = false;
   @State feedbackVisible: boolean = false;
   @State feedbackText: string = '';
   @State restoreTick: string = '';
@@ -735,6 +744,78 @@ struct Main {
       (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }
 
+  // Recommendations and history intentionally use only the current active public catalog.
+  // Personal and legacy recipes stay available through the existing browser and favorites flow.
+  private publicVisibleRecipes(): CatalogRecipe[] {
+    const activeIds: Set<string> = new Set<string>(this.catalog.map((item: CatalogRecipe): string => item.id));
+    return this.visibleRecipes().filter((item: CatalogRecipe): boolean => activeIds.has(item.id));
+  }
+
+  private latestCookedDays(): Map<string, string> {
+    const latest = new Map<string, string>();
+    for (const meal of cookedMeals(this.journal)) {
+      if (!validDay(meal.day) || meal.day > this.today) { continue; }
+      for (const id of meal.recipeIds) {
+        if ((latest.get(id) ?? '') < meal.day) { latest.set(id, meal.day); }
+      }
+    }
+    return latest;
+  }
+
+  private recentPublicRecipes(): V3RecentRecipeView[] {
+    const latest = this.latestCookedDays();
+    const rows: V3RecentRecipeView[] = [];
+    this.catalog.forEach((item: CatalogRecipe): void => {
+      const day = latest.get(item.id);
+      if (day) { rows.push({ item: item, day: day }); }
+    });
+    return rows.sort((a: V3RecentRecipeView, b: V3RecentRecipeView): number => b.day.localeCompare(a.day) ||
+        (a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0)).slice(0, 5);
+  }
+
+  private recommendedRecipe(): CatalogRecipe | undefined {
+    return this.publicVisibleRecipes().find((item: CatalogRecipe): boolean => item.id === this.recommendedRecipeId);
+  }
+
+  private chooseRecommendedRecipe(excludeId: string = ''): void {
+    const candidates = this.publicVisibleRecipes();
+    if (!candidates.length) { this.recommendedRecipeId = ''; return; }
+    const latest = this.latestCookedDays();
+    const alternatives = candidates.filter((item: CatalogRecipe): boolean => item.id !== excludeId);
+    const pool = alternatives.length ? alternatives : candidates;
+    const cutoff = shiftDay(this.today, -6);
+    const fresh = pool.filter((item: CatalogRecipe): boolean => (latest.get(item.id) ?? '') < cutoff);
+    const choices = fresh.length ? fresh : pool;
+    this.recommendedRecipeId = choices[Math.floor(Math.random() * choices.length)].id;
+  }
+
+  private clearRecipeRecommendation(): void {
+    this.recommendedRecipeId = '';
+  }
+
+  private canSharePendingShopping(): boolean {
+    const meal = this.shoppingMeal();
+    return !!this.catalogContext && !!meal && meal.phase === 'list' && meal.day >= this.today &&
+      meal.items.length > 0 && this.pendingShopping().length > 0 && !this.sharingShopping;
+  }
+
+  private async sharePendingShopping(): Promise<void> {
+    const context = this.catalogContext;
+    const meal = this.shoppingMeal();
+    if (!context || !meal || !this.canSharePendingShopping()) { return; }
+    const lines = this.pendingShopping().map((item: GroceryItem): string => `${item.name} ${item.quantity} ${item.unit}`);
+    if (!lines.length) { return; }
+    this.sharingShopping = true;
+    this.message = '';
+    try {
+      await shareRecipeText(context, lines.join('\n'), '待买清单');
+    } catch (error) {
+      this.message = error instanceof Error ? error.message : '分享待买清单失败';
+    } finally {
+      this.sharingShopping = false;
+    }
+  }
+
   private filterChipList(): V3FilterChip[] {
     return [
       { label: '全部', key: 'all' },
@@ -790,6 +871,7 @@ struct Main {
   private clearRecipeFilters(): void {
     this.recipeQuery = '';
     this.recipeFilter = 'all';
+    this.clearRecipeRecommendation();
   }
 
 
@@ -1087,7 +1169,76 @@ struct Main {
       .borderRadius(0).fontWeight(this.recipeFilter === item.key ? FontWeight.Medium : FontWeight.Normal)
       .fontColor(this.recipeFilter === item.key ? $r('app.color.v4_ink') : $r('app.color.v4_muted'))
       .border({ width: { bottom: this.recipeFilter === item.key ? 2 : 0 }, color: $r('app.color.v4_accent') })
-      .margin({ right: 18 }).onClick((): void => { this.recipeFilter = item.key; })
+      .margin({ right: 18 }).onClick((): void => { this.recipeFilter = item.key; this.clearRecipeRecommendation(); })
+  }
+
+  @Builder
+  recipeRecommendation() {
+    if (this.publicVisibleRecipes().length) {
+      Column({ space: 7 }) {
+      Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.SpaceBetween }) {
+        Text('帮我选一道').fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_ink'))
+        if (this.recommendedRecipe() && this.publicVisibleRecipes().length > 1) {
+          Button('换一道', { type: ButtonType.Normal }).v4Control().fontSize(14).padding({ left: 4, right: 0 })
+            .onClick((): void => { this.chooseRecommendedRecipe(this.recommendedRecipe()!.id); })
+        }
+      }.width('100%').constraintSize({ minHeight: 40 })
+      if (this.recommendedRecipe()) {
+        Button({ type: ButtonType.Normal }) {
+          Row({ space: 12 }) {
+            if (this.showPhoto(this.recommendedRecipe())) {
+              Image(recipeImageSource(this.recommendedRecipe()!)).width(58).height(58).borderRadius(10).objectFit(ImageFit.Cover)
+                .onError((): void => { this.photoFailed(this.recommendedRecipe()); }).accessibilityLevel('no')
+            } else {
+              Column() { Text(this.recommendedRecipe()!.category).fontSize(12).fontColor($r('app.color.v4_muted')) }
+                .width(58).height(58).borderRadius(10).justifyContent(FlexAlign.Center).backgroundColor($r('app.color.v4_warm'))
+            }
+            Column({ space: 3 }) {
+              Text(this.recommendedRecipe()!.name).fontSize(17).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_ink'))
+              Text(`约 ${this.recommendedRecipe()!.timeMinutes} 分钟 · ${this.difficultyText(this.recommendedRecipe()!.difficulty)} · 原方 ${this.recommendedRecipe()!.servings} 人份`)
+                .fontSize(13).fontColor($r('app.color.v4_muted'))
+            }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+            this.v4Icon($r('app.media.v4_right'), 17)
+          }.width('100%')
+        }.v4Control().width('100%').padding({ left: 0, right: 0, top: 7, bottom: 7 })
+          .onClick((): void => { this.openRecipe(this.recommendedRecipe()!); })
+      } else {
+        Text('点按后从当前筛选的在架菜中挑一道').fontSize(14).fontColor($r('app.color.v4_muted')).width('100%')
+      }
+      if (!this.recommendedRecipe()) {
+        Button('开始推荐', { type: ButtonType.Normal }).v4Control().fontSize(14).padding({ left: 0, right: 0 })
+          .onClick((): void => { this.chooseRecommendedRecipe(); })
+      }
+      }.width('100%').padding({ top: 11, bottom: 7 }).border({ width: { bottom: 1 }, color: $r('app.color.v4_rule') })
+    }
+  }
+
+  @Builder
+  recentRecipesSection() {
+    if (this.recentPublicRecipes().length) {
+      Column({ space: 0 }) {
+      Button({ type: ButtonType.Normal }) {
+        Row({ space: 8 }) {
+          Text('最近做过').fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_ink')).layoutWeight(1)
+          Text(this.recentRecipesOpen ? '收起' : `${this.recentPublicRecipes().length} 道 · 展开`).fontSize(14).fontColor($r('app.color.v4_accent'))
+          Image($r('app.media.v4_down')).width(17).height(17).rotate({ angle: this.recentRecipesOpen ? 180 : 0 }).accessibilityLevel('no')
+        }.width('100%').padding({ top: 9, bottom: 9 })
+      }.v4Control().width('100%').padding(0).accessibilityText(`最近做过，${this.recentRecipesOpen ? '收起' : '展开'}`)
+        .onClick((): void => { this.recentRecipesOpen = !this.recentRecipesOpen; })
+      if (this.recentRecipesOpen) {
+        ForEach(this.recentPublicRecipes(), (row: V3RecentRecipeView) => {
+          Button({ type: ButtonType.Normal }) {
+            Row({ space: 10 }) {
+              Text(row.item.name).fontSize(15).fontColor($r('app.color.v4_ink')).layoutWeight(1)
+              Text(row.day.replace('-', '.').replace('-', '.')).fontSize(13).fontColor($r('app.color.v4_muted'))
+              this.v4Icon($r('app.media.v4_right'), 15)
+            }.width('100%').padding({ top: 7, bottom: 7 })
+          }.v4Control().width('100%').padding(0).border({ width: { bottom: 1 }, color: $r('app.color.v4_rule') })
+            .onClick((): void => { this.openRecipe(row.item); })
+        }, (row: V3RecentRecipeView): string => `${row.item.id}:${row.day}`)
+      }
+      }.width('100%').padding({ top: 7, bottom: 7 }).border({ width: { bottom: 1 }, color: $r('app.color.v4_rule') })
+    }
   }
 
   @Builder
@@ -1348,7 +1499,7 @@ struct Main {
             this.v4Icon($r('app.media.v4_search'), 20)
             TextInput({ text: this.recipeQuery, placeholder: '搜菜名、食材' }).layoutWeight(1).height(48).fontSize(15)
               .fontColor($r('app.color.v4_ink')).placeholderColor($r('app.color.v4_muted')).backgroundColor(Color.Transparent)
-              .padding(0).accessibilityText('搜索菜名或食材').onChange((value: string): void => { this.recipeQuery = value; })
+              .padding(0).accessibilityText('搜索菜名或食材').onChange((value: string): void => { this.recipeQuery = value; this.clearRecipeRecommendation(); })
           }.width('100%').padding({ left: 12, right: 8 }).borderRadius(12).backgroundColor($r('app.color.v4_warm')).margin({ top: 8, bottom: 6 })
           Flex({ wrap: FlexWrap.Wrap }) {
             ForEach(this.filterChipList(), (item: V3FilterChip) => { this.filterChip(item) }, (item: V3FilterChip): string => item.key)
@@ -1360,9 +1511,11 @@ struct Main {
               this.v4Icon($r('app.media.v4_right'), 17)
             }.width('100%')
           }.v4Control().width('100%').padding(0).constraintSize({ minHeight: 48 }).onClick((): void => { this.openRecipeFlow('pantry'); })
+          this.recipeRecommendation()
+          this.recentRecipesSection()
           Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.SpaceBetween }) {
             Button(this.recipeFilter === 'breakfast' ? '早餐 · 显示全部' : '早餐食谱', { type: ButtonType.Normal }).v4Control().fontSize(13).padding(0)
-              .onClick((): void => { this.recipeFilter = this.recipeFilter === 'breakfast' ? 'all' : 'breakfast'; })
+              .onClick((): void => { this.recipeFilter = this.recipeFilter === 'breakfast' ? 'all' : 'breakfast'; this.clearRecipeRecommendation(); })
             Button('多选安排这餐', { type: ButtonType.Normal }).v4Control().fontSize(13).padding(0).onClick((): void => { this.openRecipeFlow('select'); })
           }.width('100%')
           if (this.currentMeal()?.phase === 'cook') {
@@ -1473,9 +1626,15 @@ struct Main {
             if (this.pendingShopping().length) {
               Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.SpaceBetween }) {
                 Text(`待买 ${this.pendingShopping().length}`).fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_ink'))
-                if (this.shoppingMeal()?.phase === 'list') {
-                  Button('全部买齐', { type: ButtonType.Normal }).v4Control().fontSize(15).padding({ left: 4, right: 0 })
-                    .onClick((): void => { this.buyAll(); })
+                Row({ space: 12 }) {
+                  if (this.shoppingMeal()?.phase === 'list') {
+                    Button('全部买齐', { type: ButtonType.Normal }).v4Control().fontSize(15).padding({ left: 4, right: 0 })
+                      .onClick((): void => { this.buyAll(); })
+                  }
+                  if (this.canSharePendingShopping()) {
+                    Button(this.sharingShopping ? '分享中…' : '分享待买', { type: ButtonType.Normal }).v4Control().fontSize(15).padding({ left: 4, right: 0 })
+                      .enabled(!this.sharingShopping).onClick((): void => { this.sharePendingShopping(); })
+                  }
                 }
               }.width('100%').constraintSize({ minHeight: 44 }).margin({ top: 16 })
               ForEach(this.pendingShopping(), (item: GroceryItem) => {

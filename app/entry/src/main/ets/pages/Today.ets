@@ -4,8 +4,9 @@ import { HealthUndoBar } from '../components/HealthUndoBar';
 import { MealDetail } from '../data/Catalog';
 import { loadJournal } from '../data/JournalFile';
 import { deleteHealthRecord, saveHealthRecord } from '../data/HealthRecordUndo';
-import { cookedMeals } from '../model/Cooking';
-import { CookedMeal, CookingCard, HabitEntry, Journal, MealPlan, dayKey, newJournal, shiftDay, sleepMinutes, uniqueId, validDay, validEntry } from '../model/Journal';
+import { cookedMeals, cookingLogForMeal } from '../model/Cooking';
+import { CookedMeal, CookingCard, CookingLog, HabitEntry, Journal, MealPlan, dayKey, newJournal, shiftDay, sleepMinutes, uniqueId, validDay, validEntry } from '../model/Journal';
+import { cookingReviewSummary } from '../model/CookingReview';
 import { readAppPreferences } from '../data/AppPreferences';
 import { loadCatalogSnapshot, watchCatalog } from '../data/CatalogSync';
 
@@ -93,6 +94,21 @@ struct Today {
   }
   private meals(): MealPlan[] { return this.data.meals.filter((meal: MealPlan): boolean => meal.day === this.day); }
   private completed(): CookedMeal[] { return cookedMeals(this.data).filter((meal: CookedMeal): boolean => meal.day === this.day); }
+  private mealLog(meal: MealPlan): CookingLog | undefined { return cookingLogForMeal(this.data, meal.id); }
+  private standaloneLogs(): CookingLog[] {
+    const logs = (this.data.local?.cooking ?? []).filter((record: CookingLog): boolean => record.day === this.day);
+    return logs.filter((record: CookingLog): boolean => !this.data.meals.some((meal: MealPlan): boolean =>
+      meal.phase === 'done' && meal.day === record.day && this.mealLog(meal)?.id === record.id));
+  }
+  private openCookingReview(record: CookingLog): void {
+    const linked = record.mealId ? this.data.meals.find((meal: MealPlan): boolean => meal.id === record.mealId) :
+      this.data.meals.find((meal: MealPlan): boolean => meal.phase === 'done' && meal.day === record.day && this.mealLog(meal)?.id === record.id);
+    if (linked) {
+      this.getUIContext().getRouter().pushUrl({ url: 'pages/Index', params: { mealId: linked.id } });
+    } else {
+      this.getUIContext().getRouter().pushUrl({ url: 'pages/Index', params: { reviewRecordId: record.id } });
+    }
+  }
   private duration(minutes: number): string { return `${Math.floor(minutes / 60)} 小时${minutes % 60 ? ` ${minutes % 60} 分` : ''}`; }
   private kindName(kind: string): string { return kind === 'water' ? '饮水' : kind === 'sleep' ? '睡眠' : '运动'; }
   private fieldHeight(): number { return Math.max(48, Math.ceil(28 * (this.context().config.fontSizeScale ?? 1) + 24)); }
@@ -274,15 +290,34 @@ struct Today {
         }, (entry: HabitEntry): string => entry.id)
         if (this.completed().length) { Text(`自炊 ${this.completed().length} 餐 · 完成的整餐计数`).fontSize(15).fontColor($r('app.color.v4_ink')).width('100%').padding({ top: 14, bottom: 14 }) }
         ForEach(this.meals(), (meal: MealPlan) => {
-          Button({ type: ButtonType.Normal }) {
-            Row({ space: 8 }) {
-              Text(`${meal.phase === 'done' ? '已完成' : meal.phase === 'cook' ? '继续烹饪' : '已安排'} · ${meal.selected.map((id: string): string => this.recipeName(id, meal)).join('、')}`)
-                .fontSize(15).fontColor($r('app.color.v4_ink')).layoutWeight(1)
-              this.icon($r('app.media.v4_right'))
-            }.width('100%')
-          }.recordControl().width('100%').padding({ top: 10, bottom: 10, left: 0, right: 0 })
-            .onClick((): void => { this.getUIContext().getRouter().pushUrl({ url: 'pages/Index', params: { mealId: meal.id, intent: meal.phase === 'list' ? 'shopping' : '' } }); })
+          Column({ space: 2 }) {
+            Button({ type: ButtonType.Normal }) {
+              Row({ space: 8 }) {
+                Text(`${meal.phase === 'done' ? '已完成' : meal.phase === 'cook' ? '继续烹饪' : '已安排'} · ${meal.selected.map((id: string): string => this.recipeName(id, meal)).join('、')}`)
+                  .fontSize(15).fontColor($r('app.color.v4_ink')).layoutWeight(1)
+                this.icon($r('app.media.v4_right'))
+              }.width('100%')
+            }.recordControl().width('100%').padding({ top: 10, bottom: 6, left: 0, right: 0 })
+              .onClick((): void => { this.getUIContext().getRouter().pushUrl({ url: 'pages/Index', params: { mealId: meal.id, intent: meal.phase === 'list' ? 'shopping' : '' } }); })
+            if (meal.phase === 'done') {
+              Text(cookingReviewSummary(this.mealLog(meal))).fontSize(13).fontColor($r('app.color.v4_muted'))
+                .width('100%').padding({ bottom: 8 })
+            }
+          }.width('100%').border({ width: { bottom: 1 }, color: $r('app.color.v4_rule') })
         }, (meal: MealPlan): string => meal.id)
+        ForEach(this.standaloneLogs(), (record: CookingLog) => {
+          Button({ type: ButtonType.Normal }) {
+            Column({ space: 6 }) {
+              Text(record.recipeIds.map((id: string): string => this.recipeName(id)).join('、'))
+                .fontSize(15).fontColor($r('app.color.v4_ink')).width('100%').textAlign(TextAlign.Start)
+              Text(cookingReviewSummary(record)).fontSize(13).fontColor($r('app.color.v4_muted'))
+                .width('100%').textAlign(TextAlign.Start)
+            }.width('100%').alignItems(HorizontalAlign.Start)
+          }.recordControl().width('100%').padding({ top: 12, bottom: 12, left: 0, right: 0 })
+            .border({ width: { bottom: 1 }, color: $r('app.color.v4_rule') })
+            .accessibilityText(`${record.recipeIds.map((id: string): string => this.recipeName(id)).join('、')}，${cookingReviewSummary(record)}，补录或修改`)
+            .onClick((): void => { this.openCookingReview(record); })
+        }, (record: CookingLog): string => record.id)
         if (!this.records().length && !this.completed().length) {
           Column({ space: 12 }) {
             Text('这天还没有记录').fontSize(20).fontColor($r('app.color.v4_ink'))

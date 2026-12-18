@@ -17,7 +17,7 @@ function normalizeApiBaseUrl(value: string): string {
 }
 
 function defaultApiBaseUrl(): string {
-  const configured = import.meta.env.VITE_API_BASE_URL?.trim()
+  const configured = import.meta.env?.VITE_API_BASE_URL?.trim()
   if (configured) {
     try {
       return normalizeApiBaseUrl(configured)
@@ -28,7 +28,7 @@ function defaultApiBaseUrl(): string {
 
   const host = window.location.hostname || '127.0.0.1'
   const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:'
-  const configuredPort = import.meta.env.VITE_BACKEND_PORT?.trim()
+  const configuredPort = import.meta.env?.VITE_BACKEND_PORT?.trim()
   const port = configuredPort && /^\d+$/.test(configuredPort) &&
     Number(configuredPort) >= 1 && Number(configuredPort) <= 65535 ? configuredPort : defaultApiPort
   return `${protocol}//${host}:${port}`

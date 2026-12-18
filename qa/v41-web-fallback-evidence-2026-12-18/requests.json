@@ -1,0 +1,126 @@
+[
+  {
+    "path": "/",
+    "status": 200
+  },
+  {
+    "path": "/assets/index-Bowoaenl.css",
+    "status": 200
+  },
+  {
+    "path": "/assets/dish-tomato-egg-CQnBoRA3.jpg",
+    "status": 200
+  },
+  {
+    "path": "/assets/index-DFvn6T8x.js",
+    "status": 200
+  },
+  {
+    "path": "/catalog/manifest",
+    "status": "net::ERR_CONNECTION_REFUSED"
+  },
+  {
+    "path": "/assets/recipes.offline-sf36xZO2.js",
+    "status": 200
+  },
+  {
+    "path": "/assets/onion-egg-Dspp6DPe.jpg",
+    "status": 200
+  },
+  {
+    "path": "/assets/microwave-egg-custard-DXkgYqAz.jpg",
+    "status": 200
+  },
+  {
+    "path": "/assets/blanched-choy-k_UEtKSq.jpg",
+    "status": 200
+  },
+  {
+    "path": "/assets/snow-peas-sausage-zbF6RQrv.jpg",
+    "status": 200
+  },
+  {
+    "path": "/assets/spinach-egg-CzrZPSk4.jpg",
+    "status": 200
+  },
+  {
+    "path": "/assets/sweet-tomato-CbA8TxKz.jpg",
+    "status": 200
+  },
+  {
+    "path": "/assets/zucchini-egg-BSevqO_J.jpg",
+    "status": 200
+  },
+  {
+    "path": "/assets/pepper-lotus-B5QEz6zG.jpg",
+    "status": 200
+  },
+  {
+    "path": "/assets/shredded-cabbage-C8UKNYlQ.jpg",
+    "status": 200
+  },
+  {
+    "path": "/assets/tomato-noodle-BX9EOPyL.jpg",
+    "status": 200
+  },
+  {
+    "path": "/assets/braised-melon-CHFv4Odb.jpg",
+    "status": 200
+  },
+  {
+    "path": "/assets/mapo-duck-egg-CGSnpu2B.jpg",
+    "status": 200
+  },
+  {
+    "path": "/assets/butter-shrimp-B_h3F8m5.jpg",
+    "status": 200
+  },
+  {
+    "path": "/assets/ham-onigiri-D4xgM6Tk.jpg",
+    "status": 200
+  },
+  {
+    "path": "/assets/corn-ribs-soup-CP91A18r.jpg",
+    "status": 200
+  },
+  {
+    "path": "/",
+    "status": 200
+  },
+  {
+    "path": "/assets/index-Bowoaenl.css",
+    "status": 200
+  },
+  {
+    "path": "/assets/dish-tomato-egg-CQnBoRA3.jpg",
+    "status": 200
+  },
+  {
+    "path": "/assets/index-DFvn6T8x.js",
+    "status": 200
+  },
+  {
+    "path": "/catalog/manifest",
+    "status": 200
+  },
+  {
+    "path": "/catalog/manifest",
+    "status": 200
+  },
+  {
+    "path": "/catalog/releases/de61fbd7454528a3b76868920405eb4b60e4521c273b8738315fbe0e071b9758.json",
+    "status": 200
+  },
+  {
+    "path": "/catalog/releases/de61fbd7454528a3b76868920405eb4b60e4521c273b8738315fbe0e071b9758.json",
+    "status": 200
+  },
+  {
+    "path": "/catalog/photos/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg",
+    "status": 200
+  },
+  {
+    "path": "/catalog/photos/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg",
+    "status": 404
+  }
+]

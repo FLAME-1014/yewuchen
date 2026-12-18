@@ -36,6 +36,8 @@ export interface CookedMeal {
   completedAt: string
   sessionId?: string
   recipeIds?: string[]
+  actualMinutes?: number
+  rating?: number
 }
 
 export type CookedMealDraft = Omit<CookedMeal, 'id' | 'completedAt'>
@@ -121,7 +123,9 @@ function isValidCookedMeal(value: unknown): value is CookedMeal {
     (value.sessionId === undefined || (typeof value.sessionId === 'string' && value.sessionId.trim().length > 0)) &&
     (value.recipeIds === undefined || (Array.isArray(value.recipeIds) && value.recipeIds.length > 0 &&
       value.recipeIds.every((id) => typeof id === 'string' && id.trim().length > 0) && new Set(value.recipeIds).size === value.recipeIds.length &&
-      value.recipeIds.includes(value.recipeId)))
+      value.recipeIds.includes(value.recipeId))) &&
+    (value.actualMinutes === undefined || (typeof value.actualMinutes === 'number' && Number.isSafeInteger(value.actualMinutes) && value.actualMinutes > 0)) &&
+    (value.rating === undefined || (typeof value.rating === 'number' && Number.isInteger(value.rating) && value.rating >= 1 && value.rating <= 5))
 }
 
 function isValidCookedMealList(value: unknown): value is CookedMeal[] {
@@ -166,6 +170,8 @@ export function parseLocalData(value: unknown): LocalAppData | null {
       completedAt: meal.completedAt,
       ...(text(meal.sessionId) ? { sessionId: meal.sessionId } : {}),
       ...(Array.isArray(meal.recipeIds) && meal.recipeIds.every(text) ? { recipeIds: [...meal.recipeIds] } : {}),
+      ...(meal.actualMinutes !== undefined ? { actualMinutes: meal.actualMinutes } : {}),
+      ...(meal.rating !== undefined ? { rating: meal.rating } : {}),
     })),
     life,
   }

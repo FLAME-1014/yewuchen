@@ -84,6 +84,8 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     val sessionAuthenticated = androidx.compose.runtime.mutableStateOf(false)
     val authInProgress = androidx.compose.runtime.mutableStateOf(false)
     val logoutInProgress = androidx.compose.runtime.mutableStateOf(false)
+    val accountSecurityInProgress = androidx.compose.runtime.mutableStateOf(false)
+    val accountSecurityNotice = androidx.compose.runtime.mutableStateOf<AppNotice?>(null)
     val sessionError = androidx.compose.runtime.mutableStateOf<String?>(null)
     val privateRecipesLoading = androidx.compose.runtime.mutableStateOf(false)
     val privateRecipesError = androidx.compose.runtime.mutableStateOf<String?>(null)
@@ -177,6 +179,15 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
                 if (saved && finished && page.value == AppPage.COOKING) page.value = AppPage.COOKED
             } finally { cookingInProgress.value = false }
         }
+    }
+
+    suspend fun saveMealReview(expected: CookedMeal, minutes: String, rating: Int?): Boolean = healthAction(false) {
+        val next = life.value.withMealReview(expected, minutes, rating)
+        if (next != life.value) {
+            persistHealth(snapshot().copy(life = next))
+            notice.value = AppNotice("已保存这餐回顾")
+        }
+        true
     }
 
     fun basketForUser(): Basket {
@@ -328,7 +339,7 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     }
 
     fun retrySavedSession() {
-        if (sessionCheckInProgress.value) return
+        if (sessionCheckInProgress.value || accountSecurityInProgress.value) return
         sessionAuthenticated.value = false
         authAttemptRevision += 1
         validateSavedSession()
@@ -358,7 +369,7 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     }
 
     fun authenticate(username: String, password: String, register: Boolean, inviteCode: String? = null) {
-        if (authInProgress.value || logoutInProgress.value) return
+        if (authInProgress.value || logoutInProgress.value || accountSecurityInProgress.value) return
         val operation = ++authAttemptRevision
         authInProgress.value = true
         notice.value = null
@@ -445,8 +456,53 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
         }
     }
 
+    fun submitAccountSecurity(
+        action: AccountSecurityAction,
+        currentPassword: String,
+        newPassword: String,
+        confirmation: String,
+        onSuccess: () -> Unit,
+    ) {
+        if (accountSecurityInProgress.value || authInProgress.value || logoutInProgress.value || !sessionAuthenticated.value) return
+        val validation = validateAccountSecurityForm(action, currentPassword, newPassword, confirmation)
+        if (!validation.valid) {
+            accountSecurityNotice.value = AppNotice(validation.firstError.orEmpty(), true)
+            return
+        }
+        val authOperation = authAttemptRevision
+        val expectedSessionRevision = transport.sessionRevision()
+        accountSecurityInProgress.value = true
+        accountSecurityNotice.value = null
+        notice.value = null
+        workScope.launch {
+            try {
+                val result = when (action) {
+                    AccountSecurityAction.CHANGE_PASSWORD -> accountRepository.changePassword(currentPassword, newPassword)
+                    AccountSecurityAction.REVOKE_OTHER_SESSIONS -> accountRepository.revokeOtherSessions(currentPassword)
+                }
+                if (authOperation != authAttemptRevision || expectedSessionRevision != transport.sessionRevision()) return@launch
+                notice.value = AppNotice(accountSecuritySuccessMessage(action, result))
+                onSuccess()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (authOperation != authAttemptRevision) return@launch
+                when (accountSecurityFailureDisposition(error)) {
+                    AccountSecurityFailureDisposition.EXPIRE_SESSION -> expireSession()
+                    AccountSecurityFailureDisposition.KEEP_SESSION ->
+                        if (expectedSessionRevision == transport.sessionRevision()) {
+                            // Wrong current password (403), throttling and connection errors all retain this login.
+                            accountSecurityNotice.value = AppNotice(error.message ?: "账号安全操作失败，请重试", true)
+                        }
+                }
+            } finally {
+                accountSecurityInProgress.value = false
+            }
+        }
+    }
+
     fun logout() {
-        if (logoutInProgress.value) return
+        if (logoutInProgress.value || accountSecurityInProgress.value) return
         logoutInProgress.value = true
         resetRecipeRequests()
         val operation = ++authAttemptRevision
@@ -486,6 +542,10 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     }
 
     fun saveServiceAddress(raw: String): Boolean {
+        if (accountSecurityInProgress.value) {
+            notice.value = AppNotice("请等待账号安全操作完成后再修改服务地址", true)
+            return false
+        }
         val result = endpointStore.save(raw)
         if (result.isFailure) {
             notice.value = AppNotice(result.exceptionOrNull()?.message ?: "服务地址无效", true)

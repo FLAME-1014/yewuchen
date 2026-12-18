@@ -226,6 +226,20 @@ html[data-ui="quiet"] .recipe-detail,
 html[data-ui="quiet"] .cook-panel { width: min(100%, 780px); margin-inline: auto; }
 html[data-ui="quiet"] .recipe-detail,
 html[data-ui="quiet"] .cook-panel { margin-top: 20px; }
+html[data-ui="quiet"] .catalog-notice { width: min(100%, 780px); margin: 14px auto 0; border: 1px solid var(--divider); border-radius: 10px; background: var(--info-bg); color: var(--ink); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+html[data-ui="quiet"] .catalog-notice.banner-error { border-color: color-mix(in srgb, var(--danger) 40%, var(--divider)); background: var(--danger-bg); color: var(--danger); }
+html[data-ui="quiet"] .recipe-shortcuts { display: grid; gap: 10px; width: min(100%, 780px); margin: 14px auto; }
+html[data-ui="quiet"] .recipe-shortcuts > details { border: 1px solid var(--divider); border-radius: 10px; padding: 10px 14px; background: var(--surface); }
+html[data-ui="quiet"] .recipe-shortcuts summary { min-height: 36px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+html[data-ui="quiet"] .recent-recipe-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--divider); padding: 7px 0; }
+html[data-ui="quiet"] .recent-recipe-day { flex: none; color: var(--muted); font-size: 13px; }
+html[data-ui="quiet"] .recipe-choice-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; }
+html[data-ui="quiet"] .recipe-choice-row > #recipe-suggestion:empty { display: none; }
+html[data-ui="quiet"] .recipe-suggestion-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border: 1px solid var(--divider); border-radius: 10px; padding: 10px 14px; background: var(--surface); }
+html[data-ui="quiet"] .recipe-suggestion-card .recipe-meta { margin: 0; color: var(--muted); }
+html[data-ui="quiet"] .shopping-pending-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+html[data-ui="quiet"] .shopping-pending-heading .shopping-group-title { margin-bottom: 0; }
+@media (max-width: 420px) { html[data-ui="quiet"] .recipe-choice-row { grid-template-columns: 1fr; } html[data-ui="quiet"] .shopping-pending-heading { align-items: flex-start; flex-wrap: wrap; } }
 .pantry-disclosure { margin-top: 12px; }
 .pantry-disclosure > summary,
 .shopping-picker > summary { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 14px; color: var(--ink); cursor: pointer; list-style: none; }

@@ -1,0 +1,34 @@
+OUT C:\Users\25618\AppData\Local\Temp\V41-WEB-02-vcbb5pfx.vh1\source-return-g79bVY
+STATIC http://127.0.0.1:61888
+BACKEND http://127.0.0.1:30182 pid=32024 MEAL_CATALOG_SYNC=off
+CHROMIUM 159.0.8154.6
+ERROR TimeoutError locator.waitFor: Timeout 8500ms exceeded.
+Call log:
+[2m  - waiting for locator('#auth-enter') to be visible[22m
+[2m    20 × locator resolved to hidden <button type="button" id="auth-enter" class="primary-button">进入一人食</button>[22m
+
+route #auth focus auth-confirm
+CLOSED browser
+STOPPED backend [null,"SIGTERM"]
+CLOSED static
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 8500ms exceeded.
+Call log:
+  - waiting for locator('#auth-enter') to be visible
+    20 × locator resolved to hidden <button type="button" id="auth-enter" class="primary-button">进入一人食</button>
+
+    at see (C:\Users\25618\AppData\Local\Temp\V41-WEB-02-vcbb5pfx.vh1\core.mjs:59:42)
+    at C:\Users\25618\AppData\Local\Temp\V41-WEB-02-vcbb5pfx.vh1\return.mjs:5:650
+    at async run (C:\Users\25618\AppData\Local\Temp\V41-WEB-02-vcbb5pfx.vh1\core.mjs:95:3)
+    at async file:///C:/Users/25618/AppData/Local/Temp/V41-WEB-02-vcbb5pfx.vh1/return.mjs:2:1 {
+  log: [
+    "  - waiting for locator('#auth-enter') to be visible",
+    '    20 × locator resolved to hidden <button type="button" id="auth-enter" class="primary-button">进入一人食</button>'
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.15.0

@@ -1,0 +1,12 @@
+
+> yirenshi-web@0.1.0 test
+> tsx --test
+
+✔ offline fallback notice is visible, informational and keeps its original copy (6.0378ms)
+✔ a catalog that also fails the offline bundle is an error notice (0.3981ms)
+✔ no catalog notice is rendered while the online catalog succeeds (1.0413ms)
+✔ the catalog notice lives in the public recipes panel, not in the private panel (51.5621ms)
+✔ catalog failure copy is never written into the private-panel status line (12.0333ms)
+✔ uses Monday through Sunday across year boundaries and all days of a leap month (5.7698ms)
+✔ completing Tuesday does not complete Thursday and single-day skips can be undone (3.1296ms)
+✔ locates a persisted whole-meal step across ordered dishes (0.6899ms)

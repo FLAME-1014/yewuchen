@@ -1,0 +1,246 @@
+{
+  "schemaVersion": 1,
+  "task": "V41-RC-02",
+  "run": "run_12ec80d6210a",
+  "baselineCommit": "ebdece60a42bf8898b679efbe20715c6373936e0",
+  "gitBranch": "main",
+  "sourceObjectHash": "git-sha1",
+  "note": "Committed baseline input objects. This is a source snapshot; artifact acceptance is pending. Per-domain modifications require a new input record before claiming a final candidate.",
+  "sources": [
+    {
+      "domain": "Android",
+      "path": "android/app/src",
+      "gitObjectId": "3bec5e5449962de0dfe2c8e43df11ea10016da56"
+    },
+    {
+      "domain": "Android",
+      "path": "android/app/build.gradle.kts",
+      "gitObjectId": "a207ab2a74ddfe1693ed6944290ca1f7c7739789"
+    },
+    {
+      "domain": "Android",
+      "path": "android/build.gradle.kts",
+      "gitObjectId": "6f5c6327987cb6663ec4765f908071e8de0c936a"
+    },
+    {
+      "domain": "Android",
+      "path": "android/settings.gradle.kts",
+      "gitObjectId": "fecc5852a14dd1e62b9932e2b601964c9e80256d"
+    },
+    {
+      "domain": "Android",
+      "path": "android/gradle/wrapper/gradle-wrapper.properties",
+      "gitObjectId": "c200262eafd12135493b744e52966bd632144c44"
+    },
+    {
+      "domain": "HarmonyOS",
+      "path": "app/AppScope",
+      "gitObjectId": "19211fd4604d59607842e2093e0ba6f5d28d4787"
+    },
+    {
+      "domain": "HarmonyOS",
+      "path": "app/entry/src",
+      "gitObjectId": "984a4b4c2b0ef248cb64ce1d3464c23e90916bc3"
+    },
+    {
+      "domain": "HarmonyOS",
+      "path": "app/hvigor",
+      "gitObjectId": "3bff99177e6cd357382e22a2cbea7a872bca80e6"
+    },
+    {
+      "domain": "HarmonyOS",
+      "path": "app/hvigorfile.ts",
+      "gitObjectId": "47113e2e36ecefde41c136272a0bd6ff745cffe4"
+    },
+    {
+      "domain": "HarmonyOS",
+      "path": "app/oh-package.json5",
+      "gitObjectId": "e45975857db8f75eba687659d155219ccd191886"
+    },
+    {
+      "domain": "HarmonyOS",
+      "path": "app/oh-package-lock.json5",
+      "gitObjectId": "25c0e8172e819d85679a1cd5997ad0bf7b3cba80"
+    },
+    {
+      "domain": "HarmonyOS",
+      "path": "app/entry/oh-package.json5",
+      "gitObjectId": "248c3b7541a589682a250f86a6d3ecf7414d2d6a"
+    },
+    {
+      "domain": "Web",
+      "path": "web/src",
+      "gitObjectId": "cb6eb253f40a2be98787548a33dfb0875981d297"
+    },
+    {
+      "domain": "Web",
+      "path": "web/tests",
+      "gitObjectId": "55dce65e5a48c5c03fdfe115fd1378e42ccdfed0"
+    },
+    {
+      "domain": "Web",
+      "path": "web/package.json",
+      "gitObjectId": "79a4e43e5eb796a7a02dc7fd48b65872fcdae471"
+    },
+    {
+      "domain": "Web",
+      "path": "web/package-lock.json",
+      "gitObjectId": "1e5be448283def82ab471d1368a2bf9d593bd108"
+    },
+    {
+      "domain": "Web",
+      "path": "web/index.html",
+      "gitObjectId": "6c1ad797436893af861f84e6d55440dfefb2add5"
+    },
+    {
+      "domain": "Web",
+      "path": "web/tsconfig.json",
+      "gitObjectId": "af2b6063feb8f8558791b8f17b4af7aaaa05a4fe"
+    },
+    {
+      "domain": "Backend",
+      "path": "backend/server.cjs",
+      "gitObjectId": "0da4d5e328be6e2c8f22f0a4c856c4959734093a"
+    },
+    {
+      "domain": "Backend",
+      "path": "backend/lib",
+      "gitObjectId": "a7f14568873a7b48df0353593dfab9a465cedc7d"
+    },
+    {
+      "domain": "Backend",
+      "path": "backend/data/recipes.json",
+      "gitObjectId": "352ef309064a466236c025b91de2b5aea2af9825"
+    },
+    {
+      "domain": "Backend",
+      "path": "backend/dist",
+      "gitObjectId": "febe06fa8b00bd5b2d027b48738863f30f983633"
+    },
+    {
+      "domain": "Backend",
+      "path": "backend/CONTRACT.md",
+      "gitObjectId": "1c96393c8471e25c4de179ac8e87bf2e94c85574"
+    },
+    {
+      "domain": "Backend",
+      "path": "backend/config",
+      "gitObjectId": "7a7bef4428a3b4b3fc1fd52ee1a7cecbbb16a500"
+    },
+    {
+      "domain": "Shared",
+      "path": "shared/transfer",
+      "gitObjectId": "55bc65ff52c340c3dad1be4ee5f43888a3e735e1"
+    },
+    {
+      "domain": "Design",
+      "path": "design/v4/quiet",
+      "gitObjectId": "1af830038e81f0a7b194ae5dc2fb9c07511a5056"
+    },
+    {
+      "domain": "Design",
+      "path": "design/v4/system",
+      "gitObjectId": "58311b4e8eb184a7bc388214a523702383caeda1"
+    }
+  ],
+  "artifacts": {
+    "Android": {
+      "status": "g03_source_fix_built_device_retest_blocked",
+      "previousApkSha256": "4d85516f4c6bfb511aa74c610c05ab9ea64e9b77d361ee150da2463440b76f97",
+      "installReadbackPreviouslyMatched": true,
+      "g03PrimaryAction": "source fixed: edit is the single primary action; purchase/share/delete are secondary; new APK device retest blocked",
+      "unfinished": [
+        "G recipe save/reopen",
+        "section import roundtrip",
+        "photo retry and source return",
+        "420dp and keyboard/back",
+        "restore v1/v2/failed write/reminder race"
+      ],
+      "avdCleared": true,
+      "avdShutdown": true,
+      "isolatedBackendPort30181Stopped": true,
+      "currentObservation": "Partial report exists at qa/v41-android-acceptance-followup-2026-12-17.md. It records APK/readback/source hashes, 69 total PNG/XML/JSON triplets (19 G-prefixed), G03/G04 detail and G11/G12 entry observations, G20-G24C 360dp dark 1.3x long-form/IME layout evidence, and TalkBack binding without speech verification. Product save/reopen/photo/import/401/restore remain unverified. Worker confirms pm clear Success, tcp:30181 reverse removed, isolated private dir deleted after path verification, PID 564 stopped, v41_g_refine shut down; adb targets empty and listener/process absent",
+      "knownIssueSeverity": "source P2 fixed in 0e7973c5…; device confirmation remains blocked because no Android target is available",
+      "fixReport": "qa/v41-android-g03-fix-2026-12-18.md",
+      "fixedApkSha256": "0e7973c5241ee0f991cc6e67c16e130a86cc9f16ab557da2c105744ea8e6ba7e",
+      "fixSourceManifestSha256": "3c3f8338d5bd7e0941c6588d9eb98dc97eb0fe4e23ab0fc771079db7906a1aef",
+      "fixValidation": "assembleDebug + compileDebugUnitTestKotlin successful; 9/9 JVM entries exit 0; no online Android device/AVD, so new candidate G03/360-420/dark/1.3/TalkBack device retest blocked",
+      "originalOwner": "4af06191-f55a-4fe2-8cc5-44a610a95349",
+      "retryStatus": "AND-08 partial report and cleanup completed; fix task task_89ea7d924507 / ctx_e5ce7d9c311d completed; source P2 fixed, device confirmation pending"
+    },
+    "HarmonyOS": {
+      "status": "built_device_blocked",
+      "signedHap": "app/entry/build/default/outputs/default/entry-default-signed.hap",
+      "signedHapSha256": "b6dcec50b5e7d354ce7e450bea784738a6be44b98db404ddc8a4b0cc22e5ec80",
+      "unsignedHapSha256": "9936dd11f35e20960bbe1ba6520e1cb60b146062646741da0b61a60862792eb4",
+      "inputManifest": "app/.cache/v41-hm-02/inputs.before.json",
+      "inputManifestSha256": "2edd494875d77a5b10829eb9324bbacdd032c22ef7821cf54541aebbb5cdf5529",
+      "inputCount": 151,
+      "buildLogSha256": "c5b6115fb4e3d62c6e0177ec881292386ed7abf5c90e4b25b95a57e98affc703",
+      "buildTasksExecuted": "33/33",
+      "compileWarnings": 160,
+      "warningDelta": 0,
+      "onlineHdcTargets": 0,
+      "highestConfiguredApi": 22,
+      "compatibleApiRequired": 24,
+      "deviceAcceptance": "blocked",
+      "sourceCommit": "ebdece60a42bf8898b679efbe20715c6373936e0"
+    },
+    "Web": {
+      "status": "fallback_p2_fixed_targeted_retest_passed",
+      "offlineBundleVerified": "15 bundled recipes loaded with backend unavailable",
+      "browser": "Chromium 159",
+      "layoutsObserved": [
+        "360/390/420 shopping light+dark",
+        "360/390/420 stats light+dark",
+        "390 registration/reopen/photo/logout pages",
+        "390/420 photo pages; selected screenshots and metrics only"
+      ],
+      "visualScript": "offline automation passed bundle fallback, shopping generation and bought-state reload, cooking interruption/reopen at 2/7, completion, reload, and exactly-one-dinner stats; the trailing request-guard error occurred after those assertions because cross-document localStorage was inaccessible. Auth-source-return automation timed out before route assertion; additional notification/file/mobile checks unverified",
+      "realBackendAcceptance": "verified against isolated real backend: fictional registration, private recipe create, refresh/reopen metadata+dinner slot+scaled ingredients+sections readback, photo add/download/replace requests and backend logout. Photo delete HTTP was observed in a follow-up attempt but the runner failed its UI wait before proving the flow end-to-end. Offline public cook-complete is verified separately",
+      "realBackendRunState": "registration, private-recipe create/reopen metadata+sections, photo add/download/replace and backend logout observed. Photo-delete attempt logged DELETE request, then automation reported expected GET detail missing because client uses in-memory recipe; no product failure. Auth-source-return timed out at locator waits before route assertion",
+      "productObservation": "confirmed on online catalog failure + successful offline-bundle fallback: #recipes-status holds the fallback message inside hidden #private-recipes-panel while public panel is visible; browser log: hidden=false, privatePanelHidden=true, publicPanelHidden=false, hasCards=15",
+      "productsDefect": "closed: fallback source notice now renders in visible #public-recipes-panel via #catalog-status; original #recipes-status semantics preserved. Targeted Chromium 159 failure/fallback and synthetic success checks passed",
+      "fixReport": "qa/v41-web-fallback-fix-2026-12-18.md",
+      "fixEvidence": "qa/v41-web-fallback-evidence-2026-12-18/",
+      "fixedSourceObjects": {"webSrc": "eee8dbbb9390267f8a350313aec3289768bc421c", "webTests": "53ec961b44336fceaaf76f1ebea7640465ed55b6", "indexHtml": "ac2e722ca795b27cec3cc81d260895c999f5c624"},
+      "fixedValidation": "npm test 35/35; npm run build successful, 19 modules; Chromium 159 targeted fallback passed at 1280/420/390/360 light/dark with no horizontal overflow; full private-flow and real devices remain unrerun",
+      "isolatedService": "30182 listener absent; fix worker completed and report/evidence are archived under qa/v41-web-fallback-fix-2026-12-18 and qa/v41-web-fallback-evidence-2026-12-18; prior acceptance evidence remains under qa/v41-web-evidence-2026-12-17"
+    },
+    "Backend": {
+      "status": "read_only_service_integration",
+      "publicDeploymentVerified": false
+    }
+  },
+  "acceptance": {
+    "Android": "G03 source fix built and 9/9 JVM validated in APK 0e7973c5…; new candidate device retest blocked by no Android target; remaining G/restore/TalkBack gaps open",
+    "HarmonyOS": "candidate_built_device_gate_blocked",
+    "Web": "fallback P2 fixed and targeted Chromium 159 retest passed; npm test 35/35 and build passed; prior real-backend/private and offline core evidence remains partial, source-return/full private-flow/mobile/device checks remain open",
+    "trial": "not_started"
+  },
+  "tasks": {
+    "Android": {
+      "task": "task_14af1bd04d85",
+      "dispatch": "ctx_97d03675eeb6",
+      "status": "failed_then_follow_up_completed_partial",
+      "followUpTask": "task_4b69eb4762e3",
+      "followUpDispatch": "ctx_944beb409194",
+      "fixTask": "task_89ea7d924507",
+      "fixDispatch": "ctx_e5ce7d9c311d",
+      "fixStatus": "completed_source_built_device_retest_blocked"
+    },
+    "Web": {
+      "task": "task_65e484e8d793",
+      "dispatch": "ctx_2279db1354a9",
+      "status": "failed_after_partial_report_then_fix_completed",
+      "fixTask": "task_ec2142cb645f",
+      "fixDispatch": "ctx_c306b685f78b",
+      "fixStatus": "completed_targeted_retest_passed"
+    },
+    "HarmonyOS": {
+      "task": "task_17ed277e5b7f",
+      "dispatch": "ctx_b75c322c062c",
+      "status": "succeeded_device_blocked"
+    }
+  }
+}

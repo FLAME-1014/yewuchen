@@ -14,6 +14,20 @@ function sameDishes(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((id: string): boolean => b.includes(id));
 }
 
+// Legacy quick check-ins can be paired only when both the meal and record are unambiguous.
+export function cookingLogForMeal(journal: Journal, mealId: string): CookingLog | undefined {
+  const records = journal.local?.cooking ?? [];
+  const linked = records.find((record: CookingLog): boolean => record.mealId === mealId);
+  if (linked) { return linked; }
+  const meal = journal.meals.find((row: MealPlan): boolean => row.id === mealId && row.phase === 'done');
+  if (!meal) { return undefined; }
+  const standalone = records.filter((record: CookingLog): boolean => record.mealId === undefined &&
+    record.day === meal.day && sameDishes(record.recipeIds, meal.selected));
+  const matches = journal.meals.filter((row: MealPlan): boolean => row.phase === 'done' && row.day === meal.day &&
+    sameDishes(row.selected, meal.selected) && !records.some((record: CookingLog): boolean => record.mealId === row.id));
+  return standalone.length === 1 && matches.length === 1 ? standalone[0] : undefined;
+}
+
 // A planned meal is keyed by its stable ID. A standalone check-in is keyed by date and meal slot.
 // A second submission updates the same record. Pass all dishes of the meal in recipeIds.
 export function checkIn(journal: Journal, catalog: CatalogRecipe[], input: CheckInInput): CookingLog {

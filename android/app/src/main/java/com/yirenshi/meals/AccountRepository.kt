@@ -27,6 +27,32 @@ class AccountRepository(
         }
     }
 
+    internal suspend fun changePassword(currentPassword: String, newPassword: String): AccountSecurityResult {
+        val validation = validateAccountSecurityForm(AccountSecurityAction.CHANGE_PASSWORD, currentPassword, newPassword, newPassword)
+        require(validation.valid) { validation.firstError.orEmpty() }
+        return securityRequest(
+            "/auth/password/change",
+            JSONObject().put("currentPassword", currentPassword).put("newPassword", newPassword).toString(),
+        )
+    }
+
+    internal suspend fun revokeOtherSessions(currentPassword: String): AccountSecurityResult {
+        val validation = validateAccountSecurityForm(AccountSecurityAction.REVOKE_OTHER_SESSIONS, currentPassword)
+        require(validation.valid) { validation.firstError.orEmpty() }
+        return securityRequest("/auth/sessions/revoke-others", JSONObject().put("currentPassword", currentPassword).toString())
+    }
+
+    private suspend fun securityRequest(path: String, body: String): AccountSecurityResult {
+        val expectedSessionRevision = transport.sessionRevision()
+        return withContext(Dispatchers.IO) {
+            val response = requireSuccessful(
+                transport.request("POST", path, body, requiresBearer = true, expectedSessionRevision = expectedSessionRevision),
+            )
+            // A 403 is a business error, not a logout. Neither success nor 403 rewrites the encrypted token.
+            parseAccountSecurityResponse(response.body)
+        }
+    }
+
     suspend fun logout() {
         val logoutSessionRevision = transport.sessionRevision()
         withContext(Dispatchers.IO) {

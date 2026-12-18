@@ -166,11 +166,55 @@ async function logout(userId, digest) {
   });
 }
 
+/** 两项账号安全操作共用口令校验与锁顺序（users → sessions），锁内重新核验当前会话。 */
+async function verifyAndRevokeOtherSessions(userId, digest, currentPassword, newPassword) {
+  if (typeof currentPassword !== 'string' || !currentPassword) return fail(400, '须提供当前密码');
+  return store.withLock('users', () => store.withLock('sessions', () => {
+    const now = Date.now();
+    const users = store.readUsers();
+    const sessions = store.readSessions();
+    const user = users.users.find(item => item.id === userId);
+    const current = sessions.sessions.find(session => session.userId === userId && session.tokenHash === digest
+      && Date.parse(session.expiresAt) > now);
+    if (!user || !current) return fail(401, '会话无效或已过期');
+    if (!verifyPassword(currentPassword, user.salt, user.hash)) return fail(403, '当前密码不正确');
+
+    let revokedSessions = 0;
+    sessions.sessions = sessions.sessions.filter(session => {
+      if (session.userId !== userId || session.tokenHash === digest || !(Date.parse(session.expiresAt) > now)) return true;
+      revokedSessions += 1;
+      return false;
+    });
+    if (newPassword !== undefined) {
+      const salt = crypto.randomBytes(16).toString('hex');
+      user.hash = hashPassword(newPassword, salt);
+      user.salt = salt;
+    }
+    // 先落盘会话撤销，避免会话文件写入失败后留下「已改密、旧会话仍有效」的状态。
+    if (revokedSessions) store.writeSessions(sessions);
+    if (newPassword !== undefined) store.writeJsonAtomic(store.usersFile, users);
+    return { status: 200, body: { ok: true, revokedSessions } };
+  }));
+}
+
+function changePassword(userId, digest, currentPassword, newPassword) {
+  if (typeof newPassword !== 'string' || newPassword.length < PASSWORD_MIN || newPassword.length > PASSWORD_MAX) {
+    return Promise.resolve(fail(400, '密码长度须为 8 到 128 位'));
+  }
+  return verifyAndRevokeOtherSessions(userId, digest, currentPassword, newPassword);
+}
+
+function revokeOtherSessions(userId, digest, currentPassword) {
+  return verifyAndRevokeOtherSessions(userId, digest, currentPassword);
+}
+
 module.exports = {
   register,
   login,
   authenticate,
   logout,
+  changePassword,
+  revokeOtherSessions,
   publicUser,
   tokenHash,
   verifyPassword,

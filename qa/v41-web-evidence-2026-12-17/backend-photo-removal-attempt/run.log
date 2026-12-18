@@ -1,0 +1,15 @@
+OUT C:\Users\25618\AppData\Local\Temp\V41-WEB-02-vcbb5pfx.vh1\backend-24sZAL
+STATIC http://127.0.0.1:62769
+BACKEND http://127.0.0.1:30182 pid=19956 MEAL_CATALOG_SYNC=off
+CHROMIUM 159.0.8154.6
+PASS real registration and return to private recipes qa_dc50324fbaa6
+FOCUS #recipe-name
+PASS real backend create
+PASS persisted meta and section survive browser reload
+PASS real backend photo upload and fetch
+PASS photo replacement
+ERROR Error HTTP request missing: [{"method":"GET","path":"/my/recipes","status":200,"version":"2.0.0"},{"method":"GET","path":"/my/recipes/:id/photo","status":200,"version":"2.0.0"},{"method":"POST","path":"/my/recipes/:id/photo","status":201,"version":"2.0.0"},{"method":"GET","path":"/my/recipes/:id/photo","status":200,"version":"2.0.0"},{"method":"GET","path":"/my/recipes","status":200,"version":"2.0.0"},{"method":"GET","path":"/my/recipes/:id/photo","status":200,"version":"2.0.0"},{"method":"DELETE","pa
+route #recipes focus recipe-name
+CLOSED browser
+STOPPED backend [null,"SIGTERM"]
+CLOSED static

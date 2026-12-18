@@ -250,6 +250,7 @@
         </div>
 
         <section id="public-recipes-panel" role="tabpanel" aria-labelledby="public-recipes-tab">
+          <p class="banner banner-info catalog-notice" id="catalog-status" role="status" aria-live="polite" hidden></p>
           <div class="recipe-filters">
             <div class="field grow-field"><label for="public-recipe-search">搜索菜名或食材</label><input id="public-recipe-search" type="search" placeholder="例如 番茄、鸡蛋" /></div>
             <div class="field"><label for="public-recipe-difficulty">难度</label><select id="public-recipe-difficulty"><option value="">全部难度</option><option value="easy">简单</option><option value="medium">适中</option><option value="hard">较难</option></select></div>
@@ -257,6 +258,16 @@
             <div class="field"><label for="public-recipe-max-minutes">最长用时</label><select id="public-recipe-max-minutes"><option value="">不限</option><option value="10">10 分钟</option><option value="15">15 分钟</option><option value="20">20 分钟</option><option value="30">30 分钟</option></select></div>
           </div>
           <details class="pantry-disclosure"><summary>用手边食材找菜</summary><fieldset class="choice-field pantry-filter" id="pantry-filter"><legend>已有食材（仅本次筛选）</legend><div id="pantry-ingredients"></div><button class="text-button" id="pantry-clear" type="button">清空已有食材</button></fieldset></details>
+          <div class="recipe-shortcuts">
+            <details id="recent-recipes" hidden>
+              <summary>最近做过</summary>
+              <div id="recent-recipe-list"></div>
+            </details>
+            <div class="recipe-choice-row">
+              <button class="secondary-button" type="button" id="suggest-recipe" hidden>帮我选一道</button>
+              <div id="recipe-suggestion" role="status" aria-live="polite"></div>
+            </div>
+          </div>
           <div class="section-heading"><h2>公共菜谱</h2><span id="public-recipe-count">0 道</span></div>
           <div class="recipe-grid" id="public-recipes"></div>
           <div class="empty-state" id="public-recipes-empty" hidden><h3>没有匹配的菜谱</h3><p>换个搜索词或放宽筛选条件。</p></div>
@@ -268,7 +279,16 @@
             <div class="form-actions"><button class="secondary-button" id="cook-previous" type="button">上一步</button><button class="primary-button" id="cook-next" type="button">下一步</button></div>
             <div class="cook-complete" id="cook-complete" hidden>
               <p>做完了，记下这顿饭吧。</p>
+              <p class="cook-review-hint">选择餐次后可填写实际用时和口味；留空表示未记录。</p>
               <div class="meal-choice" role="group" aria-label="选择餐次"><button type="button" data-cook-meal="breakfast">早餐</button><button type="button" data-cook-meal="lunch">午餐</button><button type="button" data-cook-meal="dinner">晚餐</button></div>
+              <form class="cook-review-form" id="cook-meal-review-form" hidden>
+                <input id="cook-meal-slot" type="hidden" />
+                <div class="form-grid">
+                  <div class="field"><label for="cook-actual-minutes">实际用时（分钟，可留空）</label><input id="cook-actual-minutes" type="text" inputmode="numeric" autocomplete="off" placeholder="例如 25" /></div>
+                  <div class="field"><label for="cook-rating">口味评分（可留空）</label><select id="cook-rating"><option value="">不评分</option><option value="1">1 分</option><option value="2">2 分</option><option value="3">3 分</option><option value="4">4 分</option><option value="5">5 分</option></select></div>
+                </div>
+                <div class="form-actions"><button class="primary-button" type="submit">记下这餐</button><button class="text-button" type="submit" data-skip-cook-review="true">跳过回顾，记下这餐</button></div>
+              </form>
               <p class="status-line" id="cook-status" role="status" aria-live="polite"></p>
             </div>
           </section>
@@ -398,7 +418,10 @@
                 <output id="shopping-progress" aria-live="polite">还没有清单</output>
                 <button class="text-button" id="shopping-buy-all" type="button" hidden>全部买齐</button>
               </div>
-              <h3 class="shopping-group-title" id="shopping-pending-title" hidden></h3>
+              <div class="shopping-pending-heading">
+                <h3 class="shopping-group-title" id="shopping-pending-title" hidden></h3>
+                <button class="text-button" id="shopping-share" type="button" hidden>分享待买</button>
+              </div>
               <ul id="shopping-items"></ul>
               <h3 class="shopping-group-title" id="shopping-bought-title" hidden></h3>
               <ul id="shopping-bought-items"></ul>
@@ -478,6 +501,23 @@
           <div class="settings-card settings-account-card">
             <button class="settings-row" id="settings-account" type="button"><span><strong>账号与登录</strong><small id="settings-account-status">未登录</small></span><span class="settings-chevron" aria-hidden="true">›</span></button>
             <div class="settings-panel" id="logout-panel" hidden><p>退出登录会清除当前服务会话；本机生活记录保留，个人菜谱仍保存在服务端。</p><div class="inline-actions"><button class="danger-button" id="confirm-logout" type="button">确认退出登录</button><button class="text-button" id="cancel-logout" type="button">取消</button></div></div>
+            <button class="settings-row" id="settings-change-password" type="button" hidden><span><strong>修改密码</strong><small>验证当前密码后设置新密码</small></span><span class="settings-chevron" aria-hidden="true">›</span></button>
+            <form class="settings-panel account-security-panel" id="change-password-panel" hidden>
+              <p>修改后其它已登录端下次使用时需要重新登录；当前标签页会保持登录。</p>
+              <div class="field password-field"><label for="change-current-password">当前密码</label><div class="input-with-button"><input id="change-current-password" type="password" required minlength="8" maxlength="128" autocomplete="current-password" /><button class="field-button" type="button" data-password-target="change-current-password" aria-pressed="false">显示</button></div></div>
+              <div class="field password-field"><label for="change-new-password">新密码</label><div class="input-with-button"><input id="change-new-password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" /><button class="field-button" type="button" data-password-target="change-new-password" aria-pressed="false">显示</button></div></div>
+              <div class="field password-field"><label for="change-confirm-password">确认新密码</label><div class="input-with-button"><input id="change-confirm-password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" /><button class="field-button" type="button" data-password-target="change-confirm-password" aria-pressed="false">显示</button></div></div>
+              <div class="inline-actions"><button class="primary-button" type="submit">确认修改密码</button><button class="text-button" type="button" data-account-security-cancel="change-password-panel">取消</button></div>
+              <p class="status-line" id="change-password-status" role="status" aria-live="polite"></p>
+            </form>
+            <button class="settings-row" id="settings-revoke-others" type="button" hidden><span><strong>退出其他会话</strong><small>仅保留当前标签页的登录状态</small></span><span class="settings-chevron" aria-hidden="true">›</span></button>
+            <form class="settings-panel account-security-panel" id="revoke-others-panel" hidden>
+              <p>确认后，其他已登录端下次使用时需要重新登录；当前标签页会保持登录。</p>
+              <div class="field password-field"><label for="revoke-current-password">当前密码</label><div class="input-with-button"><input id="revoke-current-password" type="password" required minlength="8" maxlength="128" autocomplete="current-password" /><button class="field-button" type="button" data-password-target="revoke-current-password" aria-pressed="false">显示</button></div></div>
+              <label class="restore-consent"><input id="revoke-others-confirm" type="checkbox" required />我了解其它已登录端下次使用时需要重新登录</label>
+              <div class="inline-actions"><button class="danger-button" type="submit">确认退出其他会话</button><button class="text-button" type="button" data-account-security-cancel="revoke-others-panel">取消</button></div>
+              <p class="status-line" id="revoke-others-status" role="status" aria-live="polite"></p>
+            </form>
           </div>
         </section>
 

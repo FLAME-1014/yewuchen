@@ -1,0 +1,79 @@
+{
+  "round": "V41-WEB-02 fallback notice P2 retest",
+  "generatedAt": "2026-12-18",
+  "browser": "Chromium 159.0.8154.6",
+  "node": "24.15.0",
+  "fileCount": 14,
+  "files": [
+    {
+      "name": "build.log",
+      "bytes": 198,
+      "sha256": "53e921aba2279a88d5b359a8c95662090a5f31f39eff227b61d7a3adb9c1fcdd"
+    },
+    {
+      "name": "catalog-online-1280-light.png",
+      "bytes": 71689,
+      "sha256": "351b201389752428383a68d0336ddcce9b9296c62e891335acb47a50f53e06fc"
+    },
+    {
+      "name": "fallback-1280-dark.png",
+      "bytes": 367477,
+      "sha256": "b477e7240f6105a96b599295144bbfd98ecadf8f1739dd2156e17a491d7a53b5"
+    },
+    {
+      "name": "fallback-1280-light.png",
+      "bytes": 387600,
+      "sha256": "5d8528eeab2b1d3f3058b0c84c5e77f767b9c2016c391e4cf822c67ddffa589e"
+    },
+    {
+      "name": "fallback-360-dark.png",
+      "bytes": 99755,
+      "sha256": "07641f9e1c21c2905295122233822072c9e01c2a8a133d9e7cd8bfc716bc5019"
+    },
+    {
+      "name": "fallback-360-light.png",
+      "bytes": 98923,
+      "sha256": "d21c8db19b2bc4e3ce7a3590950009b27d8fc2b8e5aa88b232db317aa49e61b9"
+    },
+    {
+      "name": "fallback-390-dark.png",
+      "bytes": 115655,
+      "sha256": "57addbe7134824a4366475ae1da3a79258e96a6e9d4d14348d7c38dbf69db1c3"
+    },
+    {
+      "name": "fallback-390-light.png",
+      "bytes": 114875,
+      "sha256": "a3a88c881b499c8e1d91fe9f9a01329a6915153a80a9c180dce2ca580214f3b1"
+    },
+    {
+      "name": "fallback-420-dark.png",
+      "bytes": 129724,
+      "sha256": "3061927d4dfd287d9b1dea91f68af4a3cae705219422d3db7d26388c91ff6cd5"
+    },
+    {
+      "name": "fallback-420-light.png",
+      "bytes": 129014,
+      "sha256": "509e73971e6c50e30da836f382e162d6c21c49f27e854a7bc1a6aac01d5f1ccf"
+    },
+    {
+      "name": "metrics.json",
+      "bytes": 1709,
+      "sha256": "635328613753dfdeb11be2939c1480d21e5f557f856c074e51173a5f1386aa57"
+    },
+    {
+      "name": "requests.json",
+      "bytes": 2480,
+      "sha256": "3b065c1366f9859741256fab799bf1043de5a18d7f14204883112899831909e8"
+    },
+    {
+      "name": "run.log",
+      "bytes": 2568,
+      "sha256": "bce1a854f493c753e32923915cf2ff2ed424b6c66246a4310915a871571aa232"
+    },
+    {
+      "name": "test.log",
+      "bytes": 751,
+      "sha256": "0d25bfaf020e103019d9353560d703b86221ee2e8f308cc26a434f8de4f9aeb1"
+    }
+  ]
+}

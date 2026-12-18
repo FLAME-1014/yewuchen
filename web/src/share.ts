@@ -49,27 +49,34 @@ export function recipeShareText(recipe: ShareRecipe): string {
   return lines.join('\n')
 }
 
-export async function copyRecipeShareText(recipe: ShareRecipe): Promise<void> {
+async function copyText(text: string): Promise<void> {
   if (!navigator.clipboard?.writeText) {
     throw new Error('当前页面无法访问剪贴板，请使用 HTTPS 或本机地址打开。')
   }
   try {
-    await navigator.clipboard.writeText(recipeShareText(recipe))
+    await navigator.clipboard.writeText(text)
   } catch {
     throw new Error('浏览器未授权复制，请在地址栏允许剪贴板权限后重试。')
   }
 }
 
-export async function shareRecipeText(recipe: ShareRecipe): Promise<'shared' | 'copied' | 'cancelled'> {
-  const text = recipeShareText(recipe)
+export function copyRecipeShareText(recipe: ShareRecipe): Promise<void> {
+  return copyText(recipeShareText(recipe))
+}
+
+export function shareRecipeText(recipe: ShareRecipe) {
+  return shareText(recipe.name, recipeShareText(recipe))
+}
+
+export async function shareText(title: string, text: string): Promise<'shared' | 'copied' | 'cancelled'> {
   if (navigator.share) {
     try {
-      await navigator.share({ title: recipe.name, text })
+      await navigator.share({ title, text })
       return 'shared'
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled'
     }
   }
-  await copyRecipeShareText(recipe)
+  await copyText(text)
   return 'copied'
 }

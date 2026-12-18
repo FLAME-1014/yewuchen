@@ -1,5 +1,7 @@
 package com.yirenshi.meals
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.UUID
@@ -18,7 +20,12 @@ internal fun freshId() = UUID.randomUUID().toString()
 )
 @Serializable internal data class LifeOccurrence(val seriesId: String, val day: String, val status: String)
 @Serializable internal data class LifeState(val day: String, val mood: Int?, val energy: Int?, val note: String)
-@Serializable internal data class CookedMeal(val id: String, val day: String, val dishes: List<String>)
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable internal data class CookedMeal(
+    val id: String, val day: String, val dishes: List<String>,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val actualMinutes: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val rating: Int? = null,
+)
 @Serializable internal data class Kitchen(
     val id: String, val dishes: List<String>, val steps: List<String>, val step: Int,
     val scheduledDay: String? = null, val groceries: List<Grocery> = emptyList(),
@@ -63,6 +70,7 @@ internal fun freshId() = UUID.randomUUID().toString()
             }
         }
         require(meals.distinctBy { it.id }.size == meals.size && meals.all { it.id.isNotBlank() && HealthDates.validDay(it.day) && it.dishes.isNotEmpty() })
+        meals.forEach(CookedMeal::validateReview)
         require(plans.distinctBy { it.id }.size == plans.size && plans.all { it.id.isNotBlank() && it.title.isNotBlank() && HealthDates.validDay(it.day) })
         require(series.distinctBy { it.id }.size == series.size)
         require(series.all { row ->
