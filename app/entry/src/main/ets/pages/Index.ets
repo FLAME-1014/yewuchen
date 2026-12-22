@@ -8,7 +8,7 @@ import { groceriesForServings, GroceryItem, toggleKey } from '../model/ShoppingL
 import { availableIngredients, findRecipes, RecipeMatch } from '../model/RecipeDiscovery';
 import { readAppPreferences } from '../data/AppPreferences';
 import { catalogSyncStatus, loadCatalogSnapshot, recipeImageSource, refreshCatalog, watchCatalog } from '../data/CatalogSync';
-import { checkIn, cookingLogForMeal, slotAt, suggestRecipes } from '../model/Cooking';
+import { canStartMealCooking, checkIn, cookingLogForMeal, nextCookingStep, slotAt, suggestRecipes } from '../model/Cooking';
 import { CookingReviewFields } from '../components/CookingReviewFields';
 import { cookingReviewSummary, parseCookingReview, updateCookingReview, CookingReviewValues } from '../model/CookingReview';
 
@@ -61,7 +61,7 @@ struct Index {
   @State planDay: string = dayKey(new Date());
   @State draftDay: string = dayKey(new Date());
   @State portionsByDish: RecipeSelection[] = [];
-  @State catalogStatus: string = '使用内置菜谱';
+  @State catalogStatus: string = '使用内置菜谱 · 可离线使用';
   @State catalogVersion: string = '';
   @State view: string = 'browse';
   @State query: string = '';
@@ -153,9 +153,11 @@ struct Index {
     }
     await this.reloadCatalog();
     if (!this.activePage) { return; }
-    if (this.phase === 'list' && intent === 'cook' && this.groceryItems.length > 0 &&
-      this.boughtKeys.length === this.groceryItems.length) { await this.startCooking(); return; }
-    if (this.phase === 'list' && intent === 'cook') { this.failure = '请先买齐采购清单'; return; }
+    if (this.phase === 'list' && (intent === 'cook' || intent === 'cook-on-hand')) {
+      const allowHome = intent === 'cook-on-hand';
+      if (canStartMealCooking(this.plan, dayKey(new Date()), allowHome)) { await this.startCooking(allowHome); return; }
+      this.failure = allowHome ? '清单状态已变化，请返回核对' : '请先买齐采购清单'; return;
+    }
     if (this.phase === 'cook' || this.phase === 'done') {
       if (this.phase === 'cook' && this.routeMealSlot && !this.plan.mealSlot) { this.persist(); }
       this.reviewingShopping = intent === 'shopping';
@@ -210,7 +212,7 @@ struct Index {
       if (!this.activePage || requestId !== this.catalogLoadId || readAppPreferences(this.folder).serviceUrl !== endpoint) { return; }
       this.offline = catalog.recipes; this.recipes = catalog.recipes; this.legacyRecipes = catalog.legacyRecipes;
       this.catalogVersion = catalog.version; this.catalogReady = true; this.catalogError = '';
-      this.catalogStatus = catalogSyncStatus(endpoint) || (catalog.version ? `已缓存菜谱 · ${catalog.version.slice(0, 8)}` : '使用内置菜谱');
+      this.catalogStatus = catalogSyncStatus(endpoint) || (catalog.version ? `已缓存菜谱 · ${catalog.version.slice(0, 8)}` : '使用内置菜谱 · 可离线使用');
       this.journal = loadJournal(this.folder);
       const saved = this.journal.meals.find((meal: MealPlan): boolean => meal.id === this.plan.id);
       if (saved && JSON.stringify(saved) !== JSON.stringify(this.plan)) { this.syncWithLatest(); }
@@ -311,12 +313,12 @@ struct Index {
     } catch { this.failure = '详情暂时未读到，请刷新菜谱后重试'; }
   }
 
-  private async startCooking(): Promise<void> {
-    if (this.loading || !this.groceryItems.length || this.boughtKeys.length !== this.groceryItems.length) { return; }
+  private async startCooking(allowHome: boolean = false): Promise<void> {
+    if (this.loading || !canStartMealCooking(this.plan, dayKey(new Date()), allowHome)) { return; }
     this.loading=true; this.failure='';
     try {
       this.syncWithLatest();
-      if (this.phase !== 'list' || !this.groceryItems.length || this.boughtKeys.length !== this.groceryItems.length) {
+      if (!canStartMealCooking(this.plan, dayKey(new Date()), allowHome)) {
         this.failure = '采购状态已变化，请重新核对清单'; return;
       }
       if (this.planDay > dayKey(new Date())) { this.failure = '这餐还未到安排日期'; return; }
@@ -341,7 +343,7 @@ struct Index {
         }
         this.syncWithLatest();
         this.cards=next; this.phase='cook'; this.stepIndex=0; this.persist();
-        if (!this.failure) { this.feedback = '清单已买齐，可以开始做菜'; }
+        if (!this.failure) { this.feedback = allowHome ? '已按家中现有食材开始做菜，未买项目仍保留原状态' : '清单已买齐，可以开始做菜'; }
       }
     } catch { this.failure='步骤加载失败，请重试开始做菜'; } finally { this.loading=false; }
   }
@@ -366,7 +368,7 @@ struct Index {
   private servingsText(): string {
     return this.selectedIds.length ? this.selectedIds.map((id: string): string => {
       const recipe = this.recipeById(id);
-      return recipe ? `${recipe.name} ${this.servingsLabel(id)}` : this.servingsLabel(id);
+      return recipe ? `${recipe.name} · 原方 ${recipe.servings} 人份 · 本餐 ${this.servingsLabel(id)}` : this.servingsLabel(id);
     }).join('、') : '按一人份准备';
   }
 
@@ -486,10 +488,13 @@ struct Index {
         if (current) { this.syncWithLatest(); }
         this.failure = '烹饪进度已更新，请核对后继续'; return;
       }
-      const count = current.cards.reduce((total: number, card: CookingCard): number => total + card.steps.length, 0);
-      const nextStep = current.step + delta;
-      if (nextStep < 0 || nextStep >= count) { return; }
+      const nextStep = nextCookingStep(current, delta);
+      if (nextStep === current.step) { return; }
       current.step = nextStep;
+      // Advance the visible state before the disk round trip. The saved copy is
+      // still verified below, and syncFromDisk() restores the previous value if
+      // the write fails.
+      this.stepIndex = nextStep;
       saveJournal(this.folder, latest);
       this.journal = loadJournal(this.folder); this.syncWithLatest(); this.failure = '';
       this.ingredientsOpen = false; this.stepScroller.scrollEdge(Edge.Top);
@@ -524,7 +529,7 @@ struct Index {
     const id = this.locateStep(this.stepIndex).card.id;
     const recipe = this.recipeById(id);
     const servings = this.servedByRecipe(id);
-    return recipe ? `${servings} 人份 · 约 ${recipe.timeMinutes} 分钟` : this.servingsLabel(id);
+    return recipe ? `本餐 ${servings} 人份 · 原方 ${recipe.servings} 人份 · 约 ${recipe.timeMinutes} 分钟` : this.servingsLabel(id);
   }
   private cookIngredients(): string {
     const card = this.locateStep(this.stepIndex).card;
@@ -796,16 +801,16 @@ struct Index {
   stepper(id: string, servings: number, detail: boolean = false) {
     Row() {
       Button({ type: ButtonType.Normal }) { this.icon($r('app.media.v4_minus'), 17) }
-        .mealControl().width(44).padding(0).enabled(servings > 1 && !this.loading)
+        .mealControl().width(44).padding(0).enabled((detail ? this.detailServings : servings) > 1 && !this.loading)
         .accessibilityText('减少份数').onClick((): void => {
-          if (detail) { this.detailServings = Math.max(1, servings - 1); } else { this.setServings(id, -1); }
+          if (detail) { this.detailServings = Math.max(1, this.detailServings - 1); } else { this.setServings(id, -1); }
         })
-      Text(`${servings} 人份`).fontSize(15).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_ink'))
+      Text(`本餐 ${detail ? this.detailServings : servings} 人份`).fontSize(15).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_ink'))
         .constraintSize({ minWidth: 64 }).textAlign(TextAlign.Center)
       Button({ type: ButtonType.Normal }) { this.icon($r('app.media.v4_plus'), 17) }
-        .mealControl().width(44).padding(0).enabled(servings < MAX_SELECTION_SERVINGS && !this.loading)
+        .mealControl().width(44).padding(0).enabled((detail ? this.detailServings : servings) < MAX_SELECTION_SERVINGS && !this.loading)
         .accessibilityText('增加份数').onClick((): void => {
-          if (detail) { this.detailServings = Math.min(MAX_SELECTION_SERVINGS, servings + 1); } else { this.setServings(id, 1); }
+          if (detail) { this.detailServings = Math.min(MAX_SELECTION_SERVINGS, this.detailServings + 1); } else { this.setServings(id, 1); }
         })
     }.backgroundColor($r('app.color.v4_warm')).borderRadius(10).flexShrink(0)
   }
@@ -940,9 +945,9 @@ struct Index {
         Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween, alignItems: ItemAlign.Center }) {
           Text('食材用量').fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_ink'))
           if (!this.detailLocked() && (this.selectable(recipe.id) || this.selectedIds.includes(recipe.id))) { this.stepper(recipe.id, this.detailServings, true) }
-          else { Text(`${this.detailServings} 人份`).fontSize(15).fontColor($r('app.color.v4_muted')) }
+          else { Text(`本餐 ${this.detailServings} 人份`).fontSize(15).fontColor($r('app.color.v4_muted')) }
         }.width('100%').margin({ top: 22 })
-        Text(`原方 ${recipe.servings} 人份 · 清单精确用量按 ${this.detailServings} 人份换算，范围与适量保留原文。`)
+        Text(`原方份数 ${recipe.servings} 人份 · 本餐份数 ${this.detailServings} 人份 · 清单精确用量按本餐份数换算，范围与适量保留原文。`)
           .fontSize(13).fontColor($r('app.color.v4_muted')).width('100%').margin({ top: 9, bottom: 10 })
         this.ingredients(recipe, this.detailServings)
         this.section('做法', `${recipe.steps.length} 步`)
@@ -986,7 +991,7 @@ struct Index {
             }.alignItems(HorizontalAlign.Start).constraintSize({ minWidth: 135 }).flexGrow(1)
             this.stepper(row.recipe.id, row.servings)
           }.width('100%').padding({ top: 18, bottom: 18 }).border({ width: { bottom: 1 }, color: $r('app.color.v4_rule') })
-        }, (row: MealPortionView): string => row.recipe.id)
+        }, (row: MealPortionView): string => `${row.recipe.id}:${row.servings}`)
         if (this.portions().length !== this.selectedIds.length) { Text('有菜谱资料缺失，请返回移除或刷新后重试。').fontSize(14).fontColor($r('app.color.v4_seal')) }
         ForEach(this.missingRecipes(), (id: string) => {
           Row() {
@@ -1096,11 +1101,14 @@ struct Index {
           .fontColor($r('app.color.v4_ink')).margin({ top: 12, bottom: 5 })
         Text(`${this.cards.length > 1 ? `第 ${this.cards.findIndex((card: CookingCard): boolean => card.id === this.locateStep(this.stepIndex).card.id) + 1} 道 / 共 ${this.cards.length} 道 · ` : ''}${this.cookMeta()}`)
           .fontSize(14).fontColor($r('app.color.v4_muted')).width('100%').padding({ bottom: 18 }).border({ width: { bottom: 1 }, color: $r('app.color.v4_rule') })
-        this.section(this.dishProgress(), `整餐 ${this.stepIndex + 1} / ${this.totalSteps()}`)
+        Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.SpaceBetween }) {
+          Text(this.dishProgress()).fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_ink'))
+          Text(`整餐 ${this.stepIndex + 1} / ${this.totalSteps()}`).fontSize(13).fontColor($r('app.color.v4_muted'))
+        }.width('100%').constraintSize({ minHeight: 44 })
         Row({ space: 5 }) {
           ForEach(this.locateStep(this.stepIndex).card.steps, (step: string, index: number) => {
             Column().layoutWeight(1).height(3).borderRadius(2).backgroundColor(index <= this.locateStep(this.stepIndex).localIndex ? $r('app.color.v4_check') : $r('app.color.v4_rule'))
-          }, (step: string, index: number): string => `${this.locateStep(this.stepIndex).card.id}:${index}`)
+          }, (step: string, index: number): string => `${this.locateStep(this.stepIndex).card.id}:${index}:${this.stepIndex}`)
         }.width('100%').margin({ top: 8 })
         if (this.stepRecipe()) {
           Text(`做法保留原方 ${this.stepRecipe()!.servings} 人份文字；当前 ${this.servedByRecipe(this.stepRecipe()!.id)} 人份，精确用量见配料，范围与适量请按原文核对。`)
@@ -1134,7 +1142,13 @@ struct Index {
     Row({ space: 16 }) {
       Button('上一步', { type: ButtonType.Normal }).mealControl().constraintSize({ minWidth: 72 }).enabled(!this.loading && this.stepIndex > 0)
         .onClick((): void => { this.commitStep(-1); })
-      Column() { this.primary(this.nextAction(), (): void => { if (this.stepIndex + 1 < this.totalSteps()) { this.commitStep(1); } else { this.finishCooking(); } }, !this.loading) }.layoutWeight(1)
+      Column() {
+        Button(this.nextAction(), { type: ButtonType.Normal }).mealControl().width('100%').constraintSize({ minHeight: 50 })
+          .padding(12).fontSize(17).fontWeight(FontWeight.Medium).borderRadius(12)
+          .backgroundColor(!this.loading ? $r('app.color.v4_primary') : $r('app.color.v4_tint'))
+          .fontColor(!this.loading ? $r('app.color.v4_on_primary') : $r('app.color.v4_muted')).enabled(!this.loading).opacity(1)
+          .onClick((): void => { if (this.stepIndex + 1 < this.totalSteps()) { this.commitStep(1); } else { this.finishCooking(); } })
+      }.layoutWeight(1)
     }.width('100%').padding({ left: 20, right: 20, top: 12, bottom: 14 })
   }
 
@@ -1147,7 +1161,7 @@ struct Index {
         Text(`${this.planDay} · 自炊已记录`).fontSize(15).fontColor($r('app.color.v4_muted'))
         if (this.selectedIds.length && this.recipeById(this.selectedIds[0])) { this.photo(this.recipeById(this.selectedIds[0])!, true) }
         ForEach(this.cards, (card: CookingCard) => {
-          Text(`${card.name} · ${this.servingsLabel(card.id)}`).fontSize(18).fontColor($r('app.color.v4_ink')).width('100%').textAlign(TextAlign.Center)
+          Text(`${card.name} · 本餐 ${this.servingsLabel(card.id)}`).fontSize(18).fontColor($r('app.color.v4_ink')).width('100%').textAlign(TextAlign.Center)
         }, (card: CookingCard): string => card.id)
         Text(`完成 ${this.selectedIds.length} 道菜，本餐记录 1 次。`).fontSize(13).fontColor($r('app.color.v4_muted'))
         Text(cookingReviewSummary(this.savedCookingReview())).fontSize(15).fontColor($r('app.color.v4_ink')).width('100%')

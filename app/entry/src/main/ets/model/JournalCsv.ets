@@ -29,6 +29,11 @@ export function journalCsv(journal: Journal, builtIn: CatalogRecipe[] = []): str
     rows.push([meal.day, '自炊', dishes.join('、'), meal.actualMinutes?.toString() ?? '',
       meal.actualMinutes === undefined ? '' : '分钟', slot, meal.rating?.toString() ?? '', '']);
   }
+  for (const record of journal.local?.cooking ?? []) {
+    if (record.selfCooked !== false) { continue; }
+    const slot = record.slot === 'breakfast' ? '早餐' : record.slot === 'lunch' ? '午餐' : '晚餐';
+    rows.push([record.day, '餐食补记', record.manualMealName ?? '', '', '', slot, '', '非自炊']);
+  }
   for (const plan of journal.plans) { rows.push([plan.day, '周计划', plan.title, '', '', '', '', plan.done ? '已完成' : '待完成']); }
   for (const meal of journal.meals) {
     for (const item of meal.items) {

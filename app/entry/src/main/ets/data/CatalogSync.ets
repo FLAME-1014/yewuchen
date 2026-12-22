@@ -408,7 +408,7 @@ export async function refreshCatalog(context: common.UIAbilityContext, endpoint:
   let paths: EndpointPaths;
   try { paths = await endpointRoot(context, endpoint); }
   catch (error) {
-    try { syncMessages.set(normalizeEndpoint(endpoint), '菜谱缓存不可写，保留当前菜谱'); } catch {}
+    try { syncMessages.set(normalizeEndpoint(endpoint), '菜谱缓存不可写，继续使用离线菜谱'); } catch {}
     notifyCatalog();
     throw new Error(error instanceof Error ? error.message : '菜谱缓存不可写');
   }
@@ -420,14 +420,14 @@ export async function refreshCatalog(context: common.UIAbilityContext, endpoint:
   notifyCatalog();
   try {
     const result = await operation;
-    syncMessages.set(paths.endpoint, result.lastError ? `上次同步失败 · ${result.lastError} · 保留当前菜谱` :
-      result.version ? `菜谱已同步 · ${result.version.slice(0, 8)}` : '使用内置菜谱');
+    syncMessages.set(paths.endpoint, result.lastError ? `上次同步失败 · ${result.lastError} · 继续使用离线菜谱` :
+      result.version ? `菜谱已同步 · ${result.version.slice(0, 8)}` : '使用内置菜谱 · 可离线使用');
     return result;
   }
   catch (error) {
     const state: CheckState = { attemptedAt: Date.now(), error: error instanceof Error ? error.message : '同步失败' };
     try { atomicWrite(`${paths.root}/check.json`, encode(JSON.stringify(state))); } catch {}
-    syncMessages.set(paths.endpoint, `菜谱同步失败 · ${state.error} · 保留当前菜谱`);
+    syncMessages.set(paths.endpoint, `菜谱同步失败 · ${state.error} · 继续使用离线菜谱`);
     throw new Error(error instanceof Error ? error.message : '同步失败');
   }
   finally { pending.delete(paths.root); notifyCatalog(); }

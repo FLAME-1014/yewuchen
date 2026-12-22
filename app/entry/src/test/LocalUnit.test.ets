@@ -3,10 +3,12 @@ import { accountFailure, accountFieldError, privateRecipeReturnAfterAuth } from 
 import { AccountIdentity, AccountSessionController } from '../main/ets/model/AccountSession';
 import { MealRecipe } from '../main/ets/data/Recipes';
 import { canProceedWithLifeTransfer, hasSelectedLifeTransferCategories, LifeTransferCategoryFlags } from '../main/ets/model/LifeTransferAction';
-import { HabitEntry } from '../main/ets/model/Journal';
+import { journalCsv } from '../main/ets/model/JournalCsv';
+import { CookingCard, HabitEntry, MealPlan, newJournal, newMeal, readJournal } from '../main/ets/model/Journal';
 import { mergeHealthImportEntries } from '../main/ets/model/HealthImport';
 import { ImportedRecipeDraft, confirmedPrivateRecipeInput, editImportedDraft, privateShoppingIssue } from '../main/ets/model/RecipeImportDraft';
-import { fromService, generateGroceries, toggleKey } from '../main/ets/model/ShoppingList';
+import { fromService, generateGroceries, groceriesForServings, toggleKey } from '../main/ets/model/ShoppingList';
+import { canStartMealCooking, cookedMeals, deleteManualMeal, nextCookingStep, nextOpenMealSlot, resumeMeal, saveManualMeal } from '../main/ets/model/Cooking';
 
 const SAMPLE_RECIPES: MealRecipe[] = [
   { id: 'tomato-egg', name: '番茄炒蛋', ingredients: [
@@ -18,6 +20,90 @@ const SAMPLE_RECIPES: MealRecipe[] = [
 ];
 
 export default function localUnitTest() {
+  describe('MealFlow', () => {
+    it('startsWithAlreadyOwnedIngredientsWithoutChangingPurchaseMarks', 0, () => {
+      const meal = newMeal('2026-12-19');
+      meal.phase = 'list'; meal.selected = ['dish-a'];
+      meal.items = [{ key: '["米","克"]', name: '米', quantity: 100, unit: '克', sources: ['一人食'] }];
+      expect(!canStartMealCooking(meal, '2026-12-19')).assertTrue();
+      expect(canStartMealCooking(meal, '2026-12-19', true)).assertTrue();
+      expect(meal.bought.length).assertEqual(0);
+      expect(!canStartMealCooking(meal, '2026-12-18', true)).assertTrue();
+    });
+
+    it('savesManualMealWithoutCountingItAsSelfCookingAndKeepsItEditable', 0, () => {
+      const journal = newJournal();
+      const planned = newMeal('2026-12-19');
+      planned.id = 'planned-lunch'; planned.phase = 'list'; planned.mealSlot = 'lunch'; planned.selected = ['dish-a'];
+      journal.meals.push(planned);
+      const record = saveManualMeal(journal, { day: '2026-12-19', slot: 'lunch', name: '外食 · 牛肉饭' });
+      expect(record.selfCooked).assertFalse();
+      expect(record.manualMealName).assertEqual('外食 · 牛肉饭');
+      expect(cookedMeals(journal).length).assertEqual(0);
+      expect(nextOpenMealSlot([record], '2026-12-19', 'lunch')).assertEqual('dinner');
+      expect(nextOpenMealSlot([record], '2026-12-19', 'breakfast')).assertEqual('breakfast');
+      expect(journalCsv(journal).includes('外食 · 牛肉饭')).assertTrue();
+      expect(journalCsv(journal).includes('餐食补记')).assertTrue();
+      const restored = readJournal(JSON.stringify(journal));
+      expect(restored.local!.cooking[0].manualMealName).assertEqual('外食 · 牛肉饭');
+
+      let duplicateRejected = false;
+      try { saveManualMeal(journal, { day: '2026-12-19', slot: 'lunch', name: '第二条' }); } catch { duplicateRejected = true; }
+      expect(duplicateRejected).assertTrue();
+
+      const edited = saveManualMeal(journal, { day: '2026-12-19', slot: 'dinner', name: '自己做的面',
+        recordId: record.id, snapshot: JSON.stringify(record) });
+      expect(edited.id).assertEqual(record.id);
+      expect(edited.manualMealName).assertEqual('自己做的面');
+      deleteManualMeal(journal, edited.id, JSON.stringify(edited));
+      expect(journal.local!.cooking.length).assertEqual(0);
+      expect(journal.meals.length).assertEqual(1);
+    });
+
+    it('scalesTargetServingsFromRecipeBase', 0, () => {
+      const recipe: MealRecipe = { id: 'base-two', name: '基准两人份', servings: 2, ingredients: [
+        { name: '米', quantity: 100, unit: '克' }, { name: '盐', quantity: 1, unit: '克' }
+      ] };
+      const list = groceriesForServings([recipe], [{ recipeId: recipe.id, servings: 3 }], [], []);
+      expect(list.items[0].quantity).assertEqual(150);
+      expect(list.items[1].quantity).assertEqual(1.5);
+    });
+
+    it('resumesInterruptedMealAndPersistsFlatStepAcrossDishes', 0, () => {
+      const journal = newJournal();
+      const cooking = newMeal('2026-12-19');
+      cooking.id = 'meal-cooking'; cooking.phase = 'cook'; cooking.selected = ['dish-a', 'dish-b']; cooking.step = 2;
+      cooking.selections = [{ recipeId: 'dish-a', servings: 3 }, { recipeId: 'dish-b', servings: 1 }];
+      cooking.items = [{ key: '["菜","个"]', name: '菜', quantity: 1, unit: '个', sources: ['第一道'] }];
+      cooking.bought = ['["菜","个"]'];
+      const cards: CookingCard[] = [
+        { id: 'dish-a', name: '第一道', steps: ['准备', '炒熟'] },
+        { id: 'dish-b', name: '第二道', steps: ['下锅', '收汁'] }
+      ];
+      cooking.cards = cards;
+      const laterList = newMeal('2026-12-19');
+      laterList.id = 'meal-later'; laterList.phase = 'list'; laterList.selected = ['dish-c'];
+      laterList.items = [{ key: '["菜","个"]', name: '菜', quantity: 1, unit: '个', sources: ['第三道'] }];
+      journal.meals = [cooking, laterList];
+
+      expect(resumeMeal(journal, '', '2026-12-19')?.id).assertEqual('meal-cooking');
+      expect(resumeMeal(journal, 'meal-cooking', '2026-12-19')?.id).assertEqual('meal-cooking');
+      expect(resumeMeal(journal, 'meal-later', '2026-12-19')?.id).assertEqual('meal-later');
+      expect(nextCookingStep(cooking, 1)).assertEqual(3);
+      expect(nextCookingStep(cooking, -1)).assertEqual(1);
+      expect(nextCookingStep(cooking, 10)).assertEqual(2);
+
+      cooking.step = nextCookingStep(cooking, 1);
+      const restored = readJournal(JSON.stringify(journal));
+      const restoredMeal = restored.meals.find((meal: MealPlan): boolean => meal.id === 'meal-cooking')!;
+      expect(restoredMeal.phase).assertEqual('cook');
+      expect(restoredMeal.step).assertEqual(3);
+      expect(restoredMeal.bought.length).assertEqual(1);
+      expect(restoredMeal.selections![0].servings).assertEqual(3);
+      expect(nextCookingStep(restoredMeal, -1)).assertEqual(2);
+    });
+  });
+
   describe('PrivateRecipeReview', () => {
     it('keepsSourceAndUnconfirmedAmountUntilReviewed', 0, () => {
       const draft: ImportedRecipeDraft = {

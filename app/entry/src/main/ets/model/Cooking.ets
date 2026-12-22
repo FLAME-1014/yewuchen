@@ -10,6 +10,14 @@ export interface CheckInInput {
   actualMinutes?: number;
 }
 
+export interface ManualMealInput {
+  day: string;
+  slot: string;
+  name: string;
+  recordId?: string;
+  snapshot?: string;
+}
+
 function sameDishes(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((id: string): boolean => b.includes(id));
 }
@@ -26,6 +34,45 @@ export function cookingLogForMeal(journal: Journal, mealId: string): CookingLog 
   const matches = journal.meals.filter((row: MealPlan): boolean => row.phase === 'done' && row.day === meal.day &&
     sameDishes(row.selected, meal.selected) && !records.some((record: CookingLog): boolean => record.mealId === row.id));
   return standalone.length === 1 && matches.length === 1 ? standalone[0] : undefined;
+}
+
+// Keep an interrupted cooking session visible after a cold start. A focused meal
+// from an explicit route wins; otherwise an in-progress meal is more actionable
+// than a later shopping draft.
+export function resumeMeal(journal: Journal, focusedMealId: string = '', today: string = ''): MealPlan | undefined {
+  if (focusedMealId) {
+    const focused = journal.meals.find((meal: MealPlan): boolean => meal.id === focusedMealId);
+    if (focused && (focused.phase === 'list' || focused.phase === 'cook' || focused.phase === 'done')) { return focused; }
+  }
+  const cooking = journal.meals.filter((meal: MealPlan): boolean => meal.phase === 'cook');
+  if (cooking.length) { return cooking[cooking.length - 1]; }
+  const shopping = journal.meals.filter((meal: MealPlan): boolean => meal.phase === 'list');
+  if (shopping.length) { return shopping[shopping.length - 1]; }
+  const completed = today ? journal.meals.filter((meal: MealPlan): boolean => meal.phase === 'done' && meal.day === today) : [];
+  return completed.length ? completed[completed.length - 1] : undefined;
+}
+
+// The step is a flat index across all dishes in their saved order. Returning the
+// current index at either edge keeps the UI action idempotent.
+export function nextCookingStep(meal: MealPlan, delta: number): number {
+  if (!meal || meal.phase !== 'cook' || !Number.isInteger(delta)) { throw new Error('烹饪餐食状态无效'); }
+  const count = meal.cards.reduce((total: number, card: CookingCard): number => total + card.steps.length, 0);
+  if (count <= 0 || meal.step < 0 || meal.step >= count) { throw new Error('烹饪步骤状态无效'); }
+  const next = meal.step + delta;
+  return next < 0 || next >= count ? meal.step : next;
+}
+
+export function canStartMealCooking(meal: MealPlan | undefined, today: string, allowHome: boolean = false): boolean {
+  return !!meal && meal.phase === 'list' && validDay(today) && meal.day <= today && meal.items.length > 0 &&
+    (allowHome || meal.items.every((item) => meal.bought.includes(item.key)));
+}
+
+export function nextOpenMealSlot(records: CookingLog[], day: string, preferred: string): string | undefined {
+  const slots: string[] = ['breakfast', 'lunch', 'dinner'];
+  const start = slots.indexOf(preferred);
+  if (!validDay(day) || start < 0) { return undefined; }
+  const ordered = slots.slice(start).concat(slots.slice(0, start));
+  return ordered.find((slot: string): boolean => !records.some((record: CookingLog): boolean => record.day === day && record.slot === slot));
 }
 
 // A planned meal is keyed by its stable ID. A standalone check-in is keyed by date and meal slot.
@@ -58,7 +105,8 @@ export function checkIn(journal: Journal, catalog: CatalogRecipe[], input: Check
   }
   const previous = records[index];
   const record: CookingLog = { id: index >= 0 ? records[index].id : uniqueId(), day: input.day, slot: input.slot,
-    recipeIds: ids, mealId: mealId, actualMinutes: input.actualMinutes ?? previous?.actualMinutes, rating: input.rating ?? previous?.rating };
+    recipeIds: ids, mealId: mealId, selfCooked: true,
+    actualMinutes: input.actualMinutes ?? previous?.actualMinutes, rating: input.rating ?? previous?.rating };
   if (!validCookingLog(record)) { throw new Error('请核对日期、餐次、菜谱、1 至 5 星评分和实际分钟数'); }
   if (index < 0) { records.push(record); } else { records[index] = record; }
   if (planned && planned.phase !== 'done') {
@@ -68,12 +116,47 @@ export function checkIn(journal: Journal, catalog: CatalogRecipe[], input: Check
   return record;
 }
 
+export function saveManualMeal(journal: Journal, input: ManualMealInput): CookingLog {
+  const name = input.name.trim();
+  if (!validDay(input.day) || !mealSlot(input.slot) || !name || name.length > 80) {
+    throw new Error('请填写餐食内容（最多 80 个字）并选择有效餐次');
+  }
+  const records = localData(journal).cooking;
+  const index = input.recordId ? records.findIndex((record: CookingLog): boolean => record.id === input.recordId) : -1;
+  const previous = index >= 0 ? records[index] : undefined;
+  if (input.recordId && (!previous || previous.selfCooked !== false || previous.mealId !== undefined ||
+    previous.manualMealName === undefined || JSON.stringify(previous) !== input.snapshot)) {
+    throw new Error('这条餐食记录已变化，请重新打开后修改');
+  }
+  if (records.some((record: CookingLog): boolean => record.id !== previous?.id && record.day === input.day && record.slot === input.slot)) {
+    throw new Error('这个餐次已有记录，请先到历史里核对');
+  }
+  const record: CookingLog = {
+    id: previous?.id ?? uniqueId(), day: input.day, slot: input.slot, recipeIds: previous?.recipeIds ?? ['manual:meal'],
+    manualMealName: name, selfCooked: false
+  };
+  if (!validCookingLog(record)) { throw new Error('餐食记录格式无效'); }
+  if (index >= 0) { records[index] = record; } else { records.push(record); }
+  return record;
+}
+
+export function deleteManualMeal(journal: Journal, recordId: string, snapshot: string): void {
+  const records = localData(journal).cooking;
+  const index = records.findIndex((record: CookingLog): boolean => record.id === recordId);
+  const current = index >= 0 ? records[index] : undefined;
+  if (!current || current.selfCooked !== false || current.mealId !== undefined || JSON.stringify(current) !== snapshot) {
+    throw new Error('这条餐食记录已变化，请重新读取后删除');
+  }
+  records.splice(index, 1);
+}
+
 // Old completed meals have no recorded slot, rating or actual time. Keep those unknown.
 export function cookedMeals(journal: Journal): CookedMeal[] {
   const result: CookedMeal[] = [];
   const linked = new Set<string>();
   const standalone: CookingLog[] = [];
   for (const record of journal.local?.cooking ?? []) {
+    if (record.selfCooked === false) { continue; }
     if (record.mealId !== undefined) { linked.add(record.mealId); }
     else { standalone.push(record); }
     result.push(record);

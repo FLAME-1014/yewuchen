@@ -160,7 +160,7 @@ struct Settings {
   @State shoppingPublicSelections: RecipeSelection[] = [];
   @State shoppingNotice: string = '';
   @State publicCatalog: CatalogRecipe[] = [];
-  @State catalogStatus: string = '使用内置菜谱';
+  @State catalogStatus: string = '使用内置菜谱 · 可离线使用';
   @State catalogVersion: string = '';
   @State catalogUpdatedAt: string = '';
   @State catalogRefreshing: boolean = false;
@@ -988,7 +988,7 @@ struct Settings {
       this.publicCatalog = cached.recipes;
       this.catalogVersion = cached.version;
       this.catalogUpdatedAt = cached.updatedAt;
-      this.catalogStatus = catalogSyncStatus(endpoint) || (cached.version ? '公共菜谱已缓存' : '使用内置菜谱');
+      this.catalogStatus = catalogSyncStatus(endpoint) || (cached.version ? '公共菜谱已缓存 · 可离线使用' : '使用内置菜谱 · 可离线使用');
       this.shoppingPublicSelections = this.shoppingPublicSelections.filter((selection: RecipeSelection): boolean =>
         cached.recipes.some((recipe: CatalogRecipe): boolean => recipe.id === selection.recipeId));
     } catch { this.catalogStatus = '菜谱缓存读取失败'; }
@@ -1992,12 +1992,12 @@ struct Settings {
     this.groupTitle('应用')
     this.systemRow('生活与计划', `${this.plansCount()} · 状态、日历和习惯`, (): void => { this.getUIContext().getRouter().pushUrl({ url: 'pages/Life' }); })
     this.systemRow('关于', `版本 ${this.appVersion} · 隐私与使用规则`, (): void => { this.openSection('about'); })
-    Text('健康、计划和短记保存在本机。文件导出前可查看包含的资料。').fontSize(14).lineHeight(24).fontColor($r('app.color.v4_muted')).width('100%').margin({ top: 16 })
+    Text('健康记录、心情、精力、短记、计划、餐食、采购清单和烹饪进度只保存在本机；账号服务只用于个人菜谱与照片。文件导出前可查看包含的资料。').fontSize(14).lineHeight(24).fontColor($r('app.color.v4_muted')).width('100%').margin({ top: 16 })
   }
 
   @Builder
   accountPage() {
-    this.sectionHeading('账号', '登录用于个人菜谱与照片；生活记录继续保存在本机。')
+    this.sectionHeading('账号', '登录用于个人菜谱与照片；健康、心情、短记、餐食和采购记录继续保存在本机。')
     Column() {
       this.systemRow('账号与登录', this.signedIn ? this.signedUser : '未登录', (): void => { this.openAuth(); })
       this.systemRow('我的菜谱', this.signedIn ? (this.privateRecipesLoaded ? `${this.privateRecipes.length} 道 · 查看菜谱` : '查看菜谱') : '登录后查看个人菜谱', (): void => {
@@ -2010,7 +2010,7 @@ struct Settings {
       }
     }
     if (!this.signedIn) {
-      Text('未登录也可以记录生活、安排计划与迁移资料。账号用于保存个人菜谱与照片。')
+      Text('未登录也可以记录生活、安排计划与迁移资料。账号只用于保存个人菜谱与照片。')
         .fontSize(12).fontColor($r('app.color.v4_muted')).margin({ top: 8 })
     }
   }
@@ -2438,7 +2438,7 @@ struct Settings {
             .onChange((): void => { this.togglePublicRecipe(recipe); })
           Column({ space: 4 }) {
             Text(recipe.name).fontSize(15).fontColor($r('app.color.v4_ink'))
-            Text(`${recipe.servings} 人份 · ${recipe.ingredients.length} 项食材`).fontSize(12).fontColor($r('app.color.v4_muted'))
+            Text(`原方 ${recipe.servings} 人份 · ${recipe.ingredients.length} 项食材`).fontSize(12).fontColor($r('app.color.v4_muted'))
           }.alignItems(HorizontalAlign.Start).layoutWeight(1)
           if (this.shoppingPublicSelections.some((selection: RecipeSelection): boolean => selection.recipeId === recipe.id)) {
             Button({ type: ButtonType.Normal }) {
@@ -2446,7 +2446,7 @@ struct Settings {
             }
             .width(44).height(44).padding(0).borderRadius(22).backgroundColor($r('app.color.v4_tint'))
             .onClick((): void => { this.setShoppingServings(false, recipe.id, -1); })
-            Text(`${this.shoppingPublicSelections.find((selection: RecipeSelection): boolean => selection.recipeId === recipe.id)?.servings ?? recipe.servings} 份`)
+            Text(`本餐 ${this.shoppingPublicSelections.find((selection: RecipeSelection): boolean => selection.recipeId === recipe.id)?.servings ?? recipe.servings} 人份`)
               .fontSize(12).fontColor($r('app.color.v4_ink'))
             Button({ type: ButtonType.Normal }) {
               Image($r('app.media.v4_plus')).width(16).height(16)
@@ -2470,7 +2470,7 @@ struct Settings {
           .onChange((): void => { this.toggleShoppingRecipe(recipe); })
         Column({ space: 4 }) {
           Text(recipe.name).fontSize(15).fontColor($r('app.color.v4_ink'))
-          Text(privateShoppingIssue(recipe) || `${recipe.servings} 人份 · ${recipe.ingredients.length} 项食材`)
+          Text(privateShoppingIssue(recipe) || `原方 ${recipe.servings} 人份 · ${recipe.ingredients.length} 项食材`)
             .fontSize(12).fontColor($r('app.color.v4_muted'))
         }.alignItems(HorizontalAlign.Start).layoutWeight(1)
         if (!privateShoppingIssue(recipe) && this.shoppingSelections.some((selection: RecipeSelection): boolean => selection.recipeId === recipe.id)) {
@@ -2479,7 +2479,7 @@ struct Settings {
           }
           .width(44).height(44).padding(0).borderRadius(22).backgroundColor($r('app.color.v4_tint'))
           .onClick((): void => { this.setShoppingServings(true, recipe.id, -1); })
-          Text(`${this.shoppingSelections.find((selection: RecipeSelection): boolean => selection.recipeId === recipe.id)?.servings ?? recipe.servings ?? 1} 份`)
+          Text(`本餐 ${this.shoppingSelections.find((selection: RecipeSelection): boolean => selection.recipeId === recipe.id)?.servings ?? recipe.servings ?? 1} 人份`)
             .fontSize(12).fontColor($r('app.color.v4_ink'))
           Button({ type: ButtonType.Normal }) {
             Image($r('app.media.v4_plus')).width(16).height(16)
@@ -2744,7 +2744,7 @@ struct Settings {
           } else if (this.activeSection === 'reminder-form') {
             this.reminderForm()
           } else if (this.activeSection === 'privacy') {
-            this.sectionHeading('隐私与数据', '健康、计划与短记保存在本机。个人菜谱与照片保存在你配置的账号服务。导出的备份可能包含私人资料，请妥善保存。')
+            this.sectionHeading('隐私与数据', '健康、心情、精力、短记、计划、餐食、采购和烹饪进度只保存在本机；个人菜谱与照片保存在你配置的账号服务。导出的备份可能包含私人资料，请妥善保存。')
           } else if (this.activeSection === 'rules') {
             this.sectionHeading('使用规则', '睡眠归入起床日。周回顾从周一开始。完成生活计划与习惯打卡后，可在对应日期撤销。')
           } else if (this.activeSection === 'recipes') {

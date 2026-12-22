@@ -75,7 +75,7 @@ function compareRestore(file: Journal, local: Journal | undefined, source: Journ
   pair('收藏', file.favorites.length, local?.favorites.length ?? 0);
   pair('单次计划', file.plans.length, local?.plans.length ?? 0, source.version >= 2);
   pair('本机菜谱', file.local?.recipes.length ?? 0, local?.local?.recipes.length ?? 0, source.version >= 3);
-  pair('做菜打卡', file.local?.cooking.length ?? 0, local?.local?.cooking.length ?? 0, source.version >= 3);
+  pair('餐食记录', file.local?.cooking.length ?? 0, local?.local?.cooking.length ?? 0, source.version >= 3);
   pair('重复事项', file.life?.series.length ?? 0, local?.life?.series.length ?? 0, !!source.life);
   pair('习惯打卡与跳过', file.life?.occurrences.length ?? 0, local?.life?.occurrences.length ?? 0, !!source.life);
   pair('每日状态短记', file.life?.states.length ?? 0, local?.life?.states.length ?? 0, !!source.life);

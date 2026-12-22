@@ -56,6 +56,8 @@ export interface CookedMeal {
   day: string;
   slot?: string;
   recipeIds: string[];
+  manualMealName?: string;
+  selfCooked?: boolean;
   rating?: number;
   actualMinutes?: number;
 }
@@ -178,6 +180,9 @@ function validMeal(m: MealPlan): boolean {
 export function validCookingLog(log: CookingLog): boolean {
   return !!log && nonempty(log.id) && validDay(log.day) && mealSlot(log.slot) && strings(log.recipeIds) &&
     log.recipeIds.length > 0 && distinct(log.recipeIds) && (log.mealId === undefined || nonempty(log.mealId)) &&
+    (log.manualMealName === undefined || (nonempty(log.manualMealName) && log.manualMealName.length <= 80 && log.selfCooked === false)) &&
+    (log.selfCooked === undefined || typeof log.selfCooked === 'boolean') &&
+    (log.selfCooked !== false || nonempty(log.manualMealName ?? '')) &&
     (log.rating === undefined || (positiveInteger(log.rating) && log.rating <= 5)) &&
     (log.actualMinutes === undefined || positiveInteger(log.actualMinutes));
 }
@@ -205,7 +210,7 @@ export function readJournal(text: string): Journal {
     throw new Error('备份中的周计划无效');
   }
   if (data.version < 3) { data.local = emptyLocal(); }
-  else if (!data.local || !validLocal(data.local)) { throw new Error('备份中的菜谱、做菜打卡或每日目标无效'); }
+  else if (!data.local || !validLocal(data.local)) { throw new Error('备份中的菜谱、餐食记录或每日目标无效'); }
   else {
     data.local.sleepGoalMinutes = data.local.sleepGoalMinutes ?? 480;
     data.local.workoutGoalMinutes = data.local.workoutGoalMinutes ?? 30;
@@ -224,12 +229,14 @@ export function readJournal(text: string): Journal {
   return data;
 }
 export function backupSummary(data: Journal): string {
+  const mealLogCount = data.local?.cooking.length ?? 0;
+  const manualMealCount = data.local?.cooking.filter((record: CookingLog): boolean => record.selfCooked === false).length ?? 0;
   const dates = data.entries.map((e: HabitEntry): string => e.day).concat(data.meals.map((m: MealPlan): string => m.day),
     data.plans.map((p: WeekPlan): string => p.day), (data.local?.cooking ?? []).map((log: CookingLog): string => log.day),
     (data.life?.states ?? []).map((row: DailyState): string => row.day), (data.life?.series ?? []).map((row: HabitSeries): string => row.startDay),
     (data.life?.occurrences ?? []).map((row: HabitOccurrence): string => row.day)).sort();
   const range = dates.length ? `${dates[0]} 至 ${dates[dates.length-1]}` : '无日期记录';
-  return `${range}\n生活记录 ${data.entries.length} 条 · 餐食 ${data.meals.length} 份 · 收藏 ${data.favorites.length} 道 · 周计划 ${data.plans.length} 项\n重复事项 ${data.life?.series.length ?? 0} 个 · 发生记录 ${data.life?.occurrences.length ?? 0} 次 · 状态 ${data.life?.states.length ?? 0} 天 · 提醒 ${data.life?.reminders.length ?? 0} 项（恢复后需重新启用）\n自建菜谱 ${data.local?.recipes.length ?? 0} 道 · 做菜打卡 ${data.local?.cooking.length ?? 0} 条\n目标：饮水 ${(data.local?.waterGoalMl || 2000) / 1000} L · 睡眠 ${(data.local?.sleepGoalMinutes ?? 480) / 60} 小时 · 运动 ${data.local?.workoutGoalMinutes ?? 30} 分钟`;
+  return `${range}\n生活记录 ${data.entries.length} 条 · 餐食 ${data.meals.length} 份 · 收藏 ${data.favorites.length} 道 · 周计划 ${data.plans.length} 项\n重复事项 ${data.life?.series.length ?? 0} 个 · 发生记录 ${data.life?.occurrences.length ?? 0} 次 · 状态 ${data.life?.states.length ?? 0} 天 · 提醒 ${data.life?.reminders.length ?? 0} 项（恢复后需重新启用）\n自建菜谱 ${data.local?.recipes.length ?? 0} 道 · 餐食记录 ${mealLogCount} 条（自炊 ${mealLogCount - manualMealCount} · 补记 ${manualMealCount}）\n目标：饮水 ${(data.local?.waterGoalMl || 2000) / 1000} L · 睡眠 ${(data.local?.sleepGoalMinutes ?? 480) / 60} 小时 · 运动 ${data.local?.workoutGoalMinutes ?? 30} 分钟`;
 }
 export function newMeal(day: string): MealPlan {
   return { id: uniqueId(), day: day, selected: [], items: [], bought: [], cards: [], step: 0, phase: 'pick' };

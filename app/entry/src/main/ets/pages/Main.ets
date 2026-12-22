@@ -5,7 +5,7 @@ import { saveHealthRecord } from '../data/HealthRecordUndo';
 import { common } from '@kit.AbilityKit';
 import { ColorMetrics, LengthMetrics } from '@kit.ArkUI';
 import { CatalogRecipe, RecipeIngredient, RecipeSelection } from '../data/Recipes';
-import { MealSuggestion, cookedMeals, slotAt, suggestRecipes } from '../model/Cooking';
+import { MealSuggestion, canStartMealCooking, cookedMeals, resumeMeal, slotAt, suggestRecipes } from '../model/Cooking';
 import { loadJournal, updateJournal } from '../data/JournalFile';
 import { dueInPage, reconcileReminders } from '../data/LifeReminderService';
 import { LifeReminder } from '../model/Journal';
@@ -102,7 +102,7 @@ struct Main {
   @State today: string = dayKey(new Date());
   @State currentTab: number = 0;
   @State message: string = '';
-  @State catalogStatus: string = '使用内置菜谱';
+  @State catalogStatus: string = '使用内置菜谱 · 可离线使用';
   @State catalogVersion: string = '';
   @State catalogRefreshing: boolean = false;
   @State catalogReady: boolean = false;
@@ -123,6 +123,7 @@ struct Main {
   @State feedbackText: string = '';
   @State restoreTick: string = '';
   @State failedPhotos: string[] = [];
+  @State shoppingRevision: number = 0;
   @State reminderClock: number = Date.now();
   private reminderTimer: number = -1;
   private reminderOffset: number = new Date().getTimezoneOffset();
@@ -198,9 +199,6 @@ struct Main {
     if (mealNotice) { AppStorage.setOrCreate<string>('v4MealNotice', ''); this.message = mealNotice; }
     try {
       this.journal = loadJournal(this.folder);
-      const pinnedIndex = this.journal.meals.findIndex((meal: MealPlan): boolean => meal.id === this.activeShoppingMealId);
-      if (pinnedIndex >= 0 && this.journal.meals.slice(pinnedIndex + 1).some((meal: MealPlan): boolean =>
-        meal.phase === 'list' || meal.phase === 'cook')) { this.activeShoppingMealId = ''; }
       this.checkFeedback();
       const preferences: AppPreferenceValues = readAppPreferences(this.folder);
       accountRepository.configureServiceAddress(preferences.serviceUrl);
@@ -245,7 +243,7 @@ struct Main {
       this.catalogReady = true;
       this.journal = loadJournal(this.folder);
       this.checkFeedback();
-      this.catalogStatus = catalogSyncStatus(endpoint) || (cached.version ? `已缓存菜谱 · ${cached.version.slice(0, 8)}` : '使用内置菜谱');
+      this.catalogStatus = catalogSyncStatus(endpoint) || (cached.version ? `已缓存菜谱 · ${cached.version.slice(0, 8)}` : '使用内置菜谱 · 可离线使用');
     } catch { this.catalogStatus = '菜谱缓存读取失败'; }
   }
 
@@ -352,15 +350,7 @@ struct Main {
   }
 
   private activeShoppingMeal(): MealPlan | undefined {
-    const requested = this.activeShoppingMealId;
-    if (requested) {
-      const match = this.journal.meals.find((meal: MealPlan): boolean => meal.id === requested);
-      if (match && (match.phase === 'list' || match.phase === 'cook' || match.phase === 'done')) { return match; }
-    }
-    const shoppingMeals = this.journal.meals.filter((meal: MealPlan): boolean => meal.phase === 'list' || meal.phase === 'cook');
-    if (shoppingMeals.length) { return shoppingMeals[shoppingMeals.length - 1]; }
-    const completed = this.journal.meals.filter((meal: MealPlan): boolean => meal.phase === 'done' && meal.day === this.today);
-    return completed[completed.length - 1];
+    return resumeMeal(this.journal, this.activeShoppingMealId, this.today);
   }
 
   private shoppingMeal(): MealPlan | undefined {
@@ -400,7 +390,7 @@ struct Main {
       const state = meal.phase === 'done' ? '本餐已完成' : meal.phase === 'cook' ? `正在烹饪 · 第 ${meal.step + 1} 步` :
         `${meal.selected.length} 道菜 · ${meal.items.length} 样食材`;
       return `${meal.day === this.today ? '今天' : meal.day} · ${state}${meal.selected.length === 1 && recipe ?
-        ` · 约 ${recipe.timeMinutes} 分钟 · ${this.difficultyText(recipe.difficulty)} · ${this.recipeServings(recipe)} 人份` : ''}`;
+        ` · 约 ${recipe.timeMinutes} 分钟 · ${this.difficultyText(recipe.difficulty)} · 本餐 ${this.recipeServings(recipe)} 人份 · 原方 ${recipe.servings} 人份` : ''}`;
     }
     if (!recipe) { return '选好菜，食材会列在采购清单里。'; }
     const difficulty: string = recipe.difficulty === 'easy' ? '新手' : recipe.difficulty === 'medium' ? '进阶' : '挑战';
@@ -410,8 +400,26 @@ struct Main {
   private itemCount(): number { return this.shoppingMeal()?.items.length ?? 0; }
 
   private canStartCooking(): boolean {
-    const meal: MealPlan | undefined = this.shoppingMeal();
-    return meal?.phase === 'list' && meal.day <= this.today && meal.items.length > 0 && this.pendingShopping().length === 0;
+    return canStartMealCooking(this.shoppingMeal(), this.today);
+  }
+
+  private canStartWithHome(): boolean {
+    return canStartMealCooking(this.shoppingMeal(), this.today, true) && this.pendingShopping().length > 0;
+  }
+
+  private startWithHome(): void {
+    if (!this.canStartWithHome()) { this.message = '请先核对餐食日期和采购清单'; return; }
+    const count = this.pendingShopping().length;
+    this.getUIContext().showAlertDialog({ title: '确认剩余食材都在家？',
+      message: `还有 ${count} 项没有标为已买。开始后仍会保留未买状态，不会把家中食材记成采购。`, autoCancel: true,
+      primaryButton: { value: '确认开始', action: (): void => { this.clearFeedback(); this.openMeal('cook-on-hand', this.shoppingMeal()?.mealSlot ?? ''); } },
+      secondaryButton: { value: '返回清单', action: (): void => {} } });
+  }
+
+  private openQuickMeal(slot: string = slotAt(new Date().getHours())): void {
+    const latest = loadJournal(this.folder);
+    this.journal = latest;
+    this.getUIContext().getRouter().pushUrl({ url: 'pages/Today', params: { mealRecordSlot: slot, historyDay: this.today } });
   }
 
   private waterGoal(): number {
@@ -531,6 +539,7 @@ struct Main {
         }
       });
       if (!changes.length) { return; }
+      this.shoppingRevision += 1;
       this.armFeedback('shopping', label);
       this.undoMealId = mealId; this.undoBought = changes; this.undoMealShape = shape;
     } catch (error) {
@@ -570,6 +579,7 @@ struct Main {
           row.handledDay = old.handledDay; row.snoozeUntil = old.snoozeUntil;
         }
       });
+      if (kind === 'shopping') { this.shoppingRevision += 1; }
       this.message = '已撤销';
     } catch (error) {
       this.message = error instanceof Error ? error.message : '未能撤销，请重新核对';
@@ -583,11 +593,12 @@ struct Main {
     const latest = loadJournal(this.folder);
     this.journal = latest;
     const current: MealPlan | undefined = this.currentMeal();
-    if (current?.phase === 'cook' || intent === 'cook') { this.clearFeedback(); }
+    const cookingIntent = intent === 'cook' || intent === 'cook-on-hand';
+    if (current?.phase === 'cook' || cookingIntent) { this.clearFeedback(); }
     const meal: MealPlan | undefined = intent === 'select' && (current?.phase === 'done' || current?.phase === 'cook') ? undefined : current;
     this.getUIContext().getRouter().pushUrl({
       url: 'pages/Index',
-      params: { mealId: (intent === 'cook' ? this.activeShoppingMeal()?.id : meal?.id) ?? '', intent: intent, mealSlot: mealSlot,
+      params: { mealId: (cookingIntent ? this.activeShoppingMeal()?.id : meal?.id) ?? '', intent: intent, mealSlot: mealSlot,
         recipeId: intent === 'recipe' ? this.heroRecipe()?.id : undefined }
     });
   }
@@ -1036,7 +1047,7 @@ struct Main {
       const recipe: CatalogRecipe | undefined = this.recipeById(id);
       const selections = meal.selections?.filter((item: RecipeSelection): boolean => item.recipeId === id) ?? [];
       const servings = selections.length ? selections.reduce((total: number, row: RecipeSelection): number => total + row.servings, 0) : recipe?.servings;
-      return `${recipe?.name ?? meal.cards.find((card: CookingCard): boolean => card.id === id)?.name ?? '已保存菜谱'}${servings ? ` ${servings} 人份` : ' · 份数未记录'}`;
+      return `${recipe?.name ?? meal.cards.find((card: CookingCard): boolean => card.id === id)?.name ?? '已保存菜谱'}${servings ? ` · 本餐 ${servings} 人份 · 原方 ${recipe?.servings ?? '未知'} 人份` : ' · 份数未记录'}`;
     });
     return `${this.shoppingDate()} · ${source.join('、')}`;
   }
@@ -1332,7 +1343,15 @@ struct Main {
   v4FootAction(shopping: boolean = false) {
     Column() {
       this.v4Feedback()
-      if (!shopping || !this.shoppingMeal() || this.shoppingMeal()?.phase !== 'list' || !this.pendingShopping().length) {
+      if (shopping && this.shoppingMeal()?.phase === 'list' && this.pendingShopping().length) {
+        Button('其余食材都在家，直接开始').v4Control().width('100%').constraintSize({ minHeight: 50 })
+          .padding(12).fontSize(17).fontWeight(FontWeight.Medium)
+          .backgroundColor(this.canStartWithHome() ? $r('app.color.v4_primary') : $r('app.color.v4_tint'))
+          .fontColor(this.canStartWithHome() ? $r('app.color.v4_on_primary') : $r('app.color.v4_muted'))
+          .borderRadius(12).enabled(this.canStartWithHome()).opacity(1)
+          .accessibilityText('剩余未买食材都在家中，保留未买状态并开始做菜')
+          .onClick((): void => { this.startWithHome(); })
+      } else {
         Button(this.heroActionLabel(), { type: ButtonType.Normal }).v4Control().width('100%')
           .constraintSize({ minHeight: 50 }).padding(12).fontSize(17).fontWeight(FontWeight.Medium)
           .backgroundColor(this.mainActionEnabled() ? $r('app.color.v4_primary') : $r('app.color.v4_tint'))
@@ -1451,14 +1470,16 @@ struct Main {
                 this.v4Icon($r('app.media.v4_right'), 16)
               }.width('100%')
             }.v4Control().width('100%').padding(0).onClick((): void => { this.goTab(2); })
-            ForEach(this.pendingShopping().slice(0, 2), (item: GroceryItem) => {
+              ForEach(this.pendingShopping().slice(0, 2), (item: GroceryItem) => {
               this.shoppingRow({ item: item, bought: false }, true)
-            }, (item: GroceryItem): string => item.key)
+              }, (item: GroceryItem): string => `${item.key}:${this.shoppingRevision}`)
           }
           Column({ space: 0 }) {
             Row({ space: 8 }) {
               Text(`连续自炊 ${this.streak()} 天`).fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_ink')).layoutWeight(1)
-              Text(`今天 ${this.mealCount()} 餐`).fontSize(13).fontColor($r('app.color.v4_muted'))
+              Button(`今天 ${this.mealCount()} 餐 · 记一餐`, { type: ButtonType.Normal }).v4Control().fontSize(13).padding(4)
+                .accessibilityText(`今天已记 ${this.mealCount()} 餐，快速补记一餐`)
+                .onClick((): void => { this.openQuickMeal(); })
             }.width('100%').constraintSize({ minHeight: 44 })
             Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
               ForEach(this.mealViews(), (item: V3MealView) => { this.mealPill(item) }, (item: V3MealView): string => item.slot)
@@ -1623,7 +1644,7 @@ struct Main {
             if (this.shoppingMeal()?.phase !== 'list') {
               Text(this.shoppingStatus()).fontSize(14).fontColor($r('app.color.v4_muted')).width('100%').margin({ top: 12 })
             }
-            if (this.pendingShopping().length) {
+            if (this.pendingShopping().length && this.shoppingMeal()?.phase === 'list') {
               Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.SpaceBetween }) {
                 Text(`待买 ${this.pendingShopping().length}`).fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_ink'))
                 Row({ space: 12 }) {
@@ -1637,9 +1658,15 @@ struct Main {
                   }
                 }
               }.width('100%').constraintSize({ minHeight: 44 }).margin({ top: 16 })
-              ForEach(this.pendingShopping(), (item: GroceryItem) => {
+                ForEach(this.pendingShopping(), (item: GroceryItem) => {
                 this.shoppingRow({ item: item, bought: false })
-              }, (item: GroceryItem): string => item.key)
+                }, (item: GroceryItem): string => `${item.key}:${this.shoppingRevision}`)
+            } else if (this.pendingShopping().length) {
+              Row({ space: 10 }) {
+                this.v4Circle(true)
+                Text(`家中已有 ${this.pendingShopping().length} 项 · 保持未买状态`).fontSize(15).fontColor($r('app.color.v4_ink'))
+                  .layoutWeight(1)
+              }.width('100%').padding({ top: 18, bottom: 18 }).border({ width: { bottom: 1 }, color: $r('app.color.v4_rule') })
             } else {
               Row({ space: 10 }) {
                 this.v4Circle(true)
@@ -1662,7 +1689,7 @@ struct Main {
               if (this.shoppingBoughtOpen) {
                 ForEach(this.shoppingBought(), (item: GroceryItem) => {
                   this.shoppingRow({ item: item, bought: true })
-                }, (item: GroceryItem): string => item.key)
+                }, (item: GroceryItem): string => `${item.key}:${this.shoppingRevision}`)
               }
             }
             if (this.shoppingMeal()?.phase === 'list') {

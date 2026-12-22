@@ -13,7 +13,12 @@ interface AuthResponse { user: AccountIdentity; token: string; expiresAt: string
 interface AccountAuthRequestBody { username: string; password: string; inviteCode?: string; }
 interface AccountPasswordChangeRequestBody { currentPassword: string; newPassword: string; }
 interface AccountRevokeSessionsRequestBody { currentPassword: string; }
+interface AccountRecoveryCodesRequestBody { currentPassword: string; }
+interface AccountPasswordRecoverRequestBody { username: string; recoveryCode: string; newPassword: string; }
+interface AccountDeleteRequestBody { currentPassword: string; confirmUsername: string; }
 interface AccountSecurityResponse { ok: boolean; revokedSessions: number; }
+interface AccountRecoveryCodesResponse { ok: boolean; codes: string[]; }
+interface AccountOkResponse { ok: boolean; }
 interface AccountRecipeImportRequestBody { url: string; }
 interface AccountPrivateShoppingSelectionBody { recipeId: string; servings: number; }
 interface AccountPublicShoppingListRequestBody { selections: RecipeSelection[]; }
@@ -281,6 +286,51 @@ export class AccountRepository {
   revokeOtherSessions(currentPassword: string): Promise<void> {
     const body: AccountRevokeSessionsRequestBody = { currentPassword: currentPassword };
     return this.securityRequest('/auth/sessions/revoke-others', body);
+  }
+
+  async generateRecoveryCodes(currentPassword: string): Promise<string[]> {
+    const body: AccountRecoveryCodesRequestBody = { currentPassword: currentPassword };
+    const raw = await this.privateText('/auth/recovery-codes', http.RequestMethod.POST, body, 200);
+    let response: AccountRecoveryCodesResponse;
+    try { response = JSON.parse(raw) as AccountRecoveryCodesResponse; }
+    catch { throw new Error('恢复码响应格式无效'); }
+    const codePattern = /^[A-F0-9]{32}$/;
+    if (!response || response.ok !== true || !Array.isArray(response.codes) || response.codes.length !== 8 ||
+      !response.codes.every((code: string): boolean => typeof code === 'string' && codePattern.test(code)) ||
+      new Set(response.codes).size !== 8) { throw new Error('恢复码响应格式无效'); }
+    return response.codes.slice();
+  }
+
+  async recoverPassword(username: string, recoveryCode: string, newPassword: string): Promise<void> {
+    const requestRevision = this.repositoryRevision;
+    const controllerRevision = this.sessions.revisionNumber();
+    const serviceGeneration = this.serviceGeneration;
+    const body: AccountPasswordRecoverRequestBody = { username: username.trim(),
+      recoveryCode: recoveryCode.replace(/[\s-]/g, '').toUpperCase(),
+      newPassword: newPassword };
+    const result = await this.request('/auth/password/recover', http.RequestMethod.POST, body);
+    if (this.repositoryRevision !== requestRevision || this.sessions.revisionNumber() !== controllerRevision ||
+      !this.sessions.isBoundTo(this.baseUrl, serviceGeneration)) { throw new Error('密码恢复请求已被后续账号操作取代，请重试'); }
+    if (result.responseCode === 401) { throw new Error('HTTP 401'); }
+    if (result.responseCode !== 200) { throw apiError(result.responseCode, typeof result.result === 'string' ? result.result : ''); }
+    const raw = result.result;
+    if (typeof raw !== 'string') { throw new Error('密码恢复响应格式无效'); }
+    let response: AccountOkResponse;
+    try { response = JSON.parse(raw) as AccountOkResponse; }
+    catch { throw new Error('密码恢复响应格式无效'); }
+    if (!response || response.ok !== true) { throw new Error('密码恢复响应格式无效'); }
+  }
+
+  async deleteAccount(currentPassword: string, confirmUsername: string): Promise<void> {
+    const ticket = this.requireSession();
+    const body: AccountDeleteRequestBody = { currentPassword: currentPassword, confirmUsername: confirmUsername };
+    const response = await this.request('/auth/account', http.RequestMethod.DELETE, body, ticket.token);
+    if (response.responseCode !== 204) {
+      if (response.responseCode === 401) { this.clearLocalSession('登录状态已过期，请重新登录', ticket); }
+      throw apiError(response.responseCode, typeof response.result === 'string' ? response.result : '');
+    }
+    if (!this.ticketIsCurrent(ticket)) { throw new Error('账号会话已切换，请重试'); }
+    this.clearLocalSession('账号已删除', ticket);
   }
 
   async logout(): Promise<void> {
