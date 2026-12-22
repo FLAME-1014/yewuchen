@@ -1,4 +1,5 @@
 import { apiUrl, getApiBaseUrl } from './api-config'
+import { isFormattedRecoveryCode, isRecoveryCode, matchesAccountDeletionUsername, normalizeRecoveryCode } from './account-lifecycle'
 import { maxPhotoBytes, prepareRecipePhoto } from './photos'
 import type { AccountUser } from './session'
 import {
@@ -481,6 +482,74 @@ export async function changeAccountPassword(currentPassword: string, newPassword
 
 export async function revokeOtherAccountSessions(currentPassword: string): Promise<number> {
   return currentPasswordRequest('/auth/sessions/revoke-others', currentPassword)
+}
+
+function assertAccountSessionCurrent(session: NonNullable<ReturnType<typeof currentSession>>): void {
+  const current = currentSession()
+  if (!current || current.token !== session.token || current.apiBaseUrl !== session.apiBaseUrl) {
+    throw new Error('账号已切换，请重新读取账号信息。')
+  }
+}
+
+export async function generateAccountRecoveryCodes(currentPassword: string): Promise<string[]> {
+  validateAccountPassword(currentPassword)
+  const session = currentSession()
+  if (!session) throw new Error('请先登录账号。')
+  const response = await requestJson('/auth/recovery-codes', {
+    method: 'POST',
+    authenticated: true,
+    token: session.token,
+    baseUrl: session.apiBaseUrl,
+    json: { currentPassword },
+  })
+  if (!isRecord(response) || response.ok !== true || !Array.isArray(response.codes) ||
+    response.codes.length !== 8 || !response.codes.every((code) => typeof code === 'string' && isFormattedRecoveryCode(code))) {
+    throw new Error('后端返回的恢复码格式有误。')
+  }
+  assertAccountSessionCurrent(session)
+  return response.codes as string[]
+}
+
+export async function recoverAccountPassword(
+  username: string,
+  recoveryCode: string,
+  newPassword: string,
+): Promise<void> {
+  validateCredentials(username, newPassword)
+  const normalizedCode = normalizeRecoveryCode(recoveryCode)
+  if (!isRecoveryCode(normalizedCode)) throw new Error('恢复码须为 32 位大写十六进制字符。')
+  let response: unknown
+  try {
+    response = await requestJson('/auth/password/recover', {
+      method: 'POST',
+      json: { username: username.trim(), recoveryCode: normalizedCode, newPassword },
+    })
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      throw new ApiError('用户名、恢复码或密码不正确，请检查后重试。', 401)
+    }
+    throw error
+  }
+  if (!isRecord(response) || response.ok !== true) throw new Error('后端返回的密码恢复结果格式有误。')
+}
+
+export async function deleteAccount(currentPassword: string, confirmUsername: string): Promise<void> {
+  validateAccountPassword(currentPassword)
+  const session = currentSession()
+  if (!session) throw new Error('请先登录账号。')
+  if (!matchesAccountDeletionUsername(session.user.username, confirmUsername)) {
+    throw new Error('请逐字符输入当前账号显示名（区分大小写）。')
+  }
+  const response = await requestJson('/auth/account', {
+    method: 'DELETE',
+    authenticated: true,
+    token: session.token,
+    baseUrl: session.apiBaseUrl,
+    json: { currentPassword, confirmUsername },
+  })
+  if (response !== undefined) throw new Error('后端删除账号响应格式有误。')
+  assertAccountSessionCurrent(session)
+  if (!clearSessionIfToken(session.token)) throw new Error('账号已切换，请重新读取账号信息。')
 }
 
 export async function logoutAccount(): Promise<void> {

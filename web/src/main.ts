@@ -5,14 +5,17 @@ import {
   ApiConnectionError,
   ApiError,
   changeAccountPassword,
+  deleteAccount,
   deleteMyRecipe,
   deleteMyRecipePhoto,
+  generateAccountRecoveryCodes,
   importRecipeDraft,
   listMyRecipes,
   loginAccount,
   logoutAccount,
   onSessionExpired,
   registerAccount,
+  recoverAccountPassword,
   revokeOtherAccountSessions,
   saveConfirmedRecipe,
   updateMyRecipe,
@@ -64,6 +67,7 @@ import {
 } from './shopping-state'
 import type { ShoppingState } from './shopping-state'
 import { currentSession, takeSessionNotice } from './session'
+import { canConfirmAccountDeletion, formatRecoveryCode, matchesAccountDeletionUsername, passwordsMatch } from './account-lifecycle'
 import { shareRecipeText, shareText } from './share'
 import { LifeUI } from './life-ui'
 import { discoverPublicRecipes } from './recipes'
@@ -123,6 +127,8 @@ let authConnectionUnavailable = false
 let authServiceUnavailable = false
 let authRateLimited = false
 let authRequestBusy = false
+let authRecoveryMode = false
+let authRecoveryBusy = false
 let catalogRecipes: PublicRecipe[] = []
 let legacyCatalogRecipes: PublicRecipe[] = []
 let catalogLoadError: string | null = null
@@ -349,16 +355,27 @@ function updateAccountUi(): void {
     ? `${session.user.username} · 登录有效至 ${new Date(session.expiresAt).toLocaleDateString('zh-CN')}` : '未登录'
   required<HTMLButtonElement>('#settings-change-password').hidden = !session
   required<HTMLButtonElement>('#settings-revoke-others').hidden = !session
+  required<HTMLButtonElement>('#settings-recovery-codes').hidden = !session
+  required<HTMLButtonElement>('#settings-delete-account').hidden = !session
+  required<HTMLElement>('#delete-account-current-username').textContent = session?.user.username ?? ''
   required<HTMLElement>('#auth-server-value').textContent = getApiBaseUrl()
   required<HTMLInputElement>('#api-base-url').value = getApiBaseUrl()
   required<HTMLElement>('#offline-note').hidden = !authConnectionUnavailable
 }
 
 function renderRoute(route: Route): void {
+  if (route !== 'auth') {
+    authRecoveryMode = false
+    authRecoverForm.reset()
+    authRecoverConfirm.setCustomValidity('')
+    authRecoverStatus.textContent = ''
+    authRecoverSuccess.hidden = true
+  }
   document.documentElement.dataset.ui = route === 'welcome' || route === 'auth' ? 'account' : 'quiet'
   document.documentElement.dataset.route = route
   applyTheme()
   closeHealthEditor()
+  if (route !== 'settings') clearRecoveryCodeDisplay()
   for (const [name, screen] of screens) screen.hidden = name !== route
   if (route !== 'settings') {
     clearRestorePreview()
@@ -413,6 +430,7 @@ function renderSettingsSummaries(): void {
 
 function showSettingsPage(page: SettingsPage): void {
   clearRestorePreview()
+  if (page !== 'account') closeAccountSecurityPanels()
   for (const [name, id] of Object.entries(settingsPageIds) as Array<[SettingsPage, string]>) {
     required<HTMLElement>(`#${id}`).hidden = name !== page
   }
@@ -511,6 +529,7 @@ window.addEventListener('hashchange', () => {
 })
 
 const authForm = required<HTMLFormElement>('#auth-form')
+const authRecoverForm = required<HTMLFormElement>('#auth-recover-form')
 const authTitle = required<HTMLElement>('#auth-title')
 const authSubtitle = required<HTMLElement>('#auth-subtitle')
 const authUsername = required<HTMLInputElement>('#auth-username')
@@ -525,9 +544,17 @@ const authOfflineBanner = required<HTMLElement>('#auth-offline')
 const authSubmit = required<HTMLButtonElement>('#auth-submit')
 const authSubmitLabel = required<HTMLElement>('#auth-submit-label')
 const authDone = required<HTMLElement>('#auth-done')
+const authRecoverUsername = required<HTMLInputElement>('#auth-recover-username')
+const authRecoverCode = required<HTMLInputElement>('#auth-recover-code')
+const authRecoverPassword = required<HTMLInputElement>('#auth-recover-password')
+const authRecoverConfirm = required<HTMLInputElement>('#auth-recover-confirm')
+const authRecoverSubmit = required<HTMLButtonElement>('#auth-recover-submit')
+const authRecoverStatus = required<HTMLElement>('#auth-recover-status')
+const authRecoverSuccess = required<HTMLElement>('#auth-recover-success')
 
 function setAuthMode(mode: AuthMode): void {
   authMode = mode
+  authRecoveryMode = false
   const registering = mode === 'register'
   required<HTMLButtonElement>('#auth-mode-login').setAttribute('aria-selected', String(!registering))
   required<HTMLButtonElement>('#auth-mode-register').setAttribute('aria-selected', String(registering))
@@ -558,8 +585,13 @@ function clearAuthFeedback(): void {
 }
 
 function validatePasswordConfirmation(): void {
-  authConfirm.setCustomValidity(authMode === 'register' && authConfirm.value !== authPassword.value
+  authConfirm.setCustomValidity(authMode === 'register' && !passwordsMatch(authConfirm.value, authPassword.value)
     ? '两次输入的密码不一致。' : '')
+}
+
+function validateRecoveryPasswordConfirmation(): void {
+  authRecoverConfirm.setCustomValidity(authRecoverConfirm.value && !passwordsMatch(authRecoverPassword.value, authRecoverConfirm.value)
+    ? '两次输入的新密码不一致。' : '')
 }
 
 function setAuthBusy(busy: boolean): void {
@@ -573,8 +605,16 @@ function setAuthBusy(busy: boolean): void {
   authInvite.disabled = busy
   required<HTMLButtonElement>('#auth-mode-login').disabled = busy
   required<HTMLButtonElement>('#auth-mode-register').disabled = busy
+  required<HTMLButtonElement>('#auth-forgot-password').disabled = busy
   const offlineSettings = document.querySelector<HTMLButtonElement>('#auth-offline-settings')
   if (offlineSettings) offlineSettings.disabled = busy
+}
+
+function setAuthRecoveryBusy(busy: boolean): void {
+  authRecoveryBusy = busy
+  authRecoverForm.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')
+    .forEach((control) => { control.disabled = busy })
+  required<HTMLButtonElement>('#auth-back').disabled = busy
 }
 
 function renderAuth(): void {
@@ -583,18 +623,24 @@ function renderAuth(): void {
   authOfflineBanner.hidden = Boolean(session) || (navigator.onLine && !authConnectionUnavailable)
   required<HTMLElement>('#auth-rate').hidden = !authRateLimited || Boolean(session)
   required<HTMLElement>('#auth-unavailable').hidden = !authServiceUnavailable || Boolean(session)
-  authForm.hidden = Boolean(session)
+  authForm.hidden = Boolean(session) || authRecoveryMode
+  authRecoverForm.hidden = Boolean(session) || !authRecoveryMode
   authDone.hidden = !session
-  required<HTMLElement>('.auth-foot').hidden = Boolean(session)
+  required<HTMLElement>('.auth-foot').hidden = Boolean(session) || authRecoveryMode
   required<HTMLButtonElement>('#auth-back').hidden = Boolean(session)
   authSubmit.disabled = authRequestBusy || !navigator.onLine
+  authRecoverSubmit.disabled = authRecoveryBusy || !navigator.onLine
   if (session) {
     authOfflineBanner.hidden = true
+    authRecoverSuccess.hidden = true
     required<HTMLElement>('#auth-done-copy').textContent =
       `账号 ${session.user.username} · 登录状态有效至 ${new Date(session.expiresAt).toLocaleDateString('zh-CN')}`
   } else {
     if (!navigator.onLine) authOfflineBanner.hidden = false
-    setAuthMode(authMode)
+    if (authRecoveryMode) {
+      authTitle.textContent = '找回密码'
+      authSubtitle.textContent = '使用事先保存的恢复码重设密码。恢复成功后需用新密码重新登录。'
+    } else setAuthMode(authMode)
   }
 }
 
@@ -609,10 +655,31 @@ window.addEventListener('online', () => {
   required<HTMLElement>('#offline-note').hidden = true
 })
 
-required('#auth-mode-login').addEventListener('click', () => { clearAuthFeedback(); setAuthMode('login') })
-required('#auth-mode-register').addEventListener('click', () => { clearAuthFeedback(); setAuthMode('register') })
+required('#auth-mode-login').addEventListener('click', () => { clearAuthFeedback(); authRecoverSuccess.hidden = true; setAuthMode('login') })
+required('#auth-mode-register').addEventListener('click', () => { clearAuthFeedback(); authRecoverSuccess.hidden = true; setAuthMode('register') })
+required<HTMLButtonElement>('#auth-forgot-password').addEventListener('click', () => {
+  clearAuthFeedback()
+  authRecoverForm.reset()
+  authRecoverConfirm.setCustomValidity('')
+  authRecoverUsername.value = authUsername.value.trim()
+  authRecoverStatus.textContent = ''
+  authRecoverSuccess.hidden = true
+  authRecoveryMode = true
+  renderAuth()
+  authRecoverUsername.focus()
+})
+required<HTMLButtonElement>('#auth-recover-back').addEventListener('click', () => {
+  authRecoverForm.reset()
+  authRecoverConfirm.setCustomValidity('')
+  authRecoverStatus.textContent = ''
+  authRecoveryMode = false
+  renderAuth()
+  authUsername.focus()
+})
 authPassword.addEventListener('input', validatePasswordConfirmation)
 authConfirm.addEventListener('input', validatePasswordConfirmation)
+authRecoverPassword.addEventListener('input', validateRecoveryPasswordConfirmation)
+authRecoverConfirm.addEventListener('input', validateRecoveryPasswordConfirmation)
 document.querySelectorAll<HTMLButtonElement>('[data-password-target]').forEach((button) => {
   button.addEventListener('click', () => {
     const input = required<HTMLInputElement>(`#${button.dataset.passwordTarget}`)
@@ -664,6 +731,43 @@ authForm.addEventListener('submit', async (event) => {
     }
   } finally {
     setAuthBusy(false)
+  }
+})
+
+authRecoverForm.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  validateRecoveryPasswordConfirmation()
+  if (!authRecoverForm.reportValidity()) return
+  setAuthRecoveryBusy(true)
+  authRecoverSubmit.setAttribute('aria-busy', 'true')
+  authRecoverStatus.textContent = ''
+  try {
+    await recoverAccountPassword(authRecoverUsername.value, authRecoverCode.value, authRecoverPassword.value)
+    const username = authRecoverUsername.value.trim()
+    authRecoverForm.reset()
+    authRecoverConfirm.setCustomValidity('')
+    authRecoveryMode = false
+    setAuthMode('login')
+    authUsername.value = username
+    authPassword.value = ''
+    authRecoverSuccess.hidden = false
+    renderAuth()
+    authUsername.focus()
+  } catch (error) {
+    if (error instanceof ApiConnectionError || !navigator.onLine) {
+      authRecoverStatus.textContent = '无法连接同步服务，请检查网络和服务地址后重试。'
+      authOfflineBanner.hidden = false
+    } else if (error instanceof ApiError && error.status === 429) {
+      authRecoverStatus.textContent = '尝试过于频繁，请稍后再试。'
+    } else if (error instanceof ApiError && error.status >= 500) {
+      authRecoverStatus.textContent = '同步服务暂时不可用，请稍后重试。'
+    } else {
+      authRecoverStatus.textContent = errorMessage(error)
+    }
+  } finally {
+    setAuthRecoveryBusy(false)
+    authRecoverSubmit.removeAttribute('aria-busy')
+    renderAuth()
   }
 })
 
@@ -1324,6 +1428,22 @@ function renderSettings(): void {
 function closeAccountSecurityPanels(): void {
   required<HTMLFormElement>('#change-password-panel').hidden = true
   required<HTMLFormElement>('#revoke-others-panel').hidden = true
+  const recoveryForm = required<HTMLFormElement>('#recovery-codes-panel')
+  const deleteForm = required<HTMLFormElement>('#delete-account-panel')
+  recoveryForm.hidden = true
+  deleteForm.hidden = true
+  resetAccountSecurityForm(recoveryForm)
+  resetAccountSecurityForm(deleteForm)
+  clearRecoveryCodeDisplay()
+  const deleteDialog = required<HTMLDialogElement>('#delete-account-dialog')
+  if (deleteDialog.open) deleteDialog.close()
+}
+
+function clearRecoveryCodeDisplay(): void {
+  const list = required<HTMLOListElement>('#recovery-code-list')
+  list.replaceChildren()
+  required<HTMLElement>('#generated-recovery-codes').hidden = true
+  required<HTMLElement>('#recovery-codes-copy-status').textContent = ''
 }
 
 function setAccountSecurityBusy(form: HTMLFormElement, busy: boolean): void {
@@ -1341,7 +1461,10 @@ function resetAccountSecurityForm(form: HTMLFormElement): void {
 }
 
 required('#settings-account').addEventListener('click', () => {
-  if (currentSession()) required<HTMLElement>('#logout-panel').hidden = false
+  if (currentSession()) {
+    closeAccountSecurityPanels()
+    required<HTMLElement>('#logout-panel').hidden = false
+  }
   else { authReturnRoute = 'settings'; authFromMyRecipes = false; go('auth') }
 })
 required('#cancel-logout').addEventListener('click', () => { required<HTMLElement>('#logout-panel').hidden = true })
@@ -1352,18 +1475,35 @@ required('#confirm-logout').addEventListener('click', () => {
 
 required<HTMLButtonElement>('#settings-change-password').addEventListener('click', () => {
   const panel = required<HTMLFormElement>('#change-password-panel')
+  closeAccountSecurityPanels()
   required<HTMLElement>('#logout-panel').hidden = true
-  required<HTMLFormElement>('#revoke-others-panel').hidden = true
   panel.hidden = false
   required<HTMLInputElement>('#change-current-password').focus()
 })
 
 required<HTMLButtonElement>('#settings-revoke-others').addEventListener('click', () => {
   const panel = required<HTMLFormElement>('#revoke-others-panel')
+  closeAccountSecurityPanels()
   required<HTMLElement>('#logout-panel').hidden = true
-  required<HTMLFormElement>('#change-password-panel').hidden = true
   panel.hidden = false
   required<HTMLInputElement>('#revoke-current-password').focus()
+})
+
+required<HTMLButtonElement>('#settings-recovery-codes').addEventListener('click', () => {
+  closeAccountSecurityPanels()
+  required<HTMLElement>('#logout-panel').hidden = true
+  const panel = required<HTMLFormElement>('#recovery-codes-panel')
+  panel.hidden = false
+  required<HTMLInputElement>('#recovery-codes-current-password').focus()
+})
+
+required<HTMLButtonElement>('#settings-delete-account').addEventListener('click', () => {
+  closeAccountSecurityPanels()
+  required<HTMLElement>('#logout-panel').hidden = true
+  const panel = required<HTMLFormElement>('#delete-account-panel')
+  panel.hidden = false
+  required<HTMLElement>('#delete-account-status').textContent = ''
+  required<HTMLInputElement>('#delete-account-current-password').focus()
 })
 
 document.querySelectorAll<HTMLButtonElement>('[data-account-security-cancel]').forEach((button) => {
@@ -1374,6 +1514,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-account-security-cancel]').f
     if (!(form instanceof HTMLFormElement)) return
     resetAccountSecurityForm(form)
     form.hidden = true
+    if (formId === 'recovery-codes-panel') clearRecoveryCodeDisplay()
   })
 })
 
@@ -1427,6 +1568,119 @@ required<HTMLFormElement>('#revoke-others-panel').addEventListener('submit', asy
     status.textContent = errorMessage(error)
   } finally {
     setAccountSecurityBusy(form, false)
+  }
+})
+
+required<HTMLFormElement>('#recovery-codes-panel').addEventListener('submit', async (event) => {
+  event.preventDefault()
+  const form = event.currentTarget as HTMLFormElement
+  if (!form.reportValidity()) return
+  clearRecoveryCodeDisplay()
+  const status = required<HTMLElement>('#recovery-codes-status')
+  status.textContent = ''
+  setAccountSecurityBusy(form, true)
+  try {
+    const codes = await generateAccountRecoveryCodes(required<HTMLInputElement>('#recovery-codes-current-password').value)
+    const list = required<HTMLOListElement>('#recovery-code-list')
+    list.replaceChildren(...codes.map((codeValue) => {
+      const item = document.createElement('li')
+      const code = document.createElement('code')
+      code.textContent = formatRecoveryCode(codeValue)
+      item.append(code)
+      return item
+    }))
+    required<HTMLElement>('#generated-recovery-codes').hidden = false
+    form.reset()
+    status.textContent = '已生成 8 个恢复码。它们只在本次响应后显示；请现在保存。'
+  } catch (error) {
+    status.textContent = errorMessage(error)
+  } finally {
+    setAccountSecurityBusy(form, false)
+  }
+})
+
+required<HTMLButtonElement>('#copy-recovery-codes').addEventListener('click', async () => {
+  const text = Array.from(required<HTMLOListElement>('#recovery-code-list').querySelectorAll('code'))
+    .map((code) => code.textContent ?? '').join('\n')
+  const status = required<HTMLElement>('#recovery-codes-copy-status')
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
+    await navigator.clipboard.writeText(text)
+    status.textContent = '已复制全部恢复码，请将它们保存在安全的位置。'
+  } catch {
+    status.textContent = '无法自动复制，请手动选择上方恢复码并保存。'
+  }
+})
+
+required<HTMLButtonElement>('#hide-recovery-codes').addEventListener('click', () => {
+  clearRecoveryCodeDisplay()
+  required<HTMLElement>('#recovery-codes-status').textContent = '已关闭恢复码显示；之后无法再次查看这一组。'
+})
+
+const deleteAccountForm = required<HTMLFormElement>('#delete-account-panel')
+const deleteUsernameConfirmation = required<HTMLInputElement>('#delete-account-username-confirm')
+const deleteAccountDialog = required<HTMLDialogElement>('#delete-account-dialog')
+const deleteAccountConfirmButton = required<HTMLButtonElement>('#confirm-delete-account')
+const deleteAccountCancelButton = required<HTMLButtonElement>('#cancel-delete-account')
+
+function validateDeleteAccountUsername(): void {
+  const session = currentSession()
+  const matches = Boolean(session && matchesAccountDeletionUsername(session.user.username, deleteUsernameConfirmation.value))
+  deleteUsernameConfirmation.setCustomValidity(deleteUsernameConfirmation.value && !matches
+    ? '用户名须与上方显示完全一致，并区分大小写。' : '')
+}
+
+deleteUsernameConfirmation.addEventListener('input', validateDeleteAccountUsername)
+deleteAccountForm.addEventListener('submit', (event) => {
+  event.preventDefault()
+  validateDeleteAccountUsername()
+  if (!deleteAccountForm.reportValidity()) return
+  required<HTMLElement>('#delete-account-dialog-status').textContent = ''
+  deleteAccountDialog.showModal()
+})
+deleteAccountCancelButton.addEventListener('click', () => deleteAccountDialog.close())
+deleteAccountDialog.addEventListener('close', () => {
+  if (currentSession() && !deleteAccountForm.hidden && !required<HTMLElement>('#settings-page-account').hidden) {
+    deleteUsernameConfirmation.focus()
+  }
+})
+deleteAccountConfirmButton.addEventListener('click', async () => {
+  const session = currentSession()
+  if (!session || !canConfirmAccountDeletion(session.user.username, deleteUsernameConfirmation.value, true)) {
+    required<HTMLElement>('#delete-account-dialog-status').textContent = '账号已切换或用户名确认不匹配，请返回检查。'
+    return
+  }
+  if (!deleteAccountForm.reportValidity()) { deleteAccountDialog.close(); return }
+  const currentPassword = required<HTMLInputElement>('#delete-account-current-password').value
+  deleteAccountConfirmButton.disabled = true
+  deleteAccountCancelButton.disabled = true
+  setAccountSecurityBusy(deleteAccountForm, true)
+  required<HTMLElement>('#delete-account-dialog-status').textContent = '正在删除账号及其服务端资料…'
+  try {
+    await deleteAccount(currentPassword, deleteUsernameConfirmation.value)
+    deleteAccountDialog.close()
+    deleteAccountForm.reset()
+    deleteUsernameConfirmation.setCustomValidity('')
+    deleteAccountForm.hidden = true
+    activityEpoch += 1
+    privateLoadEpoch += 1
+    clearPhotoUrls()
+    closeEditor()
+    clearImport()
+    privateRecipes = []
+    updateAccountUi()
+    renderAuth()
+    renderPrivateRecipes()
+    renderShoppingSelections()
+    renderSettingsSummaries()
+    required<HTMLElement>('#settings-status').textContent = '账号已删除。本机生活记录仍保留在此浏览器。'
+  } catch (error) {
+    deleteAccountDialog.close()
+    required<HTMLElement>('#delete-account-status').textContent = errorMessage(error)
+  } finally {
+    setAccountSecurityBusy(deleteAccountForm, false)
+    deleteAccountConfirmButton.disabled = false
+    deleteAccountCancelButton.disabled = false
   }
 })
 

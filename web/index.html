@@ -103,6 +103,33 @@
             <button class="primary-button submit-button" id="auth-submit" type="submit">
               <span class="spinner" aria-hidden="true"></span><span id="auth-submit-label">登录</span>
             </button>
+            <button class="text-button auth-forgot-link" id="auth-forgot-password" type="button">忘记密码</button>
+          </form>
+
+          <div class="banner banner-info" id="auth-recover-success" role="status" hidden>密码已重置，请使用新密码登录。</div>
+          <form id="auth-recover-form" hidden>
+            <div class="field">
+              <label for="auth-recover-username">用户名</label>
+              <input id="auth-recover-username" type="text" required minlength="3" maxlength="32"
+                pattern="[A-Za-z0-9_.-]{3,32}" autocomplete="username" autocapitalize="none" spellcheck="false" />
+            </div>
+            <div class="field">
+              <label for="auth-recover-code">恢复码</label>
+              <input id="auth-recover-code" type="text" required maxlength="64" autocomplete="one-time-code"
+                autocapitalize="characters" spellcheck="false" placeholder="32 位十六进制恢复码，可带分组符号" />
+              <small>恢复码为 32 位十六进制字符；可粘贴带空格或连字符的分组，字母不区分大小写。</small>
+            </div>
+            <div class="field password-field">
+              <label for="auth-recover-password">新密码</label>
+              <div class="input-with-button"><input id="auth-recover-password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="8–128 位" /><button class="field-button" type="button" data-password-target="auth-recover-password" aria-pressed="false">显示</button></div>
+            </div>
+            <div class="field password-field">
+              <label for="auth-recover-confirm">确认新密码</label>
+              <div class="input-with-button"><input id="auth-recover-confirm" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="再次输入新密码" /><button class="field-button" type="button" data-password-target="auth-recover-confirm" aria-pressed="false">显示</button></div>
+            </div>
+            <button class="primary-button submit-button" id="auth-recover-submit" type="submit">重置密码并返回登录</button>
+            <button class="text-button auth-forgot-link" id="auth-recover-back" type="button">返回登录</button>
+            <p class="status-line" id="auth-recover-status" role="status" aria-live="polite"></p>
           </form>
 
           <div class="done-panel" id="auth-done" hidden>
@@ -518,6 +545,30 @@
               <div class="inline-actions"><button class="danger-button" type="submit">确认退出其他会话</button><button class="text-button" type="button" data-account-security-cancel="revoke-others-panel">取消</button></div>
               <p class="status-line" id="revoke-others-status" role="status" aria-live="polite"></p>
             </form>
+            <button class="settings-row" id="settings-recovery-codes" type="button" hidden><span><strong>生成恢复码</strong><small>凭恢复码可以重设密码；每组仅显示一次</small></span><span class="settings-chevron" aria-hidden="true">›</span></button>
+            <form class="settings-panel account-security-panel" id="recovery-codes-panel" hidden>
+              <p>生成 8 个一次性恢复码，用于忘记密码时重设账号密码。请立即保存；离开此页后无法再次查看。</p>
+              <p class="restore-warning">重新生成会立即替换此前整组恢复码，旧码全部失效。</p>
+              <div class="field password-field"><label for="recovery-codes-current-password">当前密码</label><div class="input-with-button"><input id="recovery-codes-current-password" type="password" required minlength="8" maxlength="128" autocomplete="current-password" /><button class="field-button" type="button" data-password-target="recovery-codes-current-password" aria-pressed="false">显示</button></div></div>
+              <label class="restore-consent"><input id="recovery-codes-replace-confirm" type="checkbox" required />我了解重新生成会使此前的恢复码立即失效</label>
+              <div class="inline-actions"><button class="primary-button" type="submit">生成并显示恢复码</button><button class="text-button" type="button" data-account-security-cancel="recovery-codes-panel">取消</button></div>
+              <p class="status-line" id="recovery-codes-status" role="status" aria-live="polite"></p>
+              <section id="generated-recovery-codes" aria-labelledby="generated-recovery-codes-title" hidden>
+                <h2 id="generated-recovery-codes-title">请现在保存这 8 个恢复码</h2>
+                <ol class="recovery-code-list" id="recovery-code-list"></ol>
+                <div class="inline-actions"><button class="secondary-button" id="copy-recovery-codes" type="button">复制全部恢复码</button><button class="text-button" id="hide-recovery-codes" type="button">已保存，关闭显示</button></div>
+                <p class="status-line" id="recovery-codes-copy-status" role="status" aria-live="polite"></p>
+              </section>
+            </form>
+            <button class="settings-row" id="settings-delete-account" type="button" hidden><span><strong class="danger-text">删除账号</strong><small>在线资料立即删除；备份副本最长保留 30 天</small></span><span class="settings-chevron" aria-hidden="true">›</span></button>
+            <form class="settings-panel account-security-panel" id="delete-account-panel" hidden>
+              <p class="restore-warning">此操作不可撤销，将删除账号、全部会话以及账号下的个人菜谱和照片。</p>
+              <p>在线账号资料会立即删除；运行方加密备份中的副本最长保留 30 天。本机生活记录仍保留。</p>
+              <div class="field password-field"><label for="delete-account-current-password">当前密码</label><div class="input-with-button"><input id="delete-account-current-password" type="password" required minlength="8" maxlength="128" autocomplete="current-password" /><button class="field-button" type="button" data-password-target="delete-account-current-password" aria-pressed="false">显示</button></div></div>
+              <div class="field"><label for="delete-account-username-confirm">输入账号显示名以确认</label><input id="delete-account-username-confirm" type="text" required minlength="3" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="delete-account-username-hint" /><small id="delete-account-username-hint">请逐字符输入 <code id="delete-account-current-username"></code>，区分大小写。</small></div>
+              <div class="inline-actions"><button class="danger-button" type="submit">继续删除账号…</button><button class="text-button" type="button" data-account-security-cancel="delete-account-panel">取消</button></div>
+              <p class="status-line" id="delete-account-status" role="status" aria-live="polite"></p>
+            </form>
           </div>
         </section>
 
@@ -566,6 +617,9 @@
         </dialog>
         <dialog class="settings-dialog restore-dialog" id="restore-dialog" aria-labelledby="restore-title" aria-describedby="restore-summary">
           <div class="settings-dialog-content"><h2 id="restore-title">覆盖本机资料？</h2><p class="restore-warning">恢复后不可撤销，请先核对备份与本机内容。</p><div class="restore-facts pre-line" id="restore-summary"></div><label class="restore-consent"><input id="restore-confirm-check" type="checkbox" /> 我已了解恢复后不可撤销</label><div class="restore-actions"><button class="secondary-button" id="restore-export-current" type="button">先导出当前本机备份</button><div class="inline-actions"><button class="danger-button" id="confirm-restore" type="button" disabled>覆盖并恢复</button><button class="text-button" id="cancel-restore" type="button" autofocus>取消恢复</button></div><p class="status-line" id="restore-export-status" role="status" aria-live="polite"></p></div></div>
+        </dialog>
+        <dialog class="settings-dialog" id="delete-account-dialog" aria-labelledby="delete-account-dialog-title" aria-describedby="delete-account-dialog-copy">
+          <div class="settings-dialog-content"><h2 id="delete-account-dialog-title">永久删除这个账号？</h2><p class="restore-warning">再次确认后，删除无法撤销。</p><p id="delete-account-dialog-copy">在线账号资料会立即删除；运行方加密备份中的副本最长保留 30 天。本机生活记录仍保留。</p><p class="status-line" id="delete-account-dialog-status" role="status" aria-live="polite"></p><div class="inline-actions"><button class="text-button" id="cancel-delete-account" type="button" autofocus>返回检查</button><button class="danger-button" id="confirm-delete-account" type="button">永久删除账号</button></div></div>
         </dialog>
         <p class="status-line" id="settings-status" role="status" aria-live="polite"></p>
       </section>

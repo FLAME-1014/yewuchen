@@ -221,6 +221,9 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .8; }
 .spinner { display: none; width: 18px; height: 18px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
 .submit-button[aria-busy="true"] .spinner { display: inline-block; }
 .auth-foot { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 14px; }
+.auth-forgot-link { display: block; min-height: 44px; margin: 8px auto 0; }
+#auth-recover-form { margin-top: 10px; }
+#auth-recover-form .status-line { min-height: 24px; }
 .server-link { max-width: 100%; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; text-decoration: none; }
 .server-link strong { overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
 .banner { margin: 12px 0; padding: 11px 13px; border-radius: var(--radius-md); font-size: 13px; }
@@ -481,6 +484,13 @@ html[data-theme="dark"] .banner-warn { background: color-mix(in srgb, #ff9500 18
 .settings-account-card .account-security-panel .input-with-button input { min-width: 0; flex: 1; }
 .settings-account-card .account-security-panel .status-line { margin: 0; }
 .settings-account-card .account-security-panel .restore-consent { margin: 0; }
+.settings-account-card .account-security-panel .restore-warning { color: var(--danger); font-weight: 650; }
+.recovery-code-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 22px; margin: 12px 0; padding-left: 28px; }
+.recovery-code-list li { min-width: 0; padding: 8px 0; border-bottom: 1px solid var(--divider); }
+.recovery-code-list code { overflow-wrap: anywhere; color: var(--ink); font-size: 14px; letter-spacing: .035em; }
+#generated-recovery-codes h2 { margin: 4px 0; font-size: 16px; }
+#generated-recovery-codes .inline-actions { margin-top: 8px; }
+#delete-account-username-hint code { color: var(--ink); font-weight: 650; }
 .settings-feature { margin-top: 14px; padding: clamp(16px, 3.4vw, 24px); border: 1px solid var(--divider); border-radius: 16px; background: var(--surface); }
 .settings-feature > h2 { margin: 0 0 8px; font-size: 20px; }
 .reminder-settings-list { margin: 16px 0; border-top: 1px solid var(--divider); }
@@ -592,6 +602,7 @@ html[data-theme="dark"] .banner-warn { background: color-mix(in srgb, #ff9500 18
   .settings-row { padding-inline: 12px; }
   .settings-dialog { width: calc(100% - 20px); max-height: 92dvh; border-radius: 16px; }
   .settings-dialog-content { padding: 18px; }
+  .recovery-code-list { grid-template-columns: 1fr; gap: 0; }
   .restore-facts { max-height: 36dvh; }
   .restore-actions .inline-actions { align-items: stretch; flex-direction: column; }
   .restore-actions .inline-actions button { width: 100%; }
