@@ -53,6 +53,43 @@ class AccountRepository(
         }
     }
 
+    internal suspend fun generateRecoveryCodes(currentPassword: String): List<String> {
+        val request = recoveryCodesRequest(currentPassword)
+        val expectedRevision = transport.sessionRevision()
+        return withContext(Dispatchers.IO) {
+            val response = lifecycleRequest(request, expectedRevision)
+            parseRecoveryCodesResponse(response.statusCode, response.body)
+        }
+    }
+
+    internal suspend fun recoverPassword(username: String, recoveryCode: String, newPassword: String, confirmation: String) {
+        val request = passwordRecoveryRequest(username, recoveryCode, newPassword, confirmation)
+        val expectedRevision = transport.sessionRevision()
+        withContext(Dispatchers.IO) {
+            val response = lifecycleRequest(request, expectedRevision)
+            // This public endpoint never reads, clears, or replaces the locally stored bearer on a 401.
+            parsePasswordRecoveryResponse(response.statusCode, response.body)
+        }
+    }
+
+    internal suspend fun deleteAccount(
+        currentPassword: String, confirmUsername: String, expectedUsername: String, secondConfirmed: Boolean,
+    ): Long {
+        val request = accountDeletionRequest(currentPassword, confirmUsername, expectedUsername, secondConfirmed)
+        val expectedRevision = transport.sessionRevision()
+        return withContext(Dispatchers.IO) {
+            synchronized(accountSessionLock) {
+                val response = lifecycleRequest(request, expectedRevision)
+                completeAccountDeletion(response.statusCode, response.body) { tokenStore.clear() }
+                transport.sessionRevision()
+            }
+        }
+    }
+
+    private fun lifecycleRequest(request: AccountLifecycleRequest, expectedRevision: Long): HttpResult = requireSuccessful(
+        transport.request(request.method, request.path, request.body, request.requiresBearer, expectedRevision),
+    )
+
     suspend fun logout() {
         val logoutSessionRevision = transport.sessionRevision()
         withContext(Dispatchers.IO) {

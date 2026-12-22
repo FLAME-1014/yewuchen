@@ -18,7 +18,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import java.math.RoundingMode
 
 @Composable
 internal fun PublicRecipeDetailScreen(
@@ -51,17 +50,17 @@ internal fun PublicRecipeDetailScreen(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("食材用量", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                            Text("原方 " + recipe.baseServings + " 人份；清单按份数换算", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("原方份数 " + recipe.baseServings + " 人份 · 定量食材按本餐份数换算", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                         TextAction("−", { val next = (shownServings - 1).coerceAtLeast(1); if (selected) onSetServings(next) else servings = next }, enabled = !busy && shownServings > 1)
-                        Text(shownServings.toString() + " 人份", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("本餐 " + shownServings + " 人份", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         TextAction("＋", { val next = (shownServings + 1).coerceAtMost(12); if (selected) onSetServings(next) else servings = next }, enabled = !busy && shownServings < 12)
                     }
                     recipe.ingredients.forEach { ingredient ->
-                        val amount = ingredient.quantity.multiply(shownServings.toBigDecimal())
-                            .divide(recipe.baseServings.toBigDecimal(), 2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+                        val amount = scaledIngredientQuantity(ingredient.quantity, recipe.baseServings, shownServings)
+                            .stripTrailingZeros().toPlainString()
                         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(ingredient.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                             Text(amount + " " + ingredient.unit, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
@@ -70,7 +69,7 @@ internal fun PublicRecipeDetailScreen(
                     }
                     if (recipe.extraIngredientNames.isNotEmpty()) Text("原方还提到：" + recipe.extraIngredientNames.joinToString("、"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (recipe.ingredientNotes.isNotEmpty()) {
-                        Text("原方补充说明", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("原方补充说明（按原方保留）", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         recipe.ingredientNotes.forEach { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }

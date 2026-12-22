@@ -28,16 +28,19 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private data class MealSource(val id: String, val name: String, val servings: Int, val image: String?, val detail: String)
+private data class MealSource(
+    val id: String, val name: String, val servings: Int, val baseServings: Int?, val image: String?, val detail: String,
+)
 
 private fun mealSources(catalog: RecipeCatalog?, publicPicks: Map<String, Int>, privatePicks: Map<String, Int>, privateRecipes: List<PrivateRecipe>): List<MealSource> {
     val available = catalog?.let { (it.recipes + it.legacyRecipes).distinctBy { recipe -> recipe.id }.associateBy { recipe -> recipe.id } }.orEmpty()
     return publicPicks.map { (id, servings) ->
         val recipe = available[id]
-        MealSource("public-$id", recipe?.name ?: "已选菜谱暂不可用", servings, recipe?.imageAsset,
+        MealSource("public-$id", recipe?.name ?: "已选菜谱暂不可用", servings, recipe?.baseServings, recipe?.imageAsset,
             if (catalog?.legacyRecipes?.any { it.id == id } == true) "历史菜谱" else "公共菜谱")
     } + privatePicks.map { (id, servings) ->
-        MealSource("private-$id", privateRecipes.find { it.id == id }?.name ?: "已选个人菜谱", servings, null, "个人菜谱")
+        val recipe = privateRecipes.find { it.id == id }
+        MealSource("private-$id", recipe?.name ?: "已选个人菜谱", servings, recipe?.servings, null, "个人菜谱")
     }
 }
 
@@ -162,6 +165,11 @@ internal fun ShoppingScreen(
                 pending.isEmpty() -> "${purchased.size} 项已买齐"
                 else -> "已买 ${purchased.size} / ${shoppingItems.size} 项 · 还差 ${pending.size} 项"
             }, trailing = { TextAction("设置", onSettings) })
+            Text(
+                "菜谱来源：${catalog?.origin?.shoppingLabel ?: "暂不可用"}",
+                Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             if (canSharePending) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextAction("分享待买", {
                     val send = Intent(Intent.ACTION_SEND).apply {
@@ -195,7 +203,7 @@ internal fun ShoppingScreen(
                             RecipeCover(source.id, source.name, source.image, Modifier.size(56.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(source.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                                Text("${source.detail} · ${source.servings} 份", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                Text("${source.detail} · ${servingsSummary(source.servings, source.baseServings)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }

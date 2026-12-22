@@ -247,6 +247,8 @@ private fun AccountSettingsScreen(
 ) {
     val user = viewModel.authUser.value
     var securityAction by remember(user?.id, viewModel.serviceAddress.value) { mutableStateOf<AccountSecurityAction?>(null) }
+    var lifecycleAction by remember(user?.id, viewModel.serviceAddress.value) { mutableStateOf<AccountLifecycleAction?>(null) }
+    var recoveryCodes by remember(user?.id, viewModel.serviceAddress.value) { mutableStateOf<List<String>?>(null) }
     val expiry = viewModel.authExpiresAt.value?.let { raw ->
         runCatching {
             DateTimeFormatter.ofPattern("yyyy-MM-dd")
@@ -295,6 +297,20 @@ private fun AccountSettingsScreen(
                         viewModel.accountSecurityNotice.value = null
                         securityAction = AccountSecurityAction.REVOKE_OTHER_SESSIONS
                     }
+                    SettingsDivider()
+                    SettingsAction("生成恢复码", "重新验证当前密码；新码会立即替换并使旧码失效", enabled = !viewModel.logoutInProgress.value && !viewModel.accountSecurityInProgress.value) {
+                        viewModel.accountSecurityNotice.value = null
+                        lifecycleAction = AccountLifecycleAction.GENERATE_RECOVERY_CODES
+                    }
+                }
+            } }
+            item { SettingsSection("注销账号") {
+                Text(accountDeletionPreview(user.username),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SettingsAction("永久注销账号", "需要当前密码和完整用户名，并进行两次确认",
+                    enabled = !viewModel.logoutInProgress.value && !viewModel.accountSecurityInProgress.value, danger = true) {
+                    viewModel.accountSecurityNotice.value = null
+                    lifecycleAction = AccountLifecycleAction.DELETE_ACCOUNT
                 }
             } }
         }
@@ -310,6 +326,23 @@ private fun AccountSettingsScreen(
             },
         )
     }
+    lifecycleAction?.takeIf { viewModel.sessionAuthenticated.value && user != null }?.let { action ->
+        AccountLifecycleDialog(
+            action = action, username = user?.username.orEmpty(),
+            loading = viewModel.accountSecurityInProgress.value,
+            notice = viewModel.accountSecurityNotice.value,
+            onDismissNotice = { viewModel.accountSecurityNotice.value = null },
+            onDismiss = { lifecycleAction = null; viewModel.accountSecurityNotice.value = null },
+            onSubmit = { currentPassword, confirmUsername, secondConfirmed ->
+                viewModel.submitAccountLifecycle(action, currentPassword, confirmUsername, secondConfirmed) { codes ->
+                    lifecycleAction = null
+                    viewModel.accountSecurityNotice.value = null
+                    recoveryCodes = codes
+                }
+            },
+        )
+    }
+    recoveryCodes?.let { codes -> AccountRecoveryCodesDialog(codes) { recoveryCodes = null } }
 }
 
 @Composable
@@ -447,7 +480,7 @@ private fun DataSyncSettings(viewModel: MealsViewModel) {
     var serviceAddress by rememberSaveable(viewModel.serviceAddress.value) { mutableStateOf(viewModel.serviceAddress.value) }
     var resetGoals by rememberSaveable { mutableStateOf(false) }
     SettingsSection("数据与同步") {
-        Text("每日目标、健康记录、生活计划与状态保存在本机。登录只同步自建菜谱和照片。",
+        Text("每日目标、健康记录、生活计划、心情和短记只保存在本机，不会自动上传或随账号同步。登录用于账号及个人菜谱、照片。",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(serviceAddress, { serviceAddress = it }, modifier = Modifier.fillMaxWidth(),
             label = { Text("服务地址") }, placeholder = { Text("http://192.168.1.10:3001") },
@@ -471,7 +504,7 @@ private fun DataSyncSettings(viewModel: MealsViewModel) {
 @Composable
 private fun PrivacySettings() {
     SettingsSection("隐私与数据") {
-        Text("健康记录、生活计划、每日目标、心情和短记只保存在这台设备。")
+        Text("健康记录、生活计划、每日目标、心情和短记只保存在这台设备，不会自动上传或随账号同步。需要换机时，可从设置手动导出备份。")
         Text("登录后仅个人菜谱与照片保存在账号中。退出登录不会删除本机记录或服务端菜谱。")
         Text("设备健康数据只在用户授权后读取，并在导入前展示预览。")
     }
@@ -642,9 +675,9 @@ private fun SettingsRow(
 }
 
 @Composable
-private fun SettingsAction(title: String, detail: String, enabled: Boolean = true, onClick: () -> Unit) {
+private fun SettingsAction(title: String, detail: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
     Column {
-        SettingsRow(title, enabled = enabled, onClick = onClick)
+        SettingsRow(title, enabled = enabled, danger = danger, onClick = onClick)
         Text(detail, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

@@ -124,7 +124,7 @@ internal fun MealsApp(viewModel: MealsViewModel) {
         val endpoint = viewModel.serviceAddress.value
         val fallback = viewModel.latestCatalogSnapshot() ?: bundledCatalog
         if (endpoint.isBlank() || fallback == null) {
-            catalog = fallback
+            catalog = fallback?.offlineFallback()
             viewModel.applyResolvedCatalog(catalog, endpoint)
         } else {
             catalog = catalogRepository.load(endpoint, fallback)
@@ -191,7 +191,7 @@ internal fun MealsApp(viewModel: MealsViewModel) {
             viewModel.openAuth()
         }
         AppPage.AUTH -> AuthScreen(
-            loading = viewModel.authInProgress.value,
+            loading = viewModel.authInProgress.value || viewModel.passwordRecoveryInProgress.value,
             notice = viewModel.notice.value ?: viewModel.sessionError.value?.let { AppNotice(it, true) },
             serviceAddress = viewModel.serviceAddress.value,
             onAuthenticate = viewModel::authenticate,
@@ -199,6 +199,8 @@ internal fun MealsApp(viewModel: MealsViewModel) {
             onSkip = { if (authOrigin in listOf(AppPage.WELCOME, AppPage.TODAY)) viewModel.enterApp() else backFromAuth() },
             onDismissNotice = { viewModel.notice.value = null; viewModel.sessionError.value = null },
             onSettings = { showingSettingsFromAuth = true; viewModel.page.value = AppPage.SETTINGS_DATA },
+            passwordRecoveryCompletedRevision = viewModel.passwordRecoveryCompletedRevision.intValue,
+            onRecoverPassword = viewModel::recoverPassword,
         )
         AppPage.AUTH_DONE -> AuthDoneScreen(
             viewModel.authUser.value,
@@ -1305,7 +1307,7 @@ private fun PrivateRecipeDetailScreen(
     var deleteRequested by rememberSaveable(recipe.id) { mutableStateOf(false) }
     val metadata = listOfNotNull(
         recipe.category,
-        recipe.servings?.let { "$it 人份" } ?: "份数未填写",
+        recipe.servings?.let { "原方 $it 人份" } ?: "原方份数未填写",
         recipe.timeMinutes?.let { "约 $it 分钟" },
     ).joinToString(" · ")
     androidx.compose.material3.Scaffold(
@@ -1320,7 +1322,7 @@ private fun PrivateRecipeDetailScreen(
                 if (selectedServings > 0) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         TextAction("−", { onAddPrivate(recipe.id, -1) }, modifier = Modifier.weight(1f))
-                        Text("采购份数 $selectedServings", modifier = Modifier.weight(1.4f), style = MaterialTheme.typography.bodyMedium)
+                        Text("本餐 $selectedServings 人份", modifier = Modifier.weight(1.4f), style = MaterialTheme.typography.bodyMedium)
                         TextAction("＋", { onAddPrivate(recipe.id, 1) }, modifier = Modifier.weight(1f), enabled = recipe.canPurchase && selectedServings < 12)
                         ShareRecipeAction(recipe, sharePhoto.value)
                     }
@@ -1372,7 +1374,13 @@ private fun PrivateRecipeDetailScreen(
                     Text(ingredient.name, Modifier.weight(1f))
                     Text(
                         if (ingredient.pending || ingredient.quantity == null || ingredient.unit.isNullOrBlank()) "${ingredient.raw.ifBlank { "用量待确认" }} · 待确认"
-                        else "${ingredient.quantity.stripTrailingZeros().toPlainString()} ${ingredient.unit}",
+                        else {
+                            val baseServings = recipe.servings?.takeIf { selectedServings > 0 }
+                            val quantity = baseServings?.let {
+                                scaledIngredientQuantity(ingredient.quantity, it, selectedServings)
+                            } ?: ingredient.quantity
+                            "${quantity.stripTrailingZeros().toPlainString()} ${ingredient.unit}"
+                        },
                         color = if (ingredient.pending || ingredient.quantity == null || ingredient.unit.isNullOrBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     )
                 }

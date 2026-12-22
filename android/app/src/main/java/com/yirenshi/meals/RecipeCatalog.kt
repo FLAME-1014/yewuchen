@@ -15,6 +15,26 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 internal data class Ingredient(val name: String, val unit: String, val quantity: BigDecimal)
+
+internal enum class RecipeCatalogOrigin(val shoppingLabel: String) {
+    SERVICE("服务目录"),
+    DEVICE_CACHE("本机缓存目录（离线可用）"),
+    BUILT_IN("应用内置目录（离线可用）"),
+}
+
+internal fun scaledIngredientQuantity(quantity: BigDecimal, baseServings: Int, targetServings: Int): BigDecimal {
+    require(baseServings > 0 && targetServings in 1..12)
+    return quantity.multiply(targetServings.toBigDecimal())
+        .divide(baseServings.toBigDecimal(), 2, RoundingMode.HALF_UP)
+}
+
+internal fun RecipeCatalog.offlineFallback(): RecipeCatalog = copy(
+    origin = if (origin == RecipeCatalogOrigin.BUILT_IN) RecipeCatalogOrigin.BUILT_IN else RecipeCatalogOrigin.DEVICE_CACHE,
+)
+
+internal fun offlineCatalogFallback(cached: RecipeCatalog?, bundled: RecipeCatalog): RecipeCatalog =
+    (cached ?: bundled).offlineFallback()
+
 private const val MAX_CATALOG_RECIPES = 300
 
 private fun sha256Text(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
@@ -38,9 +58,14 @@ internal data class RecipeCatalog(
     val maxServings: Int,
     val ingredients: List<String>,
     val legacyRecipes: List<Recipe> = emptyList(),
+    val origin: RecipeCatalogOrigin = RecipeCatalogOrigin.BUILT_IN,
 ) {
     companion object {
-        fun fromRelease(bytes: ByteArray, photoDirectory: File): RecipeCatalog {
+        fun fromRelease(
+            bytes: ByteArray,
+            photoDirectory: File,
+            origin: RecipeCatalogOrigin = RecipeCatalogOrigin.SERVICE,
+        ): RecipeCatalog {
             val json = JSONObject(bytes.toString(Charsets.UTF_8))
             require(json.getInt("schemaVersion") == 1) { "菜谱目录版本不受支持" }
             val rows = json.getJSONArray("recipes")
@@ -57,7 +82,7 @@ internal data class RecipeCatalog(
                 } == true
             }) { "在架菜谱缺少已验证照片" }
             val ingredients = recipes.flatMap { recipe -> recipe.ingredients.map { it.name } }.distinct()
-            return RecipeCatalog(recipes, 12, ingredients, legacy)
+            return RecipeCatalog(recipes, 12, ingredients, legacy, origin)
         }
     }
 
@@ -69,8 +94,7 @@ internal data class RecipeCatalog(
             val recipe = byId.getValue(id)
             for (ingredient in recipe.ingredients) {
                 val key = ingredient.name to ingredient.unit
-                val scaled = ingredient.quantity.multiply(servings.toBigDecimal())
-                    .divide(recipe.baseServings.toBigDecimal(), 2, RoundingMode.HALF_UP)
+                val scaled = scaledIngredientQuantity(ingredient.quantity, recipe.baseServings, servings)
                 totals[key] = totals.getOrDefault(key, BigDecimal.ZERO) + scaled
             }
         }
@@ -190,7 +214,7 @@ internal class CatalogRepository(context: android.content.Context) {
         }
         for (index in 0 until active.length()) verifyPhoto(active.getJSONObject(index), required = true)
         for (index in 0 until legacy.length()) verifyPhoto(legacy.getJSONObject(index), required = false)
-        val catalog = RecipeCatalog.fromRelease(bytes, File(root, "photos"))
+        val catalog = RecipeCatalog.fromRelease(bytes, File(root, "photos"), RecipeCatalogOrigin.DEVICE_CACHE)
         require(catalog.recipes.all { recipe ->
             recipe.imageAsset?.let { path ->
                 runCatching {
@@ -224,7 +248,7 @@ internal class CatalogRepository(context: android.content.Context) {
             val root = File(appContext.filesDir, "catalog-cache/$key").apply { mkdirs() }
             val installed = readInstalled(root)
             if (installed != null && preferences.getString("version:$key", null) == version) {
-                return@withContext installed
+                return@withContext installed.copy(origin = RecipeCatalogOrigin.SERVICE)
             }
             val versionFile = File(root, "$version.json")
             var snapshot = versionFile.takeIf(File::isFile)?.readBytes()?.takeIf { sha256Text(it) == version }
@@ -268,7 +292,7 @@ internal class CatalogRepository(context: android.content.Context) {
             }
             for (index in 0 until photoRows.length()) preparePhoto(photoRows.getJSONObject(index), required = true)
             for (index in 0 until legacyRows.length()) preparePhoto(legacyRows.getJSONObject(index), required = false)
-            val candidate = RecipeCatalog.fromRelease(snapshotBytes, photoDirectory)
+            val candidate = RecipeCatalog.fromRelease(snapshotBytes, photoDirectory, RecipeCatalogOrigin.SERVICE)
             if (sha256Text(snapshotBytes) != version) error("菜谱版本在提交前发生变化")
             val latestManifest = JSONObject(request(endpoint, "/catalog/manifest", MAX_MANIFEST_BYTES).toString(Charsets.UTF_8))
             require(latestManifest.optString("version") == version) { "菜谱目录在同步中发生变化" }
@@ -284,7 +308,7 @@ internal class CatalogRepository(context: android.content.Context) {
             } == true
             val cached = if (cachedPointer) readInstalled(root) else null
             val installed = cached ?: readInstalled(root)
-            installed?.let { retainPreviousRecipes(it, bundled) } ?: bundled
+            offlineCatalogFallback(installed?.let { retainPreviousRecipes(it, bundled) }, bundled)
         }
     }
 

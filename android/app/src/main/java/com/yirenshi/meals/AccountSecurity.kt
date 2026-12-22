@@ -27,11 +27,7 @@ internal fun validateAccountSecurityForm(
     newPassword: String = "",
     confirmation: String = "",
 ): AccountSecurityValidation = AccountSecurityValidation(
-    currentPasswordError = when {
-        currentPassword.isEmpty() -> "请输入当前密码"
-        currentPassword.length !in 8..128 -> "当前密码长度须为 8–128 位"
-        else -> null
-    },
+    currentPasswordError = currentAccountPasswordError(currentPassword),
     newPasswordError = if (action == AccountSecurityAction.CHANGE_PASSWORD) when {
         newPassword.isEmpty() -> "请输入新密码"
         newPassword.length !in 8..128 -> "新密码长度须为 8–128 位"
@@ -43,6 +39,12 @@ internal fun validateAccountSecurityForm(
         else -> null
     } else null,
 )
+
+internal fun currentAccountPasswordError(password: String): String? = when {
+    password.isEmpty() -> "请输入当前密码"
+    password.length !in 8..128 -> "当前密码长度须为 8–128 位"
+    else -> null
+}
 
 internal data class AccountSecurityResult(val revokedSessions: Int)
 

@@ -83,6 +83,8 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     val sessionCheckInProgress = androidx.compose.runtime.mutableStateOf(false)
     val sessionAuthenticated = androidx.compose.runtime.mutableStateOf(false)
     val authInProgress = androidx.compose.runtime.mutableStateOf(false)
+    val passwordRecoveryInProgress = androidx.compose.runtime.mutableStateOf(false)
+    val passwordRecoveryCompletedRevision = androidx.compose.runtime.mutableIntStateOf(0)
     val logoutInProgress = androidx.compose.runtime.mutableStateOf(false)
     val accountSecurityInProgress = androidx.compose.runtime.mutableStateOf(false)
     val accountSecurityNotice = androidx.compose.runtime.mutableStateOf<AppNotice?>(null)
@@ -167,11 +169,11 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
         cookingInProgress.value = true
         workScope.launch {
             try {
-                val finished = expected.step >= expected.steps.lastIndex
+                var finished = false
                 val saved = healthAction(false) {
                     require(life.value.kitchen == expected) { "烹饪进度已变，请重新查看" }
-                    val next = if (!finished) life.value.copy(kitchen = expected.copy(step = expected.step + 1))
-                        else life.value.copy(kitchen = null, meals = (life.value.meals + CookedMeal(expected.id, expected.scheduledDay ?: HealthDates.today(), expected.dishes)).distinctBy { it.id })
+                    val next = advanceCookingState(life.value, HealthDates.today())
+                    finished = next.kitchen == null
                     persistHealth(snapshot().copy(life = next))
                     if (finished) completedMealId.value = expected.id
                     true
@@ -225,7 +227,7 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
             try {
                 healthAction(Unit) {
                     require(life.value.kitchen == expected) { "烹饪进度已变，请重新查看" }
-                    persistHealth(snapshot().copy(life = life.value.copy(kitchen = expected.copy(step = expected.step - 1))))
+                    persistHealth(snapshot().copy(life = previousCookingState(life.value)))
                 }
             } finally { cookingInProgress.value = false }
         }
@@ -368,8 +370,37 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
         page.value = AppPage.TODAY
     }
 
+    fun recoverPassword(username: String, recoveryCode: String, newPassword: String, confirmation: String) {
+        if (passwordRecoveryInProgress.value || authInProgress.value || logoutInProgress.value || accountSecurityInProgress.value) return
+        val validation = validatePasswordRecoveryForm(username, recoveryCode, newPassword, confirmation)
+        if (!validation.valid) {
+            notice.value = AppNotice(validation.firstError.orEmpty(), true)
+            return
+        }
+        val operation = ++authAttemptRevision
+        passwordRecoveryInProgress.value = true
+        notice.value = null
+        workScope.launch {
+            try {
+                accountRepository.recoverPassword(username, recoveryCode, newPassword, confirmation)
+                if (operation != authAttemptRevision) return@launch
+                sessionError.value = null
+                passwordRecoveryCompletedRevision.intValue++
+                notice.value = AppNotice("密码已重设，请使用新密码登录。")
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (operation == authAttemptRevision) {
+                    notice.value = AppNotice(passwordRecoveryFailureMessage(error), true)
+                }
+            } finally {
+                passwordRecoveryInProgress.value = false
+            }
+        }
+    }
+
     fun authenticate(username: String, password: String, register: Boolean, inviteCode: String? = null) {
-        if (authInProgress.value || logoutInProgress.value || accountSecurityInProgress.value) return
+        if (authInProgress.value || passwordRecoveryInProgress.value || logoutInProgress.value || accountSecurityInProgress.value) return
         val operation = ++authAttemptRevision
         authInProgress.value = true
         notice.value = null
@@ -501,6 +532,74 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
         }
     }
 
+    fun submitAccountLifecycle(
+        action: AccountLifecycleAction,
+        currentPassword: String,
+        confirmUsername: String,
+        secondConfirmed: Boolean,
+        onSuccess: (List<String>?) -> Unit,
+    ) {
+        val user = authUser.value ?: return
+        if (accountSecurityInProgress.value || authInProgress.value || passwordRecoveryInProgress.value || logoutInProgress.value || !sessionAuthenticated.value) return
+        when (action) {
+            AccountLifecycleAction.GENERATE_RECOVERY_CODES -> {
+                val error = currentAccountPasswordError(currentPassword)
+                if (error != null) { accountSecurityNotice.value = AppNotice(error, true); return }
+            }
+            AccountLifecycleAction.DELETE_ACCOUNT -> {
+                val validation = validateAccountDeletion(currentPassword, confirmUsername, user.username, secondConfirmed, true)
+                if (!validation.valid) { accountSecurityNotice.value = AppNotice(validation.firstError.orEmpty(), true); return }
+            }
+        }
+        val operation = ++authAttemptRevision
+        val expectedSessionRevision = transport.sessionRevision()
+        accountSecurityInProgress.value = true
+        accountSecurityNotice.value = null
+        notice.value = null
+        workScope.launch {
+            try {
+                when (action) {
+                    AccountLifecycleAction.GENERATE_RECOVERY_CODES -> {
+                        val codes = accountRepository.generateRecoveryCodes(currentPassword)
+                        if (operation != authAttemptRevision || expectedSessionRevision != transport.sessionRevision()) return@launch
+                        notice.value = AppNotice("恢复码已生成。请立即保存；新码已替换并使所有旧码失效。")
+                        onSuccess(codes)
+                    }
+                    AccountLifecycleAction.DELETE_ACCOUNT -> {
+                        val completedSessionRevision = accountRepository.deleteAccount(
+                            currentPassword, confirmUsername, user.username, secondConfirmed,
+                        )
+                        if (operation != authAttemptRevision || completedSessionRevision != transport.sessionRevision()) return@launch
+                        authAttemptRevision++
+                        resetRecipeRequests()
+                        authUser.value = null
+                        authExpiresAt.value = null
+                        preferences.clearAccount()
+                        sessionAuthenticated.value = false
+                        sessionError.value = null
+                        privateRecipes.value = emptyList()
+                        privateRecipesError.value = null
+                        selectedPrivateId.value = null
+                        notice.value = AppNotice("账号已注销。饮水、睡眠、运动、计划、短记、提醒及其他本机生活记录仍保存在此设备。")
+                        onSuccess(null)
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (operation == authAttemptRevision) {
+                    when (accountLifecycleFailureDisposition(error)) {
+                        AccountLifecycleFailureDisposition.EXPIRE_SESSION -> expireSession()
+                        AccountLifecycleFailureDisposition.KEEP_SESSION ->
+                            accountSecurityNotice.value = AppNotice(error.message ?: "账号安全操作失败，请重试", true)
+                    }
+                }
+            } finally {
+                accountSecurityInProgress.value = false
+            }
+        }
+    }
+
     fun logout() {
         if (logoutInProgress.value || accountSecurityInProgress.value) return
         logoutInProgress.value = true
@@ -542,7 +641,7 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     }
 
     fun saveServiceAddress(raw: String): Boolean {
-        if (accountSecurityInProgress.value) {
+        if (accountSecurityInProgress.value || passwordRecoveryInProgress.value) {
             notice.value = AppNotice("请等待账号安全操作完成后再修改服务地址", true)
             return false
         }

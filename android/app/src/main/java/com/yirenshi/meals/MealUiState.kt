@@ -3,6 +3,12 @@ package com.yirenshi.meals
 /** Presentation only: no persisted data or network effects. */
 internal enum class MealPrimaryAction { PICK, UPDATE_LIST, SHOP, START, WAIT_SCHEDULED, RESUME, VIEW_RECIPES, UNAVAILABLE }
 
+internal fun servingsSummary(targetServings: Int, baseServings: Int?): String {
+    require(targetServings in 1..12)
+    val base = baseServings?.let { "原方 $it 人份" } ?: "原方份数待确认"
+    return "本餐 $targetServings 人份 · $base"
+}
+
 internal fun mealPrimaryAction(
     kitchenActive: Boolean,
     hasSelections: Boolean,
