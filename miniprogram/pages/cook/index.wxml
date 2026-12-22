@@ -1,0 +1,30 @@
+<view class="page action-layout">
+  <view class="page-head">
+    <text class="page-title">烹饪</text>
+    <text class="muted" wx:if="{{totalSteps && !needsShopping && phase !== 'list'}}">第 {{stepIndex + 1}} / 共 {{totalSteps}} 步</text>
+  </view>
+  <scroll-view class="content" scroll-y>
+  <view class="gate-card card" wx:if="{{needsShopping}}">
+    <text class="gate-title">先把食材买齐</text>
+    <text class="gate-copy">还有 {{pendingCount}} 项待买。买齐后再开始烹饪，当前步骤不会丢失。</text>
+    <button class="secondary-button shopping-button" bindtap="openShopping">打开采购清单</button>
+  </view>
+  <view class="content-state card {{notice ? 'read-error' : ''}}" wx:if="{{!current && !needsShopping}}">{{notice || '这餐还没有烹饪步骤。'}}</view>
+  <view class="content-body" wx:if="{{current}}">
+    <view class="card step-card">
+      <text class="step-kicker">{{current.cardName}}</text>
+      <text class="dish-progress muted">第 {{current.dishNumber}} 道 / 共 {{dishCount}} 道 · 本菜第 {{current.dishStep}} / {{current.dishStepTotal}} 步</text>
+      <text class="step-text">{{current.text}}</text>
+    </view>
+    <text class="muted progress-note">{{progressText}}</text>
+    <text class="readonly-tip" wx:if="{{notice}}">{{notice}}</text>
+  </view>
+  </scroll-view>
+  <view class="foot-action">
+    <view class="step-actions">
+      <button class="secondary-button" data-delta="-1" disabled="{{stepIndex <= 0 || phase !== 'cook' || savingStep}}" bindtap="moveStep">上一步</button>
+      <button class="secondary-button" data-delta="1" disabled="{{stepIndex >= totalSteps - 1 || phase !== 'cook' || savingStep}}" bindtap="moveStep">下一步</button>
+    </view>
+    <button class="primary-button finish-button" disabled="{{phase !== 'cook' || !totalSteps || stepIndex < totalSteps - 1 || savingStep}}" bindtap="finishCooking">{{savingStep ? '正在保存进度…' : phase === 'done' ? '本餐已完成' : (totalSteps && stepIndex < totalSteps - 1 ? '完成全部步骤后可记录' : (totalSteps ? '这餐做好了' : '暂不可完成'))}}</button>
+  </view>
+</view>

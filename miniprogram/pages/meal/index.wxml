@@ -1,0 +1,44 @@
+<view class="page">
+  <view class="page-head">
+    <text class="page-title">记一餐</text>
+    <text class="muted">{{today}}</text>
+  </view>
+
+  <view class="card empty" wx:if="{{!selected}}">
+    <text class="empty-title">还没有选择菜谱</text>
+    <text class="muted empty-copy">从本地合成目录挑一道今天想吃的菜。</text>
+    <button class="primary choose-button" bindtap="openRecipes">去选菜谱</button>
+  </view>
+
+  <view class="card selected-card" wx:if="{{selected}}">
+    <view class="selected-head">
+      <view>
+        <text class="selected-name">{{selected.name}}</text>
+        <text class="muted">{{selected.category}} · {{selected.timeMinutes}} 分钟</text>
+      </view>
+      <button class="link-button" bindtap="clearSelection">换一道</button>
+    </view>
+    <view class="ingredients">
+      <text class="ingredient" wx:for="{{selected.ingredients}}" wx:for-item="ingredient" wx:key="name">{{ingredient.name}} {{ingredient.quantity}}{{ingredient.unit}}</text>
+    </view>
+    <view class="servings-row">
+      <text>准备几人份</text>
+      <view class="stepper">
+        <button bindtap="decreaseServing">−</button>
+        <text>{{servings}}</text>
+        <button bindtap="increaseServing">＋</button>
+      </view>
+    </view>
+    <button class="primary record-button" bindtap="recordMeal">保存这顿饭</button>
+  </view>
+
+  <view class="card history" wx:if="{{meals.length > 0}}">
+    <text class="section-title">本机最近记录</text>
+    <view class="history-row" wx:for="{{meals}}" wx:key="id">
+      <text>{{item.recipeName}}</text>
+      <text class="muted">{{item.day}} · {{item.servings}} 人份</text>
+    </view>
+  </view>
+
+  <view class="notice">记录只写入当前设备的本机存储。</view>
+</view>

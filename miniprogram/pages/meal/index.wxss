@@ -1,0 +1,147 @@
+.page {
+  padding: 36rpx 32rpx 72rpx;
+}
+
+.page-head, .selected-head, .servings-row, .history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.page-head {
+  align-items: baseline;
+  margin-bottom: 24rpx;
+}
+
+.page-title {
+  font-size: 44rpx;
+  font-weight: 700;
+}
+
+.muted {
+  color: #8a8379;
+  font-size: 24rpx;
+}
+
+.card {
+  border-radius: 22rpx;
+  background: #fffdf8;
+  box-shadow: 0 8rpx 28rpx rgba(80, 65, 45, 0.05);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 64rpx 28rpx;
+}
+
+.empty-title {
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.empty-copy {
+  margin-top: 12rpx;
+}
+
+button:not([size=mini]).choose-button {
+  width: 280rpx;
+  margin: 32rpx auto 0;
+}
+
+.primary {
+  color: #fffdf8;
+  background: #a35b37;
+}
+
+.selected-card {
+  padding: 28rpx;
+}
+
+.selected-name {
+  display: block;
+  margin-bottom: 10rpx;
+  font-size: 34rpx;
+  font-weight: 600;
+}
+
+button:not([size=mini]).link-button {
+  width: 112rpx;
+  min-width: 112rpx;
+  margin: 0;
+  padding: 0;
+  color: #a35b37;
+  background: transparent;
+  font-size: 24rpx;
+}
+
+.ingredients {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 24rpx 0;
+}
+
+.ingredient {
+  margin: 0 12rpx 10rpx 0;
+  padding: 8rpx 14rpx;
+  border-radius: 10rpx;
+  color: #62594f;
+  background: #f6f1e9;
+  font-size: 23rpx;
+}
+
+.servings-row {
+  padding: 22rpx 0;
+  border-top: 1rpx solid #eee7dc;
+  color: #62594f;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+}
+
+.stepper button {
+  width: 64rpx;
+  height: 56rpx;
+  min-height: 56rpx;
+  margin: 0 16rpx;
+  padding: 0;
+  color: #a35b37;
+  background: #f0e5d8;
+  line-height: 56rpx;
+}
+
+.stepper text {
+  min-width: 40rpx;
+  text-align: center;
+}
+
+.record-button {
+  margin-top: 12rpx;
+}
+
+.history {
+  margin-top: 24rpx;
+  padding: 28rpx;
+}
+
+.section-title {
+  display: block;
+  margin-bottom: 16rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.history-row {
+  padding: 18rpx 0;
+  border-top: 1rpx solid #eee7dc;
+}
+
+.notice {
+  margin-top: 28rpx;
+  color: #8a8379;
+  font-size: 24rpx;
+  text-align: center;
+}

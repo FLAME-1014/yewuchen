@@ -1,0 +1,43 @@
+{
+  "pages": [
+    "pages/today/index",
+    "pages/recipes/index",
+    "pages/shopping/index",
+    "pages/stats/index",
+    "pages/recipe/index",
+    "pages/select/index",
+    "pages/discovery/index",
+    "pages/cook/index",
+    "pages/done/index",
+    "pages/history/index",
+    "pages/settings/index",
+    "pages/plans/index",
+    "pages/account/index",
+    "pages/personal-recipes/index",
+    "pages/recipe-edit/index",
+    "pages/life/index",
+    "pages/reminders/index",
+    "pages/data-tools/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "贪狼化忌",
+    "navigationBarBackgroundColor": "#fcfaf4",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#fcfaf4",
+    "backgroundTextStyle": "light"
+  },
+  "tabBar": {
+    "custom": true,
+    "color": "#60686c",
+    "selectedColor": "#24567e",
+    "backgroundColor": "#fffdf7",
+    "list": [
+      { "pagePath": "pages/today/index", "text": "今日" },
+      { "pagePath": "pages/recipes/index", "text": "食谱" },
+      { "pagePath": "pages/shopping/index", "text": "采购" },
+      { "pagePath": "pages/stats/index", "text": "统计" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

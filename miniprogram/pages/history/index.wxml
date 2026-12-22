@@ -1,0 +1,44 @@
+<view class="page">
+  <view class="page-head"><text class="page-title">{{day}}</text></view>
+  <scroll-view class="content" scroll-y>
+    <view class="section-head"><text class="section-title">当日餐食</text></view>
+    <view class="empty-line muted" wx:if="{{!meals.length}}">这天还没有完成餐食。</view>
+    <view class="record-row rule-bottom" wx:for="{{meals}}" wx:key="id">
+      <view class="record-copy"><text class="record-name">{{item.name}}</text><text class="muted">{{item.slot}}</text></view>
+      <text class="rating">{{item.ratingText}}</text>
+    </view>
+    <view class="section-head"><text class="section-title">饮水</text><button class="text-button" data-kind="water" bindtap="openAdd" aria-label="新增饮水记录">＋ 新增</button></view>
+    <view class="empty-line muted" wx:if="{{!waterRows.length}}">暂无饮水记录</view>
+    <view class="record-row rule-bottom" wx:for="{{waterRows}}" wx:key="id">
+      <text class="record-copy">{{item.text}}</text><view class="row-actions"><button class="link-button" data-id="{{item.id}}" bindtap="editEntry" aria-label="编辑：{{item.text}}">编辑</button><button class="link-button danger" data-id="{{item.id}}" bindtap="deleteEntry" aria-label="删除：{{item.text}}">删除</button></view>
+    </view>
+    <view class="section-head"><text class="section-title">睡眠</text><button class="text-button" data-kind="sleep" bindtap="openAdd" aria-label="新增睡眠记录">＋ 新增</button></view>
+    <view class="empty-line muted" wx:if="{{!sleepRows.length}}">暂无睡眠记录</view>
+    <view class="record-row rule-bottom" wx:for="{{sleepRows}}" wx:key="id">
+      <text class="record-copy">{{item.text}}</text><view class="row-actions"><button class="link-button" data-id="{{item.id}}" bindtap="editEntry" aria-label="编辑：{{item.text}}">编辑</button><button class="link-button danger" data-id="{{item.id}}" bindtap="deleteEntry" aria-label="删除：{{item.text}}">删除</button></view>
+    </view>
+    <view class="section-head"><text class="section-title">运动</text><button class="text-button" data-kind="sport" bindtap="openAdd" aria-label="新增运动记录">＋ 新增</button></view>
+    <view class="empty-line muted" wx:if="{{!sportRows.length}}">暂无运动记录</view>
+    <view class="record-row rule-bottom" wx:for="{{sportRows}}" wx:key="id">
+      <text class="record-copy">{{item.text}}</text><view class="row-actions"><button class="link-button" data-id="{{item.id}}" bindtap="editEntry" aria-label="编辑：{{item.text}}">编辑</button><button class="link-button danger" data-id="{{item.id}}" bindtap="deleteEntry" aria-label="删除：{{item.text}}">删除</button></view>
+    </view>
+    <view class="form-card card" wx:if="{{formOpen}}">
+      <text class="section-title">{{editingId ? '编辑记录' : '新增记录'}}</text>
+      <view class="kind-row">
+        <button class="kind-choice {{kind === 'water' ? 'active' : ''}}" data-kind="water" bindtap="chooseKind">饮水</button>
+        <button class="kind-choice {{kind === 'sleep' ? 'active' : ''}}" data-kind="sleep" bindtap="chooseKind">睡眠</button>
+        <button class="kind-choice {{kind === 'sport' ? 'active' : ''}}" data-kind="sport" bindtap="chooseKind">运动</button>
+      </view>
+      <view wx:if="{{kind !== 'sleep'}}">
+        <text class="field-label">{{kind === 'water' ? '饮水量（mL）' : '运动时长（分钟）'}}</text>
+        <input class="field-input" type="number" value="{{amount}}" aria-label="{{kind === 'water' ? '饮水量，毫升' : '运动时长，分钟'}}" data-field="amount" bindinput="inputField" />
+      </view>
+      <view wx:if="{{kind === 'sport'}}"><text class="field-label">运动类型</text><input class="field-input" value="{{label}}" aria-label="运动类型" data-field="label" bindinput="inputField" /></view>
+      <view wx:if="{{kind === 'sleep'}}" class="time-row">
+        <view><text class="field-label">入睡时间</text><input class="field-input" value="{{start}}" aria-label="入睡时间" data-field="start" bindinput="inputField" /></view>
+        <view><text class="field-label">起床时间</text><input class="field-input" value="{{end}}" aria-label="起床时间" data-field="end" bindinput="inputField" /></view>
+      </view>
+      <view class="form-actions"><button class="secondary-button" bindtap="cancelForm">取消</button><button class="primary-button" bindtap="saveEntry">保存记录</button></view>
+    </view>
+  </scroll-view>
+</view>

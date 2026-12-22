@@ -1,0 +1,163 @@
+/* 主题 token 对齐 HarmonyOS app.color.v4_*（resources/base/element/color.json）。 */
+page {
+  --v4-bg: #fcfaf4;
+  --v4-surface: #fffdf7;
+  --v4-ink: #192d42;
+  --v4-muted: #60686c;
+  --v4-accent: #24567e;
+  --v4-primary: #203f5c;
+  --v4-on-primary: #fffdf7;
+  --v4-rule: #dcddd6;
+  --v4-tint: #e6edf0;
+  --v4-check: #234763;
+  --v4-success: #276247;
+  --v4-seal: #a04029;
+  --v4-outline: #70797d;
+  --v4-water: #3974a7;
+  --v4-sleep: #8b7fc3;
+  --v4-run: #438765;
+  --v4-warm: #f2eee3;
+  --v4-warning: #9c3d2b;
+  background: var(--v4-bg);
+  color: var(--v4-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  font-size: 30rpx;
+  line-height: 1.5;
+}
+
+button {
+  display: block;
+  border-radius: 22rpx;
+  font-size: 30rpx;
+}
+
+/* Reset the base-library 184px / auto-margin default; class display rules stay more specific. */
+button:not([size=mini]) {
+  width: auto;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+button::after {
+  border: 0;
+}
+
+/* 公共排版 */
+.page-body {
+  padding: 0 32rpx 40rpx;
+  box-sizing: border-box;
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 100rpx;
+  padding: 0 32rpx;
+}
+
+.page-title {
+  font-size: 46rpx;
+  font-weight: 700;
+  color: var(--v4-ink);
+}
+
+.muted {
+  color: var(--v4-muted);
+  font-size: 26rpx;
+}
+
+.section-title {
+  font-size: 36rpx;
+  font-weight: 500;
+  color: var(--v4-ink);
+}
+
+.rule-top {
+  border-top: 1px solid var(--v4-rule);
+}
+
+.rule-bottom {
+  border-bottom: 1px solid var(--v4-rule);
+}
+
+.card {
+  background: var(--v4-surface);
+  border-radius: 24rpx;
+  padding: 24rpx;
+}
+
+.primary-button {
+  background: var(--v4-primary);
+  color: var(--v4-on-primary);
+  min-height: 96rpx;
+  border-radius: 24rpx;
+  font-size: 34rpx;
+  font-weight: 500;
+}
+
+.secondary-button {
+  background: var(--v4-tint);
+  color: var(--v4-accent);
+  min-height: 80rpx;
+  border-radius: 20rpx;
+}
+
+.ghost-button {
+  background: transparent;
+  color: var(--v4-accent);
+  padding: 0;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.foot-action {
+  padding: 16rpx 32rpx 24rpx;
+  background: var(--v4-bg);
+}
+
+/* 主操作栏跟随内容高度；仅四个主入口给自定义导航栏和顶边线留位。 */
+.action-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.tab-layout {
+  box-sizing: border-box;
+  padding-bottom: calc(57px + env(safe-area-inset-bottom));
+}
+
+.action-layout .action-scroll {
+  flex: 1;
+  height: 0;
+  min-height: 0;
+}
+
+.action-layout .foot-action {
+  flex-shrink: 0;
+  border-top: 1px solid var(--v4-rule);
+}
+
+.action-layout .foot-action > button {
+  width: 100%;
+}
+
+.action-layout .foot-action button {
+  min-height: 48px;
+  padding: 16rpx 12rpx;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.action-layout .foot-action button[disabled] {
+  color: var(--v4-muted);
+  background: var(--v4-tint);
+}
+
+.pressable {
+  opacity: 0.72;
+}

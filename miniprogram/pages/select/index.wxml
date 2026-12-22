@@ -1,0 +1,15 @@
+<view class="select-page action-layout">
+  <scroll-view class="action-scroll" scroll-y>
+  <view class="page-head"><button class="back-button" bindtap="cancel">食谱</button><text class="page-title">{{title}}</text><text class="muted day-label">{{day}}</text></view>
+  <view class="page-body">
+    <view wx:if="{{error}}" class="error-state card"><text>{{error}}</text><button class="text-button" bindtap="refresh">重新读取</button></view>
+    <text class="section-title">每道菜的份数可以分别调整</text><text class="muted helper">1–12 人份；一餐最多两道菜。</text>
+    <view class="selection-row rule-bottom" wx:for="{{rows}}" wx:key="id"><view class="row-copy"><text class="recipe-name">{{item.name}}</text><button class="text-button remove-action" data-id="{{item.id}}" bindtap="removeRecipe">移出这餐</button></view><view class="stepper"><button class="step-button" data-id="{{item.id}}" data-delta="-1" bindtap="stepServings" aria-label="减少{{item.name}}份数，当前 {{item.servings}} 人份" disabled="{{item.servings <= 1}}">−</button><text>{{item.servings}} 人份</text><button class="step-button" data-id="{{item.id}}" data-delta="1" bindtap="stepServings" aria-label="增加{{item.name}}份数，当前 {{item.servings}} 人份" disabled="{{item.servings >= 12}}">＋</button></view></view>
+    <view wx:if="{{empty}}" class="empty-state"><text>这餐还没选菜，先挑一道想吃的。</text></view>
+    <button wx:if="{{rows.length < 2}}" class="plain-button add-row rule-top" bindtap="toggleBrowse">{{browseOpen ? '收起菜谱' : '＋ 再加一道'}}</button>
+    <view wx:if="{{browseOpen}}" class="browse-list"><button class="plain-button browse-row rule-bottom" wx:for="{{available}}" wx:key="id" data-id="{{item.id}}" bindtap="addRecipe"><view class="browse-copy"><text>{{item.name}}</text><text class="muted browse-meta">约 {{item.timeMinutes}} 分钟 · {{item.difficultyLabel}}</text></view><text class="action-copy">加入</text></button><text wx:if="{{!available.length}}" class="muted empty-note">没有更多菜谱了。</text></view>
+    <view class="selection-summary"><text>{{selectedCount}} 道菜</text><text class="muted">相同名称与单位合并，用量按每道菜的份数计算。</text></view>
+  </view>
+  </scroll-view>
+  <view class="foot-action"><button class="primary-button" bindtap="generate" disabled="{{!canSubmit || !!error}}">生成清单</button></view>
+</view>

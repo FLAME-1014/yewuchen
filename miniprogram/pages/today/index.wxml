@@ -1,0 +1,54 @@
+<view class="welcome-page" wx:if="{{showWelcome}}">
+  <view class="welcome-copy">
+    <text class="welcome-brand">贪狼化忌</text>
+    <view class="welcome-title"><text>一个人，也要</text><text>好好吃饭。</text></view>
+    <text class="welcome-description">每天吃了什么、睡了多久，买菜要带什么，都替你记着。</text>
+  </view>
+  <view class="welcome-actions">
+    <view wx:if="{{welcomeError}}" class="welcome-error"><text>{{welcomeError}}</text><button wx:if="{{welcomeReadError}}" class="text-button welcome-retry" bindtap="readWelcome" hover-class="pressable">重新读取</button></view>
+    <button class="primary-button welcome-start" bindtap="completeWelcome" disabled="{{welcomeReadError || welcomeBusy}}" loading="{{welcomeBusy}}" hover-class="pressable">开始使用</button>
+    <button class="welcome-account" bindtap="openWelcomeAccount" disabled="{{welcomeBusy}}" hover-class="pressable">已有账号，登录</button>
+    <text class="welcome-privacy">记录保存在本机，账号只用于个人菜谱与照片。</text>
+  </view>
+</view>
+<view class="today-page action-layout tab-layout" wx:else>
+  <scroll-view class="action-scroll" scroll-y>
+  <view class="page-head today-head">
+    <view class="heading-copy"><text class="page-title">今日</text><text class="date-label muted">{{dateLabel}}</text></view>
+    <view class="head-actions"><button class="text-button water-button" bindtap="addWater" hover-class="pressable" aria-label="饮水加 250 毫升">+250 mL</button><button class="text-button life-button" bindtap="openLife" hover-class="pressable">生活</button><button class="text-button settings-button" bindtap="openSettings" hover-class="pressable">设置</button></view>
+  </view>
+  <view class="page-body">
+    <view class="error-state card" wx:if="{{error}}"><text>{{error}}</text><button class="text-button" bindtap="refresh">重新读取</button></view>
+    <button class="hero-card card plain-button" bindtap="openHero" hover-class="pressable" wx:if="{{hero}}">
+      <image wx:if="{{hero.cover}}" src="{{hero.cover}}" mode="aspectFill" class="hero-photo" binderror="photoFailed" />
+      <view wx:else class="hero-placeholder"><text class="placeholder-category">{{hero.category}}</text><text class="muted">暂无菜品照片</text></view>
+      <view class="hero-name-row"><text class="seal">{{hero.tag}}</text><text class="hero-name">{{hero.name}}</text><view class="chevron"></view></view>
+      <text class="hero-meta muted">{{hero.meta}}</text>
+    </button>
+    <view class="shopping-section section" wx:if="{{hasShopping}}">
+      <button class="plain-button section-heading" bindtap="openShopping" hover-class="pressable"><text class="section-title">采购清单</text><text class="action-copy">{{shoppingStatus}}</text><view class="chevron"></view></button>
+      <view class="progress-track"><view class="progress-fill" style="width: {{shoppingPercent}}%;"></view></view>
+      <button class="plain-button grocery-row" wx:for="{{pending}}" wx:key="key" bindtap="openShopping" hover-class="pressable"><view class="check-circle"></view><text class="row-label">{{item.name}}</text><text class="quantity">{{item.quantity}}<text class="quantity-unit"> {{item.unit}}</text></text></button>
+    </view>
+    <view class="section streak-section rule-bottom">
+      <view class="section-heading"><text class="section-title">连续自炊 {{streak}} 天</text><text class="muted">今天 {{mealCount}} 餐</text></view>
+      <view class="meal-slots"><button class="plain-button meal-slot" wx:for="{{mealViews}}" wx:key="slot" data-slot="{{item.slot}}" data-done="{{item.done}}" bindtap="openSlot" hover-class="pressable" aria-label="{{item.label}}，{{item.done ? '已记录，查看记录' : '未记录，进入选菜'}}"><view class="check-circle {{item.done ? 'is-checked' : ''}}"><view wx:if="{{item.done}}" class="check-mark"></view></view><text>{{item.label}}</text></button></view>
+    </view>
+      <view class="section rule-bottom">
+      <view class="section-heading"><text class="section-title">今日待办</text><button class="text-button" bindtap="openPlans">单次计划</button></view>
+      <text class="muted task-count">{{taskCount}}</text>
+      <button class="plain-button task-row" wx:for="{{plans}}" wx:key="key" data-key="{{item.key}}" bindtap="togglePlan" hover-class="pressable" aria-label="{{item.title}}，{{item.skipped ? '已跳过，点按查看' : item.done ? '已完成，点按撤销' : '待办，点按完成'}}"><view class="check-circle {{item.done ? 'is-checked' : ''}}"><view wx:if="{{item.done}}" class="check-mark"></view></view><text class="row-label {{item.done || item.skipped ? 'task-done' : ''}}">{{item.title}}</text><text wx:if="{{item.skipped}}" class="muted task-status">已跳过</text></button>
+      <button wx:if="{{!plans.length}}" class="text-button empty-plan" bindtap="openPlans">安排一件小事</button>
+        <view wx:if="{{reminders.length}}" class="section-heading reminder-heading"><text class="section-title">今日提醒</text><button class="text-button" bindtap="openReminders">管理规则</button></view>
+        <text wx:if="{{reminders.length}}" class="muted reminder-delivery-note">仅打开小程序时查看，不会推送</text>
+        <view class="reminder-row {{item.due ? 'reminder-due' : ''}}" wx:for="{{reminders}}" wx:key="id"><view class="reminder-copy"><text class="row-label">{{item.title}}</text><text class="muted">{{item.time}} · {{item.status}}</text></view><view class="reminder-actions"><button wx:if="{{item.due}}" class="reminder-action" data-id="{{item.id}}" bindtap="recordReminder">{{item.kind === 'water' ? '记 250 mL' : '去记录'}}</button><button wx:if="{{item.due}}" class="reminder-action" data-id="{{item.id}}" data-action="later" bindtap="reminderResponse">稍后 10 分</button><button wx:if="{{item.due}}" class="reminder-action muted" data-id="{{item.id}}" data-action="ignore" bindtap="reminderResponse">忽略</button></view></view>
+    </view>
+      <view class="section life-state-section"><view class="section-heading"><text class="section-title">生活状态</text><button class="text-button" bindtap="openLife">{{lifeState ? '修改' : '记一下'}}</button></view><view wx:if="{{lifeState}}" class="life-state-summary"><text>心情 {{lifeState.mood || '—'}} · 精力 {{lifeState.energy || '—'}}</text><text wx:if="{{lifeState.note}}" class="life-state-note">{{lifeState.note}}</text></view><text wx:else class="muted">记下今天的心情、精力或一段短记</text></view>
+    <view class="section health-section">
+      <button class="plain-button section-heading" bindtap="openHistory" hover-class="pressable"><text class="section-title">身体</text><text class="action-copy">记录 {{entryCount}} 条</text><view class="chevron"></view></button>
+      <button class="plain-button health-row" wx:for="{{health}}" wx:key="kind" data-kind="{{item.kind}}" bindtap="openHealthEntry" hover-class="pressable" aria-label="{{item.label}}，{{item.value}} {{item.unit}}，{{item.action}}"><view class="health-dot dot-{{item.kind}}"></view><view class="health-copy"><view class="health-title-row"><text class="health-name">{{item.label}}</text><text class="health-action">{{item.action}}</text></view><text class="health-detail muted">{{item.detail}}</text></view><text class="health-value">{{item.value}}<text class="health-unit"> {{item.unit}}</text></text></button>
+    </view>
+  </view>
+  </scroll-view>
+  <view class="foot-action"><text wx:if="{{actionDisabled}}" class="future-note muted">安排日期未到，届时再开始做</text><button class="primary-button" bindtap="runMainAction" disabled="{{actionDisabled || !!error}}" hover-class="pressable">{{actionLabel}}</button></view>
+</view>

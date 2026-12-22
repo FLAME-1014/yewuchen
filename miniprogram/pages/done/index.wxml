@@ -1,0 +1,27 @@
+<view class="page action-layout">
+  <view class="page-head"><text class="page-title">这餐做好了</text></view>
+  <scroll-view class="content" scroll-y>
+  <view class="content-body">
+    <view class="meal-name">{{mealName}}</view>
+    <text class="notice {{!canComplete && !alreadyRecorded ? 'blocked' : ''}}" wx:if="{{notice}}">{{notice}}</text>
+    <text class="section-title">本次回顾（可选）</text>
+    <view class="rating-row">
+      <button class="rating-button {{rating === 1 ? 'selected' : ''}}" disabled="{{alreadyRecorded || submitting}}" data-rating="1" bindtap="chooseRating" aria-label="1 星{{rating === 1 ? '，已选中' : ''}}">1 星</button>
+      <button class="rating-button {{rating === 2 ? 'selected' : ''}}" disabled="{{alreadyRecorded || submitting}}" data-rating="2" bindtap="chooseRating" aria-label="2 星{{rating === 2 ? '，已选中' : ''}}">2 星</button>
+      <button class="rating-button {{rating === 3 ? 'selected' : ''}}" disabled="{{alreadyRecorded || submitting}}" data-rating="3" bindtap="chooseRating" aria-label="3 星{{rating === 3 ? '，已选中' : ''}}">3 星</button>
+      <button class="rating-button {{rating === 4 ? 'selected' : ''}}" disabled="{{alreadyRecorded || submitting}}" data-rating="4" bindtap="chooseRating" aria-label="4 星{{rating === 4 ? '，已选中' : ''}}">4 星</button>
+      <button class="rating-button {{rating === 5 ? 'selected' : ''}}" disabled="{{alreadyRecorded || submitting}}" data-rating="5" bindtap="chooseRating" aria-label="5 星{{rating === 5 ? '，已选中' : ''}}">5 星</button>
+      <button class="rating-button {{rating === 0 ? 'selected' : ''}}" disabled="{{alreadyRecorded || submitting}}" data-rating="0" bindtap="chooseRating" aria-label="不评分{{rating === 0 ? '，已选中' : ''}}">不评分</button>
+    </view>
+    <view class="field-block">
+      <text class="field-label">实际用时（分钟，可不填）</text>
+      <input class="field-input" type="number" maxlength="16" disabled="{{alreadyRecorded || submitting}}" value="{{minutes}}" aria-label="实际用时，分钟，可不填" placeholder="留空不记录" bindinput="inputMinutes" />
+    </view>
+    <text class="form-error" wx:if="{{formError}}">{{formError}}</text>
+  </view>
+  </scroll-view>
+  <view class="foot-action">
+    <button class="secondary-button return-button" wx:if="{{!canComplete && !alreadyRecorded}}" bindtap="returnToCooking">返回烹饪</button>
+    <button class="primary-button" loading="{{submitting}}" disabled="{{submitting || (!canComplete && !alreadyRecorded)}}" bindtap="submit">{{submitting ? '正在记录…' : alreadyRecorded ? '返回今日' : '记录并返回今日'}}</button>
+  </view>
+</view>

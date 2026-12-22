@@ -1,0 +1,59 @@
+<view class="page">
+  <view class="page-head"><button class="back" disabled="{{busy}}" bindtap="back" aria-label="返回">‹</button><text class="page-title">账号</text></view>
+  <scroll-view class="content" scroll-y>
+    <view class="mode-tabs" wx:if="{{!session || session.phase !== 'signed-in'}}">
+      <button class="mode {{!register ? 'selected' : ''}}" data-mode="login" bindtap="selectMode">登录</button>
+      <button class="mode {{register ? 'selected' : ''}}" data-mode="register" bindtap="selectMode">注册</button>
+    </view>
+
+    <view wx:if="{{session && session.phase === 'signed-in'}}" class="signed-content">
+      <view wx:if="{{securityAction === 'change-password' || securityAction === 'revoke-others'}}" class="security-form">
+        <text class="section-title">{{securityAction === 'change-password' ? '修改密码' : '退出其他会话'}}</text>
+        <text class="muted intro">{{securityAction === 'change-password' ? '需验证当前密码。成功后保留本机会话并撤销其他会话。' : '再次验证当前密码；服务端只支持撤销所有其他会话，不提供设备列表或单个撤销。'}}</text>
+        <view class="field {{fieldError === 'currentPassword' ? 'invalid' : ''}}"><text class="field-label">当前密码</text><input password value="{{currentPassword}}" data-field="currentPassword" maxlength="128" placeholder="8–128 位" aria-label="当前密码" disabled="{{busy}}" bindinput="inputField" /><text wx:if="{{fieldError === 'currentPassword'}}" class="field-error">{{error}}</text></view>
+        <block wx:if="{{securityAction === 'change-password'}}">
+          <view class="field {{fieldError === 'newPassword' ? 'invalid' : ''}}"><text class="field-label">新密码</text><input password value="{{newPassword}}" data-field="newPassword" maxlength="128" placeholder="8–128 位" aria-label="新密码" disabled="{{busy}}" bindinput="inputField" /><text wx:if="{{fieldError === 'newPassword'}}" class="field-error">{{error}}</text></view>
+          <view class="field {{fieldError === 'confirm' ? 'invalid' : ''}}"><text class="field-label">确认新密码</text><input password value="{{confirm}}" data-field="confirm" maxlength="128" placeholder="再次输入新密码" aria-label="确认新密码" disabled="{{busy}}" bindinput="inputField" /><text wx:if="{{fieldError === 'confirm'}}" class="field-error">{{error}}</text></view>
+        </block>
+        <text wx:if="{{error && !fieldError}}" class="error" role="alert">{{error}}</text>
+        <button class="primary-button" loading="{{busy}}" disabled="{{busy}}" bindtap="submitSecurity">{{busy ? '正在处理…' : securityAction === 'change-password' ? '确认修改密码' : '确认退出其他会话'}}</button>
+        <button class="quiet-button" disabled="{{busy}}" bindtap="closeSecurity">取消，返回账号</button>
+      </view>
+      <block wx:else>
+        <text class="section-title">已登录账号</text>
+        <text class="username">{{session.user.username}}</text>
+        <text class="muted">会话有效至 {{session.expiresAt}}</text>
+        <view class="status rule-top"><text>账号服务</text><text class="status-value">{{service.message}}</text></view>
+        <text wx:if="{{error}}" class="error" role="alert">{{error}}</text>
+        <button class="primary-button" disabled="{{busy}}" bindtap="openRecipes">管理我的菜谱</button>
+        <view class="security-group"><text class="security-title">账号安全</text>
+          <button class="secondary-button" disabled="{{busy}}" data-action="change-password" bindtap="openSecurity">修改密码</button>
+          <button class="secondary-button" disabled="{{busy}}" data-action="revoke-others" bindtap="openSecurity">退出其他会话</button>
+          <text class="muted security-note">可撤销除本次登录外的全部有效会话；服务端不识别设备，也不提供会话清单或逐个撤销。</text>
+          <button class="secondary-button" disabled="{{busy}}" data-action="sessions" bindtap="unavailableAction">查看会话：服务端未提供列表</button>
+          <button class="secondary-button" disabled="{{busy}}" data-action="recovery" bindtap="unavailableAction">恢复码找回：尚未接入</button>
+        </view>
+        <view class="privacy-note"><text class="privacy-title">本机资料边界</text><text class="muted">退出、改密、撤销会话或待接入的删号不会清理或上传本机 Journal、个人菜谱、草稿和照片。</text></view>
+        <view class="danger-group"><text class="security-title">删除账号</text><text class="muted security-note">独立二次确认流程已设好，但正式服务端删除接口尚未提供；未接入前不会发送请求，也不会清理任何本机内容。</text>
+          <button class="danger-button" disabled="{{busy}}" loading="{{busy && confirmingDelete}}" bindtap="deleteAccount">{{busy && confirmingDelete ? '正在确认…' : '删除账号（服务未接入）'}}</button>
+        </view>
+        <button class="secondary-button signout" disabled="{{busy}}" loading="{{busy && !confirmingDelete}}" bindtap="signOut">{{busy && !confirmingDelete ? '正在退出…' : '退出登录'}}</button>
+      </block>
+    </view>
+
+    <view wx:else class="login-form">
+      <text class="section-title">{{register ? '创建账号' : '登录'}}</text>
+      <text class="intro muted">账号仅用于认证和个人菜谱服务，不会上传生活或健康记录。</text>
+      <view class="service-status"><text class="service-title">{{service.ready ? '服务已配置' : '账号服务未开通'}}</text><text>{{service.message}}</text></view>
+      <view class="field {{fieldError === 'username' ? 'invalid' : ''}}"><text class="field-label">用户名</text><input value="{{username}}" data-field="username" maxlength="32" placeholder="填写用户名" aria-label="用户名" disabled="{{busy || !service.ready}}" bindinput="inputField" /><text class="muted field-hint">3–32 位字母、数字、点、下划线或短横线</text><text wx:if="{{fieldError === 'username'}}" class="field-error">{{error}}</text></view>
+      <view class="field {{fieldError === 'secret' ? 'invalid' : ''}}"><text class="field-label">密码</text><input password value="{{secret}}" data-field="secret" maxlength="128" placeholder="8–128 位" aria-label="密码" disabled="{{busy || !service.ready}}" bindinput="inputField" /><text wx:if="{{fieldError === 'secret'}}" class="field-error">{{error}}</text></view>
+      <view class="field {{fieldError === 'confirm' ? 'invalid' : ''}}" wx:if="{{register}}"><text class="field-label">确认密码</text><input password value="{{confirm}}" data-field="confirm" maxlength="128" placeholder="再次输入密码" aria-label="确认密码" disabled="{{busy || !service.ready}}" bindinput="inputField" /><text wx:if="{{fieldError === 'confirm'}}" class="field-error">{{error}}</text></view>
+      <view class="field {{fieldError === 'invite' ? 'invalid' : ''}}" wx:if="{{register}}"><text class="field-label">邀请码（如需要）</text><input value="{{invite}}" data-field="invite" maxlength="256" placeholder="服务启用邀请制时填写" aria-label="邀请码" disabled="{{busy || !service.ready}}" bindinput="inputField" /><text wx:if="{{fieldError === 'invite'}}" class="field-error">{{error}}</text></view>
+      <text wx:if="{{error && !fieldError}}" class="error" role="alert">{{error}}</text>
+      <button class="primary-button" loading="{{busy}}" disabled="{{busy || !service.ready}}" bindtap="submit">{{busy ? '正在处理…' : !service.ready ? '登录与注册暂未开放' : register ? '注册并登录' : '登录'}}</button>
+      <button class="quiet-button" disabled="{{busy}}" data-action="recovery" bindtap="unavailableAction">忘记密码？恢复码或凭据找回尚未接入</button>
+      <button class="quiet-button" bindtap="openRecipes">先使用本机个人菜谱</button>
+      <view class="privacy-note"><text class="privacy-title">生活资料留在本机</text><text class="muted">饮水、睡眠、运动、计划、短记和提醒不会随账号上传或同步。本机个人菜谱草稿不需要登录。</text></view>
+    </view>
+  </scroll-view>
+</view>

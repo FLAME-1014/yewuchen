@@ -1,0 +1,14 @@
+.content { flex: 1; min-height: 0; padding: 0; box-sizing: border-box; }
+.content-body { padding: 24rpx 32rpx 30rpx; box-sizing: border-box; }
+.meal-name { margin: 18rpx 0 32rpx; color: var(--v4-ink); font-size: 38rpx; font-weight: 600; overflow-wrap: anywhere; }
+.notice { display: block; margin: 0 0 24rpx; padding: 16rpx 18rpx; background: var(--v4-tint); color: var(--v4-ink); border-radius: 16rpx; }
+.rating-row { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 20rpx; }
+.rating-button { flex: 0 0 30%; min-width: 0; min-height: 44px; box-sizing: border-box; margin: 0; padding: 12rpx 4rpx; line-height: 1.35; white-space: normal; background: var(--v4-surface); border: 1px solid var(--v4-rule); color: var(--v4-ink); font-size: 24rpx; }
+.rating-button.selected { color: var(--v4-on-primary); background: var(--v4-check); border-color: var(--v4-check); }
+.field-block { margin-top: 44rpx; }
+.field-label { display: block; margin-bottom: 12rpx; color: var(--v4-ink); }
+.field-input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 18rpx 22rpx; background: var(--v4-surface); border: 1px solid var(--v4-rule); border-radius: 18rpx; color: var(--v4-ink); }
+.field-input[disabled] { color: var(--v4-muted); background: var(--v4-warm); }
+.form-error { display: block; margin-top: 18rpx; color: var(--v4-warning); }
+.foot-action { display: flex; flex-direction: column; gap: 12rpx; }
+.notice.blocked { color: var(--v4-warning); background: var(--v4-warm); }

@@ -1,0 +1,13 @@
+<view class="discovery-page">
+  <view class="page-head"><button class="back-button" bindtap="goBack">食谱</button><text class="page-title">用手边食材找菜</text><view class="head-space"></view></view>
+  <view class="page-body">
+    <view wx:if="{{error}}" class="error-state card"><text>{{error}}</text><button class="text-button" bindtap="refresh">重新读取</button></view>
+    <text class="section-title">手边有什么？</text><text class="muted helper">选已有食材，看看还差什么。</text>
+    <view class="ingredient-list"><button wx:for="{{ingredients}}" wx:key="name" wx:if="{{moreIngredients || index < 18}}" class="ingredient-chip {{item.selected ? 'is-selected' : ''}}" data-name="{{item.name}}" bindtap="toggleIngredient" aria-label="{{item.name}}{{item.selected ? '，已选中' : '，未选中'}}">{{item.name}}</button></view>
+    <button wx:if="{{ingredients.length > 18}}" class="text-button" bindtap="toggleMore">{{moreIngredients ? '收起其他食材' : '展开全部食材'}}</button>
+    <view class="time-section"><text class="section-title">可用时间</text><view class="time-options"><button wx:for="{{limits}}" wx:key="value" class="time-chip {{minutes === item.value ? 'is-selected' : ''}}" data-value="{{item.value}}" bindtap="chooseLimit" aria-label="{{item.label}}{{minutes === item.value ? '，已选中' : ''}}">{{item.label}}</button></view></view>
+    <view wx:if="{{canMake.length}}" class="result-section"><view class="result-heading"><text wx:if="{{hasIngredientFilter}}" class="section-title">可以做</text><text wx:else class="section-title">未按食材筛选</text><text class="muted">{{canMake.length}} 道</text></view><button class="result-row rule-bottom" wx:for="{{canMake}}" wx:key="id" data-id="{{item.id}}" bindtap="openRecipe"><view class="recipe-copy"><text class="recipe-name">{{item.name}}</text><text class="muted">约 {{item.timeMinutes}} 分钟 · {{item.difficultyLabel}}</text></view><text wx:if="{{item.hasIngredients}}" class="success">食材已齐</text><text wx:else class="muted">查看所需食材</text></button></view>
+    <view wx:if="{{missing.length}}" class="result-section"><view class="result-heading"><text class="section-title">还差几样</text><text class="muted">{{missing.length}} 道</text></view><button class="result-row rule-bottom" wx:for="{{missing}}" wx:key="id" data-id="{{item.id}}" bindtap="openRecipe"><view class="recipe-copy"><text class="recipe-name">{{item.name}}</text><text class="muted">还差 {{item.missingCount}} 样 · {{item.missingNames}}</text></view><view class="chevron"></view></button></view>
+    <view wx:if="{{empty && !error}}" class="empty-state"><text>暂时没有合适的菜，放宽用时或再选几种食材。</text></view>
+  </view>
+</view>

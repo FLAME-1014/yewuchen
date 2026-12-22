@@ -1,0 +1,16 @@
+<view class="page">
+  <view class="page-head"><text class="page-title">计划</text><text class="muted">{{day}}</text></view>
+  <scroll-view class="content" scroll-y>
+    <view class="add-card card">
+      <text class="section-title">新增计划</text>
+      <view class="add-row"><input class="title-input" aria-label="计划名称" value="{{title}}" placeholder="今天想完成什么？" maxlength="80" bindinput="inputTitle" /><button class="secondary-button add-button" bindtap="addPlan">添加</button></view>
+    </view>
+    <view class="section-head"><text class="section-title">当天安排</text><text class="muted">{{plans.length}} 项</text></view>
+    <view class="empty card muted" wx:if="{{!plans.length}}">这天还没有计划。</view>
+    <view class="plan-row rule-bottom" wx:for="{{plans}}" wx:key="id">
+      <button class="check {{item.done ? 'checked' : ''}}" data-id="{{item.id}}" bindtap="togglePlan" aria-label="{{item.title}}，{{item.done ? '已完成，点按撤销' : '待办，点按完成'}}"><view class="check-circle" aria-hidden="true"></view></button>
+      <text class="plan-title {{item.done ? 'done-title' : ''}}">{{item.title}}</text>
+      <button class="delete-button" data-id="{{item.id}}" bindtap="deletePlan" aria-label="删除计划：{{item.title}}">删除</button>
+    </view>
+  </scroll-view>
+</view>

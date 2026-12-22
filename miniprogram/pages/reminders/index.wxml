@@ -1,0 +1,48 @@
+<view class="reminder-page">
+  <view class="page-head reminder-head"><view class="heading-copy"><text class="page-title">提醒</text><text class="muted">{{today}}</text></view><button wx:if="{{screen === 'list'}}" class="text-button" bindtap="openNew">＋ 新规则</button><button wx:else class="text-button" bindtap="cancelForm">返回</button></view>
+  <scroll-view scroll-y class="reminder-scroll"><view class="page-body reminder-body">
+    <view class="delivery-note"><text class="delivery-title">只在打开小程序时显示，不会推送</text><text class="delivery-copy">规则保存在本机。当前没有配置已批准的微信订阅模板或系统提醒能力；不会申请权限或发送订阅消息。</text></view>
+    <view wx:if="{{error}}" class="notice notice-error"><text>{{error}}</text><button class="text-button" bindtap="refresh">重新读取</button></view>
+    <view wx:if="{{notice && screen === 'list'}}" class="notice">{{notice}}</view>
+
+    <block wx:if="{{screen === 'list'}}">
+      <view wx:if="{{reminders.length}}" class="reminder-list">
+        <view wx:for="{{reminders}}" wx:key="id" class="reminder-item {{item.due ? 'is-due' : ''}} {{!item.enabled ? 'is-paused' : ''}}">
+          <view class="reminder-top"><view class="reminder-copy"><text class="reminder-name">{{item.title}}</text><text class="reminder-meta">{{item.kindLabel}} · {{item.time}} · {{item.frequency}}</text></view><view class="due-badge" wx:if="{{item.due}}">到时间</view><view class="paused-badge" wx:if="{{!item.enabled}}">已暂停</view></view>
+          <text class="reminder-status">{{item.status}}</text>
+          <view class="reminder-actions">
+            <button wx:if="{{item.due}}" class="reminder-action record-action" data-id="{{item.id}}" bindtap="recordReminder">{{item.kind === 'water' ? '记 250 mL' : '去记录'}}</button>
+            <button wx:if="{{item.due}}" class="reminder-action" data-id="{{item.id}}" data-action="later" bindtap="respond">稍后 10 分钟</button>
+            <button wx:if="{{item.due}}" class="reminder-action" data-id="{{item.id}}" data-action="ignore" bindtap="respond">忽略本次</button>
+            <button class="reminder-action" data-id="{{item.id}}" bindtap="openEdit" aria-label="编辑提醒：{{item.title}}">编辑</button>
+            <button class="reminder-action" data-id="{{item.id}}" bindtap="toggleRule" aria-label="{{item.enabled ? '暂停' : '启用'}}提醒：{{item.title}}">{{item.enabled ? '暂停' : '启用'}}</button>
+            <button class="reminder-action danger-action" data-id="{{item.id}}" bindtap="deleteRule" aria-label="删除提醒：{{item.title}}">删除</button>
+          </view>
+        </view>
+      </view>
+      <view wx:elif="{{!error}}" class="empty-state"><text class="empty-title">还没有提醒规则</text><text class="empty-copy">添加时间和重复日后，到时间时打开小程序即可处理。</text><button class="outline-action" bindtap="openNew">新增一条提醒</button></view>
+    </block>
+
+    <block wx:if="{{screen === 'form'}}">
+      <view class="section-heading"><text class="section-title">{{formTitle}}</text><button class="text-button compact-link" bindtap="cancelForm">取消</button></view>
+      <label class="field-label" for="reminder-title">提醒名称</label><input id="reminder-title" class="reminder-input" maxlength="80" placeholder="例如：记得喝一杯水" value="{{title}}" bindinput="inputTitle" />
+      <view class="field-label">类别</view><view class="kind-switch"><button class="kind-option {{kind === 'water' ? 'is-active' : ''}}" data-kind="water" bindtap="chooseKind">喝水</button><button class="kind-option {{kind === 'activity' ? 'is-active' : ''}}" data-kind="activity" bindtap="chooseKind">活动</button><button class="kind-option {{kind === 'sleep' ? 'is-active' : ''}}" data-kind="sleep" bindtap="chooseKind">睡前</button></view>
+      <view class="field-label">本机时间</view><picker mode="time" value="{{time}}" bindchange="chooseTime"><view class="picker-row">{{time}}<text>选择 ›</text></view></picker>
+      <view class="field-label">重复日期</view><view class="weekday-picks"><button wx:for="{{weekdays}}" wx:key="value" class="weekday-pick {{item.selected ? 'is-active' : ''}}" data-value="{{item.value}}" bindtap="toggleDay" aria-label="星期{{item.label}}{{item.selected ? '，已选中' : ''}}">{{item.label}}</button></view>
+      <view class="enabled-row"><view><text class="enabled-title">启用这条规则</text><text class="enabled-hint">启用后按所选日期计算页内到期状态</text></view><switch checked="{{enabled}}" color="#24567e" bindchange="toggleEnabled" aria-label="启用提醒规则" /></view>
+      <view wx:if="{{notice}}" class="notice notice-error">{{notice}}</view>
+      <button class="primary-button form-submit" bindtap="saveRule" disabled="{{busy}}">{{busy ? '正在保存…' : '保存规则'}}</button>
+      <button wx:if="{{editingReminderId}}" class="danger-link" data-id="{{editingReminderId}}" bindtap="deleteRule">删除这条规则</button>
+    </block>
+
+    <block wx:if="{{screen === 'record-form'}}">
+      <view class="section-heading"><text class="section-title">{{recordKind === 'sport' ? '记录活动' : '记录睡眠'}}</text><button class="text-button compact-link" bindtap="cancelRecord">返回</button></view>
+      <text class="record-date">{{recordDay}} · 本机记录</text>
+      <block wx:if="{{recordKind === 'sport'}}"><label class="field-label" for="activity-label">运动类型</label><input id="activity-label" class="reminder-input" value="{{label}}" maxlength="60" bindinput="inputRecord" data-field="label" placeholder="例如：散步" /><label class="field-label" for="activity-amount">时长 · 分钟</label><input id="activity-amount" class="reminder-input" type="number" value="{{amount}}" bindinput="inputRecord" data-field="amount" placeholder="30" /></block>
+      <block wx:if="{{recordKind === 'sleep'}}"><view class="field-label">入睡时间</view><picker mode="time" value="{{start}}" data-field="start" bindchange="changeRecordTime"><view class="picker-row">{{start}}<text>选择 ›</text></view></picker><view class="field-label">起床时间</view><picker mode="time" value="{{end}}" data-field="end" bindchange="changeRecordTime"><view class="picker-row">{{end}}<text>选择 ›</text></view></picker><text class="form-hint">跨夜睡眠按起床日归档。</text></block>
+      <view wx:if="{{notice}}" class="notice notice-error">{{notice}}</view>
+      <button class="primary-button form-submit" bindtap="saveRecord">保存本机记录</button>
+      <text class="form-hint">保存后会将这一次提醒标记为已处理；没有向外发送生活资料。</text>
+    </block>
+  </view></scroll-view>
+</view>

@@ -1,0 +1,116 @@
+.page {
+  padding: 48rpx 32rpx 72rpx;
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 40rpx;
+}
+
+.eyebrow {
+  color: #a35b37;
+  font-size: 24rpx;
+  letter-spacing: 4rpx;
+}
+
+.title {
+  margin-top: 12rpx;
+  color: #24221e;
+  font-size: 56rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+}
+
+.subtitle {
+  margin-top: 8rpx;
+  color: #777067;
+  font-size: 28rpx;
+}
+
+.card {
+  border-radius: 24rpx;
+  background: #fffdf8;
+  box-shadow: 0 8rpx 28rpx rgba(80, 65, 45, 0.06);
+}
+
+.stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 28rpx 20rpx;
+}
+
+.stat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+}
+
+.stat-value {
+  color: #a35b37;
+  font-size: 44rpx;
+  font-weight: 700;
+}
+
+.stat-label, .muted {
+  color: #8a8379;
+  font-size: 24rpx;
+}
+
+.stat-divider {
+  width: 1rpx;
+  height: 64rpx;
+  background: #e8e0d5;
+}
+
+.actions {
+  margin: 32rpx 0;
+}
+
+.button {
+  margin-bottom: 20rpx;
+}
+
+.primary {
+  color: #fffdf8;
+  background: #a35b37;
+}
+
+.secondary {
+  color: #a35b37;
+  background: #f0e5d8;
+}
+
+.recent {
+  padding: 28rpx;
+}
+
+.section-head, .recent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.section-head {
+  margin-bottom: 20rpx;
+}
+
+.section-title {
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.recent-row {
+  padding: 18rpx 0;
+  border-top: 1rpx solid #eee7dc;
+}
+
+.notice {
+  margin-top: 28rpx;
+  color: #8a8379;
+  font-size: 24rpx;
+  line-height: 1.6;
+  text-align: center;
+}

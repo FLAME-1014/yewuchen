@@ -1,0 +1,34 @@
+<view class="page">
+  <view class="page-head"><button class="back" bindtap="cancel" aria-label="返回">‹</button><text class="page-title">{{isNew ? '新增菜谱' : '编辑菜谱'}}</text></view>
+  <scroll-view class="content" scroll-y>
+    <view wx:if="{{loadError}}" class="load-error"><text class="section-title">暂时无法打开菜谱</text><text class="error" role="alert">{{loadError}}</text><button class="secondary-button" bindtap="loadDraft">重试读取</button></view>
+    <block wx:if="{{draft}}">
+    <text class="muted lead">{{draftSaved ? '草稿已保存在本机，点击保存才更新菜谱。' : '最新修改尚未写入本机草稿，请重试保存。'}} 登录服务尚未接通，本机内容不会上传。</text>
+
+    <view class="photo-row"><image wx:if="{{draft.photoPath && !photoUnavailable}}" class="photo" src="{{draft.photoPath}}" mode="aspectFill" aria-label="菜谱照片预览" binderror="photoFailed" /><view wx:else class="photo placeholder">{{photoUnavailable ? '照片未能读取' : '尚无照片'}}</view><view class="photo-copy"><text>菜谱照片</text><text class="muted">留在本机，最多 5 MiB</text><button class="photo-button" loading="{{photoBusy}}" disabled="{{photoBusy}}" bindtap="choosePhoto">{{photoBusy ? '正在处理照片…' : '从相册选择或拍摄'}}</button><button wx:if="{{draft.photoPath}}" class="remove-photo" disabled="{{photoBusy}}" bindtap="removePhoto">移除照片</button></view></view>
+
+    <view class="field"><text class="field-label">菜名</text><input aria-label="菜名" value="{{draft.name}}" maxlength="120" data-field="name" placeholder="例如：番茄炒蛋" bindinput="updateField" /></view>
+    <view class="two-fields"><view class="field"><text class="field-label">分类</text><input aria-label="分类" value="{{draft.category}}" maxlength="60" data-field="category" placeholder="家常菜" bindinput="updateField" /></view><view class="field"><text class="field-label">难度</text><view class="choice-list"><button class="choice {{draft.difficulty === 'easy' ? 'active' : ''}}" data-value="easy" bindtap="chooseDifficulty">新手</button><button class="choice {{draft.difficulty === 'medium' ? 'active' : ''}}" data-value="medium" bindtap="chooseDifficulty">熟练</button><button class="choice {{draft.difficulty === 'hard' ? 'active' : ''}}" data-value="hard" bindtap="chooseDifficulty">挑战</button></view></view></view>
+
+    <view class="field"><text class="field-label">适用时段</text><view class="choice-list"><button class="choice {{slotFlags.breakfast ? 'active' : ''}}" data-value="breakfast" bindtap="changeSlot">早餐</button><button class="choice {{slotFlags.lunch ? 'active' : ''}}" data-value="lunch" bindtap="changeSlot">午餐</button><button class="choice {{slotFlags.dinner ? 'active' : ''}}" data-value="dinner" bindtap="changeSlot">晚餐</button></view></view>
+    <view class="two-fields"><view class="field"><text class="field-label">基准份数</text><input aria-label="基准份数" type="digit" value="{{draft.servings}}" maxlength="2" data-field="servings" placeholder="1–12" bindinput="updateField" /></view><view class="field"><text class="field-label">用时（分钟）</text><input aria-label="用时（分钟）" type="number" value="{{draft.timeMinutes}}" maxlength="3" data-field="timeMinutes" placeholder="1–600" bindinput="updateField" /></view></view>
+
+    <view class="list-head"><text class="section-title">配料</text><button class="add-link" bindtap="addIngredient">＋ 添加</button></view>
+    <view class="ingredient-form" wx:for="{{draft.ingredients}}" wx:key="index" data-index="{{index}}">
+      <view class="field"><text class="field-label">食材 {{index + 1}}</text><input aria-label="食材 {{index + 1}}" value="{{item.name}}" maxlength="60" data-index="{{index}}" data-field="name" placeholder="例如：番茄" bindinput="updateIngredient" /></view>
+      <view class="two-fields"><view class="field"><text class="field-label">用量</text><input aria-label="食材 {{index + 1}} 的用量" type="digit" value="{{item.quantity}}" data-index="{{index}}" data-field="quantity" placeholder="留空待确认" bindinput="updateIngredient" /></view><view class="field"><text class="field-label">单位</text><input aria-label="食材 {{index + 1}} 的单位" value="{{item.unit}}" maxlength="12" data-index="{{index}}" data-field="unit" placeholder="个、克" bindinput="updateIngredient" /></view></view>
+      <checkbox-group class="pending-check" data-index="{{index}}" data-field="pending" bindchange="updateIngredient"><label><checkbox value="pending" checked="{{item.pending}}" />这项用量待确认</label></checkbox-group>
+      <button class="remove-row" data-index="{{index}}" bindtap="removeIngredient" aria-label="移除食材 {{index + 1}}，{{item.name}}">移除这项</button>
+    </view>
+
+    <view class="field"><text class="field-label">做法步骤</text><textarea aria-label="做法步骤" value="{{stepsText}}" maxlength="24000" data-field="stepText" placeholder="每行写一步；可以先保存草稿再补充" auto-height bindinput="updateField" /></view>
+    <view class="field"><text class="field-label">公开网页来源（可选）</text><input aria-label="公开网页来源（可选）" value="{{draft.source.url}}" maxlength="2048" data-field="sourceUrl" placeholder="https://…" bindinput="updateField" /><text class="muted hint">这里只记录来源地址，不会抓取网页。在线导入需服务接入后开放。</text></view>
+    <view class="storage-note">草稿只保存在本机。认证目前不可用；不上传个人菜谱、照片或生活记录。</view>
+    </block>
+  </scroll-view>
+
+  <text class="error action-error" wx:if="{{draft && error}}" role="alert">{{error}}</text>
+  <view wx:if="{{draft}}" class="foot-action footer"><button class="secondary-button" disabled="{{photoBusy || busy}}" bindtap="cancel">返回并保留草稿</button><button class="primary-button" disabled="{{photoBusy || busy}}" bindtap="save">{{photoBusy ? '照片处理中…' : '保存到本机'}}</button></view>
+
+  <view wx:if="{{showPrivacy}}" class="privacy-layer"><view class="privacy-dialog"><text class="privacy-title">{{privacyName}}</text><text class="muted">照片选择由微信提供。所选菜谱照片保存在本机，不会自动上传。阅读小程序隐私保护指引后，再决定是否继续。</text><button class="secondary-button" bindtap="cancelPrivacy">暂不选择</button><button id="agree-privacy" open-type="agreePrivacyAuthorization" class="primary-button" bindagreeprivacyauthorization="agreePrivacy">同意并继续</button></view></view>
+</view>

@@ -1,0 +1,20 @@
+.tab-bar { position: fixed; z-index: 50; bottom: 0; left: 0; right: 0; display: flex; height: 56px; padding-bottom: env(safe-area-inset-bottom); background: #fffdf7; border-top: 1px solid #dcddd6; color: #60686c; }
+.tab-item { display: flex; flex: 1; flex-direction: column; justify-content: center; align-items: center; min-width: 0; height: 56px; box-sizing: border-box; margin: 0; padding: 3px 0; border: 0; border-radius: 0; background: transparent; color: inherit; line-height: 1.4; }
+.tab-item::after { border: 0; }
+.is-selected { color: #24567e; font-weight: 700; }
+.tab-pressed { background: #e6edf0; }
+.tab-label { margin-top: 3px; font-size: 13px; line-height: 1.2; }
+.tab-icon { flex: none; position: relative; width: 21px; height: 21px; box-sizing: border-box; }
+.icon-today { border: 1.5px solid currentColor; border-radius: 5px; }
+.icon-today .mark-one { position: absolute; top: 5px; left: 3px; right: 3px; border-top: 1.5px solid currentColor; }
+.icon-today .mark-two { position: absolute; width: 5px; height: 5px; left: 6px; top: 10px; border-radius: 50%; background: currentColor; }
+.icon-recipes { border: 1.5px solid currentColor; border-radius: 3px; }
+.icon-recipes .mark-one { position: absolute; top: 0; bottom: 0; left: 8px; border-left: 1.5px solid currentColor; }
+.icon-recipes .mark-two { position: absolute; left: 12px; top: 5px; width: 4px; height: 6px; border-top: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; }
+.icon-shopping { margin-top: 4px; height: 17px; border: 1.5px solid currentColor; border-radius: 3px 3px 5px 5px; }
+.icon-shopping .mark-one { position: absolute; top: -6px; left: 5px; width: 8px; height: 6px; border: 1.5px solid currentColor; border-bottom: 0; border-radius: 5px 5px 0 0; }
+.icon-stats .mark { position: absolute; bottom: 0; width: 4px; border: 1.5px solid currentColor; box-sizing: border-box; border-radius: 2px 2px 0 0; }
+.icon-stats .mark-one { left: 0; height: 10px; }
+.icon-stats .mark-two { left: 8px; height: 20px; }
+.icon-stats .mark-three { right: 0; height: 15px; }
+.is-selected .icon-stats .mark { background: currentColor; }

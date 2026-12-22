@@ -1,0 +1,6 @@
+# Per-machine WeChat DevTools configuration; keep the owner's AppID local.
+project.config.json
+project.private.config.json
+
+# Temporary developer-tool inspection screenshots and scratch output.
+/tmp/

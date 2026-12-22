@@ -1,0 +1,56 @@
+<view class="page tab-layout">
+  <view class="page-head">
+    <text class="page-title">统计</text>
+    <view class="period-switch">
+      <button class="period-option {{period === 'week' ? 'selected' : ''}}" data-period="week" bindtap="choosePeriod" aria-label="按周统计{{period === 'week' ? '，已选中' : ''}}">周</button>
+      <button class="period-option {{period === 'month' ? 'selected' : ''}}" data-period="month" bindtap="choosePeriod" aria-label="按月统计{{period === 'month' ? '，已选中' : ''}}">月</button>
+    </view>
+  </view>
+  <scroll-view class="content" scroll-y>
+    <view class="range-row">
+      <button class="arrow" data-delta="-1" disabled="{{!canPrevious}}" bindtap="movePeriod" aria-label="上一{{monthMode ? '个月' : '周'}}">‹</button>
+      <text class="range-label">{{rangeLabel}}</text>
+      <button class="arrow" data-delta="1" disabled="{{!canNext}}" bindtap="movePeriod" aria-label="下一{{monthMode ? '个月' : '周'}}">›</button>
+    </view>
+    <view class="metric-tabs">
+      <button class="metric-tab {{metric === 'meals' ? 'active' : ''}}" data-metric="meals" bindtap="chooseMetric" aria-label="自炊{{metric === 'meals' ? '，已选中' : ''}}">自炊</button>
+      <button class="metric-tab {{metric === 'water' ? 'active' : ''}}" data-metric="water" bindtap="chooseMetric" aria-label="饮水{{metric === 'water' ? '，已选中' : ''}}">饮水</button>
+      <button class="metric-tab {{metric === 'sleep' ? 'active' : ''}}" data-metric="sleep" bindtap="chooseMetric" aria-label="睡眠{{metric === 'sleep' ? '，已选中' : ''}}">睡眠</button>
+      <button class="metric-tab {{metric === 'sport' ? 'active' : ''}}" data-metric="sport" bindtap="chooseMetric" aria-label="运动{{metric === 'sport' ? '，已选中' : ''}}">运动</button>
+    </view>
+    <view class="overview">
+      <view class="overview-value"><text class="big-number">{{overviewValue}}</text><text class="big-unit">{{overviewUnit}}</text></view>
+      <text class="muted">{{overviewDetail}}</text>
+    </view>
+    <scroll-view class="week-chart" wx:if="{{!monthMode}}" scroll-x>
+      <view class="week-chart-inner">
+      <button class="bar-column {{item.disabled ? 'future' : ''}}" wx:for="{{days}}" wx:key="day" disabled="{{item.disabled}}" data-day="{{item.day}}" bindtap="openHistory" aria-label="{{item.day}}，{{metricLabel}}，{{item.disabled ? '尚未到' : item.value ? item.displayValue + (metric === 'water' ? ' 升' : metricUnit) : '无记录'}}">
+        <text class="bar-value">{{item.displayValue}}</text>
+        <view class="bar-stage"><view class="bar {{item.value ? 'bar-filled' : 'bar-empty'}}" style="height: {{item.height}}rpx;"></view></view>
+        <text class="bar-label">{{item.label}}</text>
+      </button>
+      </view>
+    </scroll-view>
+    <scroll-view class="month-chart" wx:if="{{monthMode}}" scroll-x>
+      <view class="month-inner">
+      <view class="weekday-row"><text>一</text><text>二</text><text>三</text><text>四</text><text>五</text><text>六</text><text>日</text></view>
+      <view class="month-grid">
+        <block wx:for="{{monthCells}}" wx:key="key">
+          <view class="month-cell month-cell-blank" wx:if="{{!item.day}}"></view>
+          <button class="month-cell {{item.heatClass}}" wx:else disabled="{{item.disabled}}" data-day="{{item.day}}" bindtap="openHistory" aria-label="{{item.day}}，{{item.disabled ? '尚未到' : '查看当天记录'}}">{{item.dayNumber}}</button>
+        </block>
+      </view>
+      </view>
+    </scroll-view>
+    <text class="muted caption">按每日记录汇总；已到日期可点开查看，未来日期不可查看。</text>
+    <text class="empty-state" wx:if="{{emptyText}}">{{emptyText}}</text>
+    <view class="summary-row">
+      <view><text class="summary-label">期间合计</text><text class="summary-value">{{totalValue}} {{metricUnit}}</text></view>
+      <view><text class="summary-label">有记录的天数</text><text class="summary-value">{{activeDays}} 天</text></view>
+    </view>
+    <view class="list-heading"><text class="section-title">逐日记录</text><text class="muted">{{dailyRows.length}} 天</text></view>
+    <button class="daily-row rule-bottom {{item.disabled ? 'future' : ''}}" wx:for="{{dailyRows}}" wx:key="day" disabled="{{item.disabled}}" data-day="{{item.day}}" bindtap="openHistory">
+      <text class="daily-date">{{item.dayText}}</text><text class="daily-summary muted">{{item.listText}}</text><text class="chevron">›</text>
+    </button>
+  </scroll-view>
+</view>

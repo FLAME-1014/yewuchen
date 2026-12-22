@@ -1,0 +1,54 @@
+<view class="page action-layout tab-layout">
+  <view class="page-head">
+    <text class="page-title">采购</text>
+    <view class="header-actions"><text class="count" wx:if="{{hasMeal}}">{{boughtText}}</text><button wx:if="{{canShare}}" class="text-button share-action" open-type="share">分享待买</button></view>
+  </view>
+  <view class="progress-track" wx:if="{{hasMeal && !sharedView}}"><view class="progress-fill" style="width: {{progressWidth}};"></view></view>
+  <view class="readonly-tip share-error" wx:if="{{shareError}}">{{shareError}}</view>
+  <scroll-view class="content" scroll-y>
+    <view class="empty card" wx:if="{{!hasMeal}}">
+      <text class="empty-title {{readError ? 'read-error' : ''}}">{{sharedView ? '分享清单不可用' : readError ? '采购清单读取失败' : '还没有采购清单'}}</text>
+      <text class="muted">{{readError || '选好菜，按份量列出要买的食材。'}}</text>
+      <button wx:if="{{!sharedView}}" class="secondary-button empty-action" bindtap="openRecipes">去食谱选菜</button>
+    </view>
+    <view class="readonly-tip read-error" wx:if="{{readError && hasMeal}}">{{readError}}</view>
+    <block wx:if="{{hasMeal}}">
+      <view class="source-list">
+        <view class="source-card card" wx:for="{{sources}}" wx:key="id">
+          <text class="source-name">{{item.name}}</text>
+          <text class="muted">{{item.servingsText}}</text>
+        </view>
+      </view>
+      <view class="readonly-tip" wx:if="{{phaseTip}}">{{phaseTip}}</view>
+      <view class="section-head" wx:if="{{pending.length}}">
+        <text class="section-title">待买 {{pending.length}}</text>
+        <button class="text-button" wx:if="{{phase === 'list'}}" bindtap="buyAll">全部买齐</button>
+      </view>
+      <block wx:if="{{sharedView}}"><view class="item-row shared-row" wx:for="{{pending}}" wx:key="key">
+        <text class="item-name">{{item.name}}</text>
+        <text class="quantity muted">{{item.quantityText}} {{item.unit}}</text>
+      </view></block>
+      <block wx:else><button class="item-row" wx:for="{{pending}}" wx:key="key" data-key="{{item.key}}" bindtap="toggleItem" aria-label="{{item.name}}，{{item.quantityText}} {{item.unit}}，待买{{phase === 'list' ? '，标记为已买' : '，只读'}}">
+        <view class="circle"></view>
+        <text class="item-name">{{item.name}}</text>
+        <text class="quantity muted">{{item.quantityText}} {{item.unit}}</text>
+      </button></block>
+      <button class="bought-toggle rule-top" wx:if="{{bought.length}}" bindtap="toggleBought">
+        <text class="section-title">已买 {{bought.length}} 项</text>
+        <text class="muted">{{boughtOpen ? '收起' : '展开'}}</text>
+      </button>
+      <block wx:if="{{boughtOpen}}"><button class="item-row bought-row" wx:for="{{bought}}" wx:key="key" data-key="{{item.key}}" bindtap="toggleItem" aria-label="{{item.name}}，{{item.quantityText}} {{item.unit}}，已买{{phase === 'list' ? '，移回待买' : '，只读'}}">
+        <view class="circle checked"></view>
+        <text class="item-name bought-name">{{item.name}}</text>
+        <text class="quantity muted">{{item.quantityText}} {{item.unit}}</text>
+      </button></block>
+      <view class="notes-box" wx:if="{{notes.length}}">
+        <text class="notes-title">原方范围与适量</text>
+        <text class="note muted" wx:for="{{notes}}" wx:key="*this">{{item}}</text>
+      </view>
+    </block>
+  </scroll-view>
+  <view class="foot-action">
+    <button class="primary-button" disabled="{{mainDisabled}}" bindtap="openMain">{{readError && !hasMeal && !sharedView ? '清单暂不可用' : mainLabel}}</button>
+  </view>
+</view>

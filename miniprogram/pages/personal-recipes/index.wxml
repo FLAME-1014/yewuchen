@@ -1,0 +1,36 @@
+<view class="page">
+  <view class="page-head"><button class="back" bindtap="back" aria-label="返回">‹</button><text class="page-title">{{mode === 'detail' ? '菜谱详情' : '我的菜谱'}}</text><button wx:if="{{mode === 'list'}}" class="head-action" bindtap="goAccount">账号</button></view>
+
+  <scroll-view wx:if="{{mode === 'list'}}" class="content" scroll-y>
+    <view class="lead"><text class="section-title">本机个人菜谱</text><text class="muted">离线可用 · 只保存在这台设备</text></view>
+    <text wx:if="{{error}}" class="error" role="alert">{{error}}</text>
+    <button wx:if="{{readError}}" class="secondary-button retry-button" bindtap="refresh">重试读取本机菜谱</button>
+    <view wx:if="{{items.length}}" class="recipe-list">
+      <button class="recipe-row" wx:for="{{items}}" wx:key="id" data-index="{{index}}" bindtap="openRecipe">
+        <image wx:if="{{item.photoPath && !photoErrors[item.id]}}" class="thumb" src="{{item.photoPath}}" mode="aspectFill" aria-label="{{item.name}} 的照片" data-id="{{item.id}}" binderror="photoFailed" />
+        <view wx:else class="thumb no-photo"><text>{{photoErrors[item.id] ? '照片未能读取' : '尚无照片'}}</text></view>
+        <view class="row-text"><text class="recipe-name">{{item.name}}</text><text class="muted">{{item.category || '未分类'}} · {{item.servings ? item.servings + ' 人份' : '份数待补'}}</text><text class="muted">{{item.ingredients.length}} 项配料 · {{item.steps.length}} 步</text></view>
+        <text class="chevron" aria-hidden="true">›</text>
+      </button>
+    </view>
+    <view wx:elif="{{!readError}}" class="empty-state"><text class="empty-title">先记下第一道</text><text class="muted">菜名、配料、做法和照片保存在本机，不需要登录。</text></view>
+    <text class="count" wx:if="{{items.length}}">{{items.length}} 道本机菜谱</text>
+    <view class="service-note"><text class="service-title">在线私人菜谱服务尚未接通</text><text class="muted">当前不会连接账号服务器或上传本机菜谱、照片。稍后可在账号页查看服务状态。</text></view>
+    <button wx:if="{{!readError}}" class="primary-button" bindtap="newRecipe">{{items.length ? '新增本机菜谱' : '新增第一道菜谱'}}</button>
+  </scroll-view>
+
+  <scroll-view wx:elif="{{selected}}" class="content detail" scroll-y>
+    <image wx:if="{{selected.photoPath && !photoErrors[selected.id]}}" class="cover" src="{{selected.photoPath}}" mode="aspectFill" aria-label="{{selected.name}} 的照片" data-id="{{selected.id}}" binderror="photoFailed" />
+    <view wx:else class="cover no-photo"><text>{{photoErrors[selected.id] ? '照片未能读取，可在编辑中重新选择' : '尚无照片'}}</text></view>
+    <text class="detail-title">{{selected.name}}</text>
+    <text class="meta">{{selected.category || '未分类'}} · {{selected.difficulty === 'easy' ? '新手' : selected.difficulty === 'medium' ? '熟练' : selected.difficulty === 'hard' ? '有挑战' : '难度待补'}}</text>
+    <text class="meta">{{selected.servings ? selected.servings + ' 人份' : '份数待补'}} · {{selected.timeMinutes ? selected.timeMinutes + ' 分钟' : '用时待补'}}</text>
+    <text class="origin" wx:if="{{selected.source && selected.source.url}}">来源：{{selected.source.url}}</text>
+    <view class="detail-section"><text class="section-title">食材用量</text><view class="ingredient-row" wx:for="{{selected.ingredients}}" wx:key="index"><text>{{item.name}}</text><text class="muted">{{item.pending ? '待确认' : item.quantity === null ? '未填写' : item.quantity + ' ' + (item.unit || '')}}</text></view></view>
+    <view class="detail-section"><text class="section-title">步骤</text><view class="step-row" wx:for="{{selected.steps}}" wx:key="index"><text class="step-number">{{index + 1}}</text><text>{{item.text}}</text></view><text wx:if="{{!selected.steps.length}}" class="muted">步骤待补充。</text></view>
+    <text class="privacy-caption">个人菜谱和照片当前只保存在本机。登录状态不会上传生活或健康记录。</text>
+  </scroll-view>
+
+  <text wx:if="{{mode === 'detail' && error}}" class="error action-error" role="alert">{{error}}</text>
+  <view wx:if="{{mode === 'detail' && selected}}" class="foot-action actions"><button class="delete-button" disabled="{{busy}}" bindtap="removeRecipe">删除</button><button class="primary-button edit-button" disabled="{{busy}}" bindtap="editRecipe">编辑菜谱</button></view>
+</view>

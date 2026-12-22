@@ -1,0 +1,21 @@
+<view class="detail-page action-layout">
+  <scroll-view class="action-scroll" scroll-y>
+  <view class="page-head"><button class="back-button" bindtap="goBack">返回</button><text class="page-title">菜谱详情</text><view class="head-space"></view></view>
+  <view class="page-body" wx:if="{{recipe}}">
+    <image wx:if="{{recipe.cover}}" class="detail-photo" src="{{recipe.cover}}" mode="aspectFill" binderror="photoFailed"/><view wx:else class="detail-photo detail-placeholder"><text>{{recipe.category}}</text><text class="muted">暂无菜品照片</text></view>
+    <view class="title-row"><text class="detail-name">{{recipe.name}}</text><button wx:if="{{recipe.selectable}}" class="share-button" open-type="share">分享</button><button wx:if="{{recipe.selectable}}" class="favorite-button {{recipe.favorite ? 'is-favorite' : ''}}" bindtap="toggleFavorite" disabled="{{!!recipe.storageWarning}}">{{recipe.favorite ? '已收藏' : '收藏'}}</button></view>
+    <text wx:if="{{recipe.storageWarning}}" class="muted storage-warning">{{recipe.storageWarning}}</text>
+    <text wx:if="{{!recipe.selectable}}" class="muted legacy-note">历史已下架菜谱，仅供回看；已有餐食仍可续做。</text>
+    <text class="muted">约 {{recipe.timeMinutes}} 分钟 · {{recipe.difficultyLabel}} · 原方 {{recipe.baseServings}} 人份</text>
+    <view class="section-row"><text class="section-title">食材用量</text><view class="stepper"><button class="step-button" data-delta="-1" bindtap="stepServings" aria-label="减少菜谱份数，当前 {{recipe.servings}} 人份" disabled="{{recipe.servings <= 1}}"><view class="step-icon step-icon-minus"></view></button><text>{{recipe.servings}} 人份</text><button class="step-button" data-delta="1" bindtap="stepServings" aria-label="增加菜谱份数，当前 {{recipe.servings}} 人份" disabled="{{recipe.servings >= 12}}"><view class="step-icon step-icon-plus"></view></button></view></view>
+    <text class="muted scale-note">精确食材按份数折算；原方 {{recipe.baseServings}} 人份的范围、适量说明和做法原文保留原口径。</text>
+    <view class="ingredient-row rule-bottom" wx:for="{{recipe.ingredients}}" wx:key="name"><text>{{item.name}}</text><text>{{item.quantity}} {{item.unit}}</text></view>
+    <view wx:if="{{recipe.ingredientNotes.length}}" class="notes-box"><text class="section-title">原方范围与适量</text><text class="muted" wx:for="{{recipe.ingredientNotes}}" wx:key="*this">{{item}}</text></view>
+    <view class="section-row step-heading"><text class="section-title">做法</text><text class="muted">{{recipe.steps.length}} 步</text></view>
+    <view class="step-row" wx:for="{{recipe.steps}}" wx:key="number"><text class="step-number">{{item.number}}</text><text class="step-text">{{item.text}}</text></view>
+    <view class="source"><text class="muted">来源：{{recipe.source}}</text><text wx:if="{{recipe.sourceUrl}}" class="source-url muted" selectable="true">原文链接：{{recipe.sourceUrl}}</text></view>
+  </view>
+  <view wx:else class="page-body error-state"><text>{{error}}</text><button class="text-button" bindtap="refresh">重新读取</button></view>
+  </scroll-view>
+  <view wx:if="{{recipe && recipe.selectable}}" class="foot-action"><button class="primary-button" bindtap="selectRecipe" disabled="{{!!recipe.storageWarning}}">{{recipe.storageWarning ? '本机记录无法保存' : '选它来记餐'}}</button></view>
+</view>

@@ -1,0 +1,16 @@
+.page { height: 100vh; display: flex; flex-direction: column; background: var(--v4-bg); }
+.content { flex: 1; min-height: 0; padding: 0 32rpx calc(40rpx + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.add-card { margin-top: 8rpx; }
+.add-row { display: flex; gap: 14rpx; margin-top: 18rpx; }
+.title-input { flex: 1; min-width: 0; min-height: 44px; padding: 14rpx 18rpx; box-sizing: border-box; background: var(--v4-bg); border: 1px solid var(--v4-rule); border-radius: 14rpx; }
+.add-button { min-width: 126rpx; min-height: 44px; margin: 0; }
+.section-head { display: flex; align-items: center; justify-content: space-between; min-height: 98rpx; margin-top: 10rpx; }
+.empty { margin-top: 10rpx; text-align: center; }
+.plan-row { min-height: 96rpx; display: flex; align-items: center; gap: 16rpx; }
+button:not([size=mini]).check { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; min-height: 44px; margin: 0; padding: 0; background: transparent; }
+.check-circle { display: flex; align-items: center; justify-content: center; width: 48rpx; height: 48rpx; box-sizing: border-box; border: 2rpx solid var(--v4-outline); border-radius: 50%; }
+.checked .check-circle { border-color: var(--v4-check); background: var(--v4-check); }
+.checked .check-circle::after { content: ''; width: 18rpx; height: 10rpx; border-left: 2px solid var(--v4-on-primary); border-bottom: 2px solid var(--v4-on-primary); transform: rotate(-45deg) translateY(-2rpx); }
+.plan-title { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--v4-ink); }
+.done-title { color: var(--v4-muted); text-decoration: line-through; }
+.delete-button { min-width: 44px; min-height: 44px; flex: none; margin: 0; padding: 0 6rpx; background: transparent; color: var(--v4-warning); font-size: 26rpx; }

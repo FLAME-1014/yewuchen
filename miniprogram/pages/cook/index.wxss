@@ -1,0 +1,17 @@
+.page-head { flex-shrink: 0; flex-wrap: wrap; }
+.content { flex: 1; min-height: 0; padding: 0; box-sizing: border-box; }
+.content-body { padding: 30rpx 32rpx; box-sizing: border-box; }
+.step-card { overflow-wrap: anywhere; min-height: 420rpx; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 24rpx; }
+.step-kicker { color: var(--v4-accent); font-size: 28rpx; font-weight: 600; }
+.dish-progress { font-size: 24rpx; }
+.step-text { color: var(--v4-ink); font-size: 42rpx; line-height: 1.55; font-weight: 500; }
+.progress-note { display: block; margin-top: 24rpx; }
+.readonly-tip { display: block; margin-top: 16rpx; color: var(--v4-success); }
+.gate-card { margin: 30rpx 32rpx; display: flex; flex-direction: column; align-items: flex-start; gap: 18rpx; }
+.gate-title { color: var(--v4-ink); font-size: 36rpx; font-weight: 600; }
+.gate-copy { color: var(--v4-muted); }
+.shopping-button { width: 100%; min-height: 44px; margin-top: 12rpx; }
+.content-state { margin: 30rpx 32rpx; color: var(--v4-muted); }
+.step-actions { display: flex; gap: 16rpx; margin-bottom: 16rpx; }
+.step-actions button { flex: 1; min-width: 0; }
+.content-state.read-error { color: var(--v4-warning); }

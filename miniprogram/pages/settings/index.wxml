@@ -1,0 +1,37 @@
+<view class="page">
+  <view class="page-head"><button class="back" bindtap="back" aria-label="返回">‹</button><text class="page-title">设置</text></view>
+  <scroll-view class="content" scroll-y>
+    <view class="entry-list account-entries">
+      <button class="entry-button" bindtap="goAccount"><view class="entry-copy"><text>账号与登录</text><text class="muted">{{accountSummary}}</text></view><text class="chevron" aria-hidden="true">›</text></button>
+      <button class="entry-button" bindtap="goRecipes"><view class="entry-copy"><text>本机个人菜谱</text><text class="muted">无需登录 · 菜谱、草稿和照片留在本机</text></view><text class="chevron" aria-hidden="true">›</text></button>
+    </view>
+    <text class="section-title">每日目标</text>
+    <view wx:if="{{error}}" class="read-error"><text class="error" role="alert">{{error}}</text><button class="secondary-button" bindtap="refresh">重试读取目标</button></view>
+    <view class="goal-card card">
+      <view class="goal-field"><text>饮水目标（mL）</text><input type="number" value="{{waterGoalMl}}" aria-label="饮水目标，毫升" data-field="waterGoalMl" bindinput="inputGoal" /></view>
+      <view class="goal-field"><text>睡眠目标（分钟）</text><input type="number" value="{{sleepGoalMinutes}}" aria-label="睡眠目标，分钟" data-field="sleepGoalMinutes" bindinput="inputGoal" /></view>
+      <view class="goal-field"><text>运动目标（分钟）</text><input type="number" value="{{workoutGoalMinutes}}" aria-label="运动目标，分钟" data-field="workoutGoalMinutes" bindinput="inputGoal" /></view>
+      <button class="primary-button save-button" disabled="{{!goalsReady}}" bindtap="saveGoals">保存目标</button>
+    </view>
+    <view class="section-title section-gap">本机数据</view>
+    <view class="info-card card">
+      <text class="info-title">记录只在本机</text>
+      <text class="muted">生活记录、计划和烹饪记录保存在此设备，不会上传或云同步。</text>
+      <text class="muted">目标和生活资料保存在微信小程序本机存储；请在数据工具中导出备份。</text>
+      <text class="muted">完整备份包含 Journal、个人菜谱和草稿，不含照片，无法从备份恢复照片。分类迁移仅包含所选生活资料。</text>
+    </view>
+    <view class="entry-list">
+      <button class="entry-button" bindtap="goLife">生活记录与计划 <text class="chevron" aria-hidden="true">›</text></button>
+      <button class="entry-button" bindtap="goReminders">提醒规则 <text class="chevron" aria-hidden="true">›</text></button>
+      <button class="entry-button" bindtap="goDataTools">本机数据工具 <text class="chevron" aria-hidden="true">›</text></button>
+    </view>
+    <view class="availability-note"><text class="info-title">当前功能范围</text><text class="muted">账号服务尚未开通，登录、注册与在线网页导入暂不提供。本机菜谱可离线编辑。</text><text class="muted">系统健康读取、系统通知与订阅提醒暂不提供。提醒仅在小程序打开时显示，可继续手动记录健康资料。</text></view>
+    <button class="danger-button" bindtap="beginClear">清空生活与餐食记录</button>
+    <view class="clear-card card" wx:if="{{clearStep}}">
+      <text class="field-label">再次输入“清空”以确认</text>
+      <input class="clear-input" aria-label="再次输入清空以确认" value="{{clearText}}" placeholder="输入 清空" bindinput="inputClearText" />
+      <view class="clear-actions"><button class="secondary-button" bindtap="cancelClear">取消</button><button class="danger-button inline-danger" bindtap="confirmClear">继续清空</button></view>
+    </view>
+    <view class="local-note muted">清理前会再次确认；个人菜谱、草稿、照片、账号和菜谱目录缓存均保留。</view>
+  </scroll-view>
+</view>
