@@ -103,6 +103,22 @@ function revoke(code) {
   return doc.codes.length !== before;
 }
 
+/** 删除账号时解除 usedBy 关联，保留 usedAt 作为一次性邀请码的使用历史。
+ * 调用方应持有 store.withLock('invites')，与注册消费串行。
+ */
+function clearUsedBy(userId) {
+  const doc = readFileDoc();
+  let changed = false;
+  for (const entry of doc.codes) {
+    if (entry.usedBy === userId) {
+      entry.usedBy = null;
+      changed = true;
+    }
+  }
+  if (changed) writeFileDoc(doc);
+  return changed;
+}
+
 module.exports = {
   normalize,
   isRequired,
@@ -112,6 +128,7 @@ module.exports = {
   generate,
   list,
   revoke,
+  clearUsedBy,
   invitesFile,
   MAX_CODES,
 };

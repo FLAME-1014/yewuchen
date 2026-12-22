@@ -12,8 +12,8 @@
 
 - 运行时：Node.js ≥ 18（本机以 v24.21.0 验证）
 - 监听：`HOST`（默认 `127.0.0.1`，只本机）与 `PORT`（默认 `3001`）；局域网联调要显式设 HOST，默认不监听公网
-- 内置基线为 `2.0.0`，含 15 道菜。开启在线更新后，详情、发现和采购以当前发布目录为准，修订号见 `/catalog/manifest`。
-- 契约：`CONTRACT.md`（App 引用入口，当前 v1.8）；首轮两道菜的 ID 与食材数量是兼容硬线
+- 内置基线为 `2.0.1`，含 15 道菜。开启在线更新后，详情、发现和采购以当前发布目录为准，修订号见 `/catalog/manifest`。
+- 契约：`CONTRACT.md`（App 引用入口，当前 v1.9）；首轮两道菜的 ID 与食材数量是兼容硬线
 - 每道菜带 `difficulty`（easy/medium/hard）、`mealSlots`（breakfast/lunch/dinner 数组）与基准份数 `servings`；采购清单支持按份数缩放
 - `POST /recipes/import` 只读用户当次提交的一个公开页面，返回可编辑草稿；接口本身不落库、不发布、不写共享食谱库，用户确认后由 App 调 `POST /my/recipes` 保存到当前登录账号
 - 账号与私有菜谱：scrypt 口令、30 天 bearer 会话、每账号隔离；照片上限 5 MiB 并清元数据；数据存 `data/private/`（JSON 原子写 + 串行锁）
@@ -66,6 +66,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ..\qa\api-runner.ps1 -BaseUr
 `qa/` 只读复用：本目录不复制、不修改 `qa/` 下的任何文件；`qa/api-runner.ps1` 与 `qa/expected-results.json` 是独立推导的验收依据，数值以它为准。`verify.ps1` 找不到 `qa/` 时会把第二轮标成缺失（退出码 4），不会拿自测冒充独立验收。
 
 默认自启服务还会在独立临时目录检查改密与撤销其他会话：错误当前密码返回 403 且文件不变、新盐/哈希与密码长度边界、原 bearer/过期时间保留、其他有效会话撤销与计数、跨用户隔离、并发请求、IP/账号各 5 次固定 10 分钟窗口、HTTP 路由及 `Retry-After`。这组检查不对 `--base` 指定的服务执行，也不读取本机真实账号资料。
+同一套本机自测也检查账号生命周期：恢复码仅存哈希、重新生成作废旧集合、空格/大小写/连字符归一、单码消费和全会话撤销、恢复限流，以及账号删除对会话、菜谱、引用照片和邀请码历史的影响。
 
 ## 三、接口契约
 
@@ -80,8 +81,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ..\qa\api-runner.ps1 -BaseUr
 | `/auth/login` | `POST` | 同上 | `200`，同上形状；口令错 `401 用户名或密码不正确` |
 | `/auth/logout` | `POST` | 带令牌 | `200 {"ok":true}`，当前令牌立即失效 |
 | `/auth/me` | `GET` | 带令牌 | `200 {"user":{...}}`；缺令牌/无效 `401` |
+| `/auth/recovery-codes` | `POST` | 带令牌 + `currentPassword` | `200 {"ok":true,"codes":[8 个恢复码]}`；错当前密码 `403`，服务端只存 SHA-256 哈希，明文只在本响应出现，再生成会替换旧集合 |
+| `/auth/password/recover` | `POST` | 无令牌 + `username`、`recoveryCode`、`newPassword` | `200 {"ok":true}`；消费一个码、改密并撤销所有会话，不返回令牌；未知用户/无效或已用码统一 `401` |
 | `/auth/password/change` | `POST` | 带令牌 + `currentPassword`、`newPassword`（8–128 位） | `200 {"ok":true,"revokedSessions":N}`；新盐/哈希保存，保留当前 bearer 和原过期时间，撤销其他有效会话 |
 | `/auth/sessions/revoke-others` | `POST` | 带令牌 + `currentPassword` | `200 {"ok":true,"revokedSessions":N}`；保留当前 bearer，重复撤销返回 0 |
+| `/auth/account` | `DELETE` | 带令牌 + `currentPassword`、完全匹配的 `confirmUsername` | `204` 空响应；删除在线账号、全部会话、私有菜谱与引用照片，解除邀请码 `usedBy` 并保留 `usedAt` |
 | `/my/recipes` | `GET` | 带令牌 | `200 {"recipes":[...]}`，仅本账号，倒序 |
 | `/my/recipes` | `POST` | 带令牌 + 确认后的草稿 | `201 {"recipe":{...}}`；最多 500 条，超出 `409` |
 | `/my/recipes/{id}` | `GET` / `PATCH` / `DELETE` | 带令牌；`PATCH` 只给要改的键 | `200 {"recipe":{...}}` / `204`；非本人或不存在 `404 菜谱不存在` |
@@ -92,9 +96,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ..\qa\api-runner.ps1 -BaseUr
 
 规则：
 
-- 受保护接口都要 `Authorization: Bearer <token>`（除注册/登录以外的 `/auth/*`、全部 `/my/*`）；令牌 30 天过期，认证失败响应头带 `WWW-Authenticate: Bearer`。采购清单只要出现 `privateSelections` 字段（含空数组）也要令牌。
+- 受保护接口都要 `Authorization: Bearer <token>`（除注册、登录、密码找回以外的 `/auth/*`，以及全部 `/my/*`）；令牌 30 天过期，认证失败响应头带 `WWW-Authenticate: Bearer`。采购清单只要出现 `privateSelections` 字段（含空数组）也要令牌。
 - 内测期注册要邀请码：`npm run invite:new` 生成，注册时传 `inviteCode`；文件里的码一次性，`invite:list` 看状态、`invite:revoke` 撤销。注册每 IP 每小时 20 次、登录每 IP+用户名 10 分钟 10 次，超出 `429` 并带 `Retry-After`。
-- 改密与撤销其他会话均重新校验当前密码；错误返回 `403 当前密码不正确`，不修改凭据或会话。两接口共用来源 IP 和账号两个独立限流 key，各为 10 分钟最多 5 次（含错误口令和无效请求体），任一超限返回 `429` 与 `Retry-After`；进程重启清零。成功响应仅含 `ok/revokedSessions`，不返回设备、令牌或会话列表。
+- 恢复码规范化为大写并去掉空格与连字符；每个 IP 和用户名分别限 10 分钟 5 次固定窗口，超限 `429` 并带 `Retry-After`。找回成功消耗一个码、更新口令并撤销全部会话；没有只凭用户名的公开重置接口。
+- 恢复码由 8 组、每组 4 位大写十六进制字符组成；生成时明文只回一次，账号文件只存 SHA-256 哈希。重新生成替换旧的未用集合；有效码配合 8–128 位新口令找回后只消耗该码，其余码继续有效。未知用户名、无效码和已使用码同回 `401`；新口令不合规则回 `400`，成功响应不含 token。
+- 改密、撤销其他会话、生成恢复码和删除账号均重新校验当前密码；错误返回 `403 当前密码不正确`，不修改凭据或会话。四接口共用来源 IP 和账号两个独立限流 key，各为 10 分钟最多 5 次（含错误口令和无效请求体），任一超限返回 `429` 与 `Retry-After`；进程重启清零。成功的改密/撤销响应只含 `ok/revokedSessions`，不返回设备、令牌或会话列表。
+- 服务端账号数据包括用户名凭据、会话、私有菜谱与私有照片；恢复码只保存哈希。饮水、睡眠、运动、计划、心情等生活记录由客户端本机负责，服务端不接收也不参与账号删除。
+- 服务端不自动备份私有账号数据。服务运行方负责手动加密备份，最长保留 30 天；账号在线删除立即清理，但保留期内的备份副本可能仍包含删除前数据。运行方须在备份之外独立维护删除记录，并在恢复旧备份时据此排除已删除账号及其会话、菜谱和照片，不能复活已删除账号。本服务不自动生成删除台账、不自动过滤备份，也未验证真实恢复流程。
 - 跨账号访问一律 `404 菜谱不存在`，不区分「不存在」与「别人的」，避免探测。
 - 照片只按文件头认 JPEG/PNG/WebP，落盘前去掉 EXIF/GPS 等元数据，文件名随机；替换或删除菜谱会同时删旧图。
 - `recipeIds` 是首轮口径且独占：与 `selections` 同给回 `400 recipeIds 与 selections 只能给一个`，与 `privateSelections` 同给回 `400 recipeIds 与 privateSelections 只能给一个`。
@@ -257,7 +265,7 @@ App 侧最省事的用法：直接读 `samples/02-two-dishes.request.json` 的 `
 | `lib/private-recipes.cjs` | 私有菜谱校验与增删改查、照片挂载与所有权检查；跨账号统一 404 |
 | `lib/photos.cjs` | 照片：5 MiB 上限、JPEG/PNG/WebP 签名识别、去 EXIF/GPS 元数据、随机文件名 |
 | `lib/invites.cjs` | 内测邀请码：文件一次性码与环境变量固定码、生成/查询/消费/撤销 |
-| `lib/rate-limit.cjs` | 登录/注册限流：进程内固定窗口，超限回 429 + Retry-After |
+| `lib/rate-limit.cjs` | 注册、登录、恢复口令与账号安全限流：进程内固定窗口，超限回 429 + Retry-After |
 | `scripts/invite.cjs` | 邀请码命令：`new`/`list`/`status`/`revoke`（`npm run invite:*`） |
 | `data/recipes.json` | 内置基线源：15 道在架 + 14 道历史兼容菜谱；离线包与固定内容样例从它派生，在线目录可在此基础上按审核策略发布 |
 | `data/archive/` | 已发布内容快照，回退用（`npm run content:archive` 生成） |
@@ -299,7 +307,7 @@ npm run samples:auth        # 重建账号、私有菜谱与私有采购样例 4
 
 - 公共菜谱接口读取当前发布目录；内置源 `data/recipes.json` 不接收客户端写操作，在线同步也不回写它。账号、会话、私有菜谱和照片写在 `data/private/`，重启后还在。
 - 健康日志（饮水、运动、睡眠）**不进服务端**：仍只在手机本地保存与备份，接口不接收、不同步。
-- 账号体系使用用户名口令：没有邮箱验证/忘记密码恢复、账号自助删除、设备列表或单设备会话管理；已登录用户可以改密并撤销其他有效会话。单机冷启动即可用。
+- 账号体系使用用户名口令：没有邮箱验证；已登录用户可以生成一次性恢复码、改密、撤销其他有效会话或删除账号。没有只凭用户名的密码重置。服务端删除仅覆盖账号与私有菜谱数据，不触碰客户端生活记录。
 - 15 道在架菜谱的食材、步骤和菜图来自 [HowToCook](https://github.com/Anduin2017/HowToCook/tree/58c1b9af7900a9489c340bca39ef94a9a62314b1)（Unlicense）。每道保存固定版本原文 `sourceUrl` 和原图 `imageUrl`。`legacyRecipes` 保留 14 道旧配方，仅按 ID 回查。
 - `content:build` 同时写入后端与鸿蒙的 `recipes.offline.json`；`content:check` 核对两份 JSON 并检查引用 JPEG 存在，不能替代三端产物对账。
 - 份数缩放的上限是 12 份（`maxServings`），超过按 400 处理；基准份数当前都是 1，若以后某道菜改成 2 人份，缩放规则自动按 `目标份数 / 基准份数` 生效。
@@ -311,10 +319,10 @@ npm run samples:auth        # 重建账号、私有菜谱与私有采购样例 4
 - 导入草稿只有确认后由 `POST /my/recipes` 保存进当前账号的私有菜谱，才成为「我的菜谱」；导入接口自身不落库，服务端也不写共享食谱库、不与内置 15 道合并或去重。
 - 照片只保留一份（重新上传即替换），单张 5 MiB、只认 JPEG/PNG/WebP 文件头，落盘前去元数据；数据库里只存文件名、MIME、字节数与更新时间，文件名随机，不暴露账号或菜谱 ID。
 - 私有数据都在 `data/private/`：`users.json`、`sessions.json`、`my-recipes/<userId>.json`、`photos/`；`MEAL_DATA_DIR` 可改目录，自测建议指到临时目录，别把测试账号写进工作区。
-- 默认只监听 `127.0.0.1`；要局域网联调显式设 `HOST`。没有 HTTPS、没有登录限流与验证码，仅适合本机/可信局域网开发。
+- 默认只监听 `127.0.0.1`；要局域网联调显式设 `HOST`。未配置 HTTPS 或验证码；登录与账号安全限流仅为单进程内存固定窗口，不在进程间共享，仅适合本机/可信局域网开发。
 - 单进程内存计算，未做并发与压力测试；默认同一时刻只服务本机 `127.0.0.1`。
 - 未提供已买接口，也未有 `key` 字段；若 App 需要按行持久化，需先加契约并同步 `qa/expected-results.json` 的 `contract.variants.observed`。
-- 灰度：无日志、无限流、无 HTTPS；仅用于本地联调与自测。
+- 灰度：无日志、无 HTTPS；登录、找回口令和账号安全操作只有单进程内存限流；仅用于本地联调与自测。
 - 真机/模拟器联调、跨机器访问（需改监听地址）未验证，留待中控安排。
 - 把 `backend/` 单独拷出去时：`npm start`、`npm test`、`npm run content:*` 可直接用（只依赖本目录），`npm run test:qa` 会因缺少 `../qa` 退出 2，`npm run verify` 会标第二轮缺失并退出 4；这不是故障，是目录边界。
 
@@ -357,7 +365,7 @@ npm run start:tunnel                             # 端口没服务就先起一�
 
 ### 3. 数据与备份
 
-两条路线都不改存储：账号、会话、私有菜谱、照片都在 `backend/data/private/`。演示前先复制一份该目录，坏了直接换回。
+两条路线都不改存储：账号、会话、私有菜谱、照片与恢复码哈希都在 `backend/data/private/`。服务端不自动备份；运行方如需备份，必须手动加密并限制在 30 天内保留。用户删除账号会立即清除在线数据；备份在保留期内可能仍含删除前的数据，运行方必须维护删除记录，并在任何恢复时排除对应账号及其会话、菜谱和照片，同时沿用删除后的邀请码 `usedBy` 清理状态，避免账号复活。客户端本机生活记录不属于后端备份，也不会由服务端删除。
 
 ### 4. 邀请码内测（当前注册方式）
 

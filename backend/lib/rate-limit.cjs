@@ -60,6 +60,17 @@ function hitAccountSecurity(ip, userId) {
   };
 }
 
+/** Recovery codes are unauthenticated, so cap both the source IP and normalized username. */
+function hitPasswordRecovery(ip, username) {
+  const byIp = hit('password-recovery:ip:' + ip, 5, 10 * 60 * 1000);
+  const byUsername = hit('password-recovery:user:' + username, 5, 10 * 60 * 1000);
+  return {
+    allowed: byIp.allowed && byUsername.allowed,
+    remaining: Math.min(byIp.remaining, byUsername.remaining),
+    retryAfter: Math.max(byIp.retryAfter, byUsername.retryAfter),
+  };
+}
+
 /** 只读查询，不计数；用于先拒绝再写入的场景。 */
 function peek(key) {
   const bucket = buckets.get(key);
@@ -71,4 +82,4 @@ function reset() {
   buckets.clear();
 }
 
-module.exports = { hit, hitAccountSecurity, peek, reset };
+module.exports = { hit, hitAccountSecurity, hitPasswordRecovery, peek, reset };

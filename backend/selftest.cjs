@@ -466,6 +466,18 @@ async function checkContent(base) {
   else bad('离线包版本', offline.contentVersion + ' != ' + data.contentVersion);
   if (sameJson(offline.recipes, data.recipes) && sameJson(offline.legacyRecipes, data.legacyRecipes)) ok('离线包内容与 data/recipes.json 一致（' + data.recipes.length + ' 道）');
   else bad('离线包内容与内容源不一致', '跑 npm run content:build');
+  const requiredRecipeIngredients = [
+    ['tomato-noodle', '鸡蛋', 1, '个'],
+    ['mapo-duck-egg', '五花肉', 20, '克'],
+    ['corn-ribs-soup', '排骨', 500, '克'],
+  ];
+  const requiredIngredientsOk = requiredRecipeIngredients.every(([id, name, quantity, unit]) => {
+    const recipe = data.recipes.find(item => item.id === id);
+    return !!recipe && recipe.ingredients.some(item => item.name === name && item.quantity === quantity && item.unit === unit) &&
+      !(recipe.extraIngredientNames || []).includes(name);
+  });
+  if (requiredIngredientsOk) ok('三道菜的主料已列入精确食材并从另需核对中移除');
+  else bad('三道菜主料内容', JSON.stringify(requiredRecipeIngredients));
 
   const list = await request(base, 'GET', '/recipes');
   const items = Array.isArray(list.body && list.body.recipes) ? list.body.recipes : [];
@@ -1004,6 +1016,7 @@ async function checkAccountSecurity() {
 
   checkAccountSecurityRateLimit();
   await checkAccountSecurityRoutes({ password, newPassword, wrongPassword, expiredToken, expect, expectResult, snapshot });
+  await checkAccountLifecycle();
 }
 
 function checkAccountSecurityRateLimit() {
@@ -1113,6 +1126,265 @@ async function checkAccountSecurityRoutes({ password, newPassword, wrongPassword
       && Number(result.headers['retry-after']) > 0 && Number(result.headers['retry-after']) <= 600) && sameJson(snapshot(), beforeLimit),
       '两接口共同计入 IP/账号前 5 次，之后返回 429 + Retry-After，换账号仍受 IP 限制且不写文件');
     expect(String(limited.headers['access-control-expose-headers']).split(/,\s*/).includes('Retry-After'), 'CORS 向客户端暴露 Retry-After');
+  } finally {
+    await stopServer(spawned?.child);
+  }
+}
+
+async function checkAccountLifecycle() {
+  console.log('\n--- 账号生命周期：恢复码、密码找回与账号删除（临时目录）');
+  const expect = (condition, label) => condition ? ok(label) : bad(label);
+  const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const username = 'life' + suffix;
+  const password = randomBytes(16).toString('hex');
+  const nextPassword = randomBytes(16).toString('hex');
+  const finalPassword = randomBytes(16).toString('hex');
+  const fileInvite = invites.generate(1, 'selftest 生命周期恢复码')[0];
+  const registered = await auth.register(username, password, fileInvite);
+  const otherSession = await auth.login(username, password);
+  const thirdSession = await auth.login(username, password);
+  const foreign = await auth.register('foreign' + suffix, password, TEST_INVITE);
+  if (registered.status !== 201 || otherSession.status !== 200 || thirdSession.status !== 200 || foreign.status !== 201) {
+    throw new Error('账号生命周期临时夹具注册失败');
+  }
+
+  let spawned;
+  try {
+    spawned = await startServer();
+    const base = spawned.base;
+    const token = registered.body.token;
+    const post = (urlPath, body, bearer = token) => request(base, 'POST', urlPath, JSON.stringify(body),
+      bearer ? { Authorization: 'Bearer ' + bearer } : {});
+    const me = bearer => request(base, 'GET', '/auth/me', undefined, { Authorization: 'Bearer ' + bearer });
+    const recoverPath = '/auth/password/recover';
+    const codesPath = '/auth/recovery-codes';
+    const codesOptions = await request(base, 'OPTIONS', codesPath);
+    const codesWrongMethod = await request(base, 'GET', codesPath);
+    const recoverOptions = await request(base, 'OPTIONS', recoverPath);
+    expect(codesOptions.status === 204 && codesOptions.headers['access-control-allow-methods'] === 'POST, OPTIONS'
+      && codesWrongMethod.status === 405 && codesWrongMethod.headers.allow === 'POST, OPTIONS'
+      && recoverOptions.status === 204, '恢复码与找回路由 OPTIONS/405 方法列表正确');
+
+    const missingBearer = await request(base, 'POST', codesPath, JSON.stringify({ currentPassword: password }));
+    const invalidBearer = await request(base, 'POST', codesPath, JSON.stringify({ currentPassword: password }),
+      { Authorization: 'Bearer ' + 'x'.repeat(40) });
+    const beforeBadGenerate = fs.readFileSync(store.usersFile, 'utf8');
+    const missingPassword = await post(codesPath, {});
+    const wrongPassword = await post(codesPath, { currentPassword: password + '-wrong' });
+    expect([missingBearer, invalidBearer].every(result => result.status === 401 && result.headers['www-authenticate'] === 'Bearer')
+      && missingPassword.status === 400 && wrongPassword.status === 403
+      && fs.readFileSync(store.usersFile, 'utf8') === beforeBadGenerate,
+    '生成恢复码要求 bearer 和当前口令，缺口令 400、错口令 403 且不改存储');
+
+    const generated = await post(codesPath, { currentPassword: password });
+    const codes = generated.body && generated.body.codes;
+    const userId = registered.body.user.id;
+    const persisted = store.readUsers().users.find(user => user.id === userId);
+    const serializedUsers = fs.readFileSync(store.usersFile, 'utf8');
+    const codeHash = code => createHash('sha256').update(code.toUpperCase().replace(/[\s-]/g, '')).digest('hex');
+    expect(generated.status === 200 && sameJson(Object.keys(generated.body).sort(), ['codes', 'ok'])
+      && generated.body.ok === true && Array.isArray(codes) && codes.length === 8
+      && new Set(codes).size === 8 && codes.every(code => /^[A-F0-9]{4}(?:-[A-F0-9]{4}){7}$/.test(code))
+      && persisted.recoveryCodeHashes.length === 8 && codes.every(code => persisted.recoveryCodeHashes.includes(codeHash(code)))
+      && codes.every(code => !serializedUsers.includes(code)),
+    '生成八个一次性码，账号文件只保存 SHA-256 哈希');
+
+    const regenerated = await post(codesPath, { currentPassword: password });
+    const replacementCodes = regenerated.body && regenerated.body.codes;
+    const replacedUser = store.readUsers().users.find(user => user.id === userId);
+    const oldCodeAttempt = await auth.recoverPassword(username, codes[0], nextPassword);
+    expect(regenerated.status === 200 && replacementCodes.length === 8
+      && replacementCodes.every(code => !codes.includes(code)) && replacedUser.recoveryCodeHashes.length === 8
+      && oldCodeAttempt.status === 401 && sameJson(oldCodeAttempt.body, { error: '用户名、恢复码或密码不正确' }),
+    '重新生成会替换整个未用集合，旧恢复码失效');
+
+    const genericUnknown = await post(recoverPath, { username: 'missing' + suffix, recoveryCode: replacementCodes[0], newPassword: nextPassword }, null);
+    const genericInvalid = await post(recoverPath, { username, recoveryCode: 'invalid-code', newPassword: 'short' }, null);
+    const invalidPassword = await post(recoverPath, { username, recoveryCode: replacementCodes[0], newPassword: 'short' }, null);
+    const normalizedCode = replacementCodes[0].toLowerCase().replace(/-/g, ' ');
+    const recovered = await post(recoverPath, { username, recoveryCode: normalizedCode, newPassword: nextPassword }, null);
+    const genericRecoveryBody = { error: '用户名、恢复码或密码不正确' };
+    expect(genericUnknown.status === 401 && genericInvalid.status === 401
+      && sameJson(genericUnknown.body, genericRecoveryBody) && sameJson(genericInvalid.body, genericRecoveryBody)
+      && invalidPassword.status === 400 && recovered.status === 200 && sameJson(recovered.body, { ok: true })
+      && !Object.prototype.hasOwnProperty.call(recovered.body, 'token'),
+    '找回用相同通用 401 隐藏用户状态，验证码忽略大小写/空格/连字符且成功不发令牌');
+
+    const userAfterRecovery = store.readUsers().users.find(user => user.id === userId);
+    const sessionsAfterRecovery = store.readSessions().sessions.filter(session => session.userId === userId);
+    const originalSessions = await Promise.all([token, otherSession.body.token, thirdSession.body.token].map(me));
+    const foreignStillValid = await me(foreign.body.token);
+    const oldLogin = await post('/auth/login', { username, password }, null);
+    const newLogin = await post('/auth/login', { username, password: nextPassword }, null);
+    const usedCode = await post(recoverPath, { username, recoveryCode: replacementCodes[0], newPassword: finalPassword }, null);
+    const rateLimited = await post(recoverPath, { username, recoveryCode: replacementCodes[1], newPassword: finalPassword }, null);
+    expect(userAfterRecovery.recoveryCodeHashes.length === 7 && sessionsAfterRecovery.length === 0
+      && originalSessions.every(result => result.status === 401) && foreignStillValid.status === 200
+      && oldLogin.status === 401 && newLogin.status === 200
+      && usedCode.status === 401 && sameJson(usedCode.body, genericRecoveryBody)
+      && rateLimited.status === 429 && /^\d+$/.test(rateLimited.headers['retry-after'])
+      && Number(rateLimited.headers['retry-after']) > 0 && Number(rateLimited.headers['retry-after']) <= 600,
+    '找回只消耗一个码、撤销全部旧会话，旧口令失效，第六次尝试限流');
+    const secondRecovery = await auth.recoverPassword(username, replacementCodes[1], finalPassword);
+    expect(secondRecovery.status === 200
+      && store.readUsers().users.find(user => user.id === userId).recoveryCodeHashes.length === 6
+      && auth.authenticate('Bearer ' + newLogin.body.token).status === 401,
+    '未使用的其他码仍可用，并再次撤销刚登录的会话');
+
+    const raceUsername = 'race' + suffix;
+    const racePassword = randomBytes(16).toString('hex');
+    const raceUser = await auth.register(raceUsername, racePassword, TEST_INVITE);
+    const raceCodes = await auth.generateRecoveryCodes(raceUser.body.user.id, auth.tokenHash(raceUser.body.token), racePassword);
+    const racingResults = await Promise.all([
+      auth.recoverPassword(raceUsername, raceCodes.body.codes[0], nextPassword),
+      auth.recoverPassword(raceUsername, raceCodes.body.codes[0], finalPassword),
+    ]);
+    const raceDoc = store.readUsers().users.find(user => user.id === raceUser.body.user.id);
+    expect(raceUser.status === 201 && raceCodes.status === 200
+      && sameJson(racingResults.map(result => result.status).sort(), [200, 401])
+      && raceDoc.recoveryCodeHashes.length === 7
+      && store.readSessions().sessions.every(session => session.userId !== raceUser.body.user.id),
+    '并发提交同一恢复码时恰有一个请求成功且只消费一次');
+  } finally {
+    await stopServer(spawned?.child);
+  }
+
+  checkPasswordRecoveryRateLimit();
+  await checkAccountDeletion();
+}
+
+function checkPasswordRecoveryRateLimit() {
+  console.log('\n--- 找回限流：IP 与用户名独立固定窗口');
+  const originalNow = Date.now;
+  const start = originalNow();
+  let time = start;
+  const expect = (condition, label) => condition ? ok(label) : bad(label);
+  try {
+    Date.now = () => time;
+    rateLimit.reset();
+    const byIp = Array.from({ length: 5 }, (_, index) => rateLimit.hitPasswordRecovery('recovery-ip', 'user-' + index));
+    const ipBlocked = rateLimit.hitPasswordRecovery('recovery-ip', 'another-user');
+    expect(byIp.every(result => result.allowed) && !ipBlocked.allowed && ipBlocked.retryAfter === 600
+      && rateLimit.hitPasswordRecovery('other-ip', 'another-user').allowed,
+    '同 IP 五次后限制不同用户名，独立 IP 仍可尝试');
+    rateLimit.reset();
+    const byUsername = Array.from({ length: 5 }, (_, index) => rateLimit.hitPasswordRecovery('ip-' + index, 'same-user'));
+    const usernameBlocked = rateLimit.hitPasswordRecovery('new-ip', 'same-user');
+    expect(byUsername.every(result => result.allowed) && !usernameBlocked.allowed && usernameBlocked.retryAfter === 600
+      && rateLimit.hitPasswordRecovery('new-ip', 'other-user').allowed,
+    '同用户名五次后限制不同 IP，独立用户名仍可尝试');
+    time = start + 600000;
+    expect(rateLimit.hitPasswordRecovery('new-ip', 'same-user').allowed, '固定窗口 10 分钟到期后恢复');
+  } finally {
+    Date.now = originalNow;
+    rateLimit.reset();
+  }
+}
+
+async function checkAccountDeletion() {
+  console.log('\n--- 账号删除：凭据确认、级联清理与失败回滚');
+  const expect = (condition, label) => condition ? ok(label) : bad(label);
+  const username = 'delete' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const password = randomBytes(16).toString('hex');
+  const wrongPassword = password + '-wrong';
+  const inviteCode = invites.generate(1, 'selftest 账号删除历史')[0];
+  const victim = await auth.register(username, password, inviteCode);
+  const victimOtherSession = await auth.login(username, password);
+  const otherUsername = 'keep' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const other = await auth.register(otherUsername, password, TEST_INVITE);
+  if (victim.status !== 201 || victimOtherSession.status !== 200 || other.status !== 201) {
+    throw new Error('账号删除临时夹具注册失败');
+  }
+  const victimId = victim.body.user.id;
+  const otherId = other.body.user.id;
+  const recipeInput = name => ({ name, ingredients: [{ name: '番茄', quantity: 1, unit: '个' }] });
+  const recipeA = await privateRecipes.createRecipe(victimId, recipeInput('待删私有菜'));
+  const recipeB = await privateRecipes.createRecipe(victimId, recipeInput('另一道待删私有菜'));
+  const keepRecipe = await privateRecipes.createRecipe(otherId, recipeInput('应保留私有菜'));
+  await privateRecipes.setPhoto(victimId, recipeA.id, buildPngWithGps());
+  await privateRecipes.setPhoto(victimId, recipeB.id, buildPngWithGps());
+  await privateRecipes.setPhoto(otherId, keepRecipe.id, buildPngWithGps());
+  const victimRecipeFile = path.join(store.recipesDir, victimId + '.json');
+  const otherRecipeFile = path.join(store.recipesDir, otherId + '.json');
+  const victimRecipeBefore = fs.readFileSync(victimRecipeFile);
+  const otherRecipeBefore = fs.readFileSync(otherRecipeFile);
+  const victimPhotoFiles = store.readUserRecipes(victimId).recipes.map(recipe => store.photoPath(recipe.photo.name));
+  const victimPhotosBefore = victimPhotoFiles.map(file => fs.readFileSync(file));
+  const otherPhotoFile = store.photoPath(store.readUserRecipes(otherId).recipes[0].photo.name);
+  const otherPhotoBefore = fs.readFileSync(otherPhotoFile);
+  const lifeRecordsFile = path.join(TEST_DATA_DIR, 'client-life-records.json');
+  const lifeRecordsBefore = Buffer.from('{"water":[{"date":"2026-12-19","ml":250}]}\n');
+  fs.writeFileSync(lifeRecordsFile, lifeRecordsBefore);
+  const inviteBefore = invites.list().find(entry => entry.code === inviteCode);
+  const allFilesBefore = [store.usersFile, store.sessionsFile, invites.invitesFile, victimRecipeFile]
+    .map(file => fs.readFileSync(file));
+  const originalRemove = store.removeFileIfExists;
+  store.removeFileIfExists = file => {
+    if (file === victimPhotoFiles[1]) {
+      const error = new Error('simulated photo lock');
+      error.code = 'EPERM';
+      throw error;
+    }
+    return originalRemove(file);
+  };
+  let deleteError = null;
+  try {
+    await auth.deleteAccount(victimId, auth.tokenHash(victim.body.token), password, username);
+  } catch (error) { deleteError = error; }
+  finally { store.removeFileIfExists = originalRemove; }
+  const allFilesAfterFailure = [store.usersFile, store.sessionsFile, invites.invitesFile, victimRecipeFile]
+    .map(file => fs.readFileSync(file));
+  expect(deleteError && sameJson(allFilesAfterFailure.map(bytes => bytes.toString('base64')),
+    allFilesBefore.map(bytes => bytes.toString('base64')))
+    && victimPhotoFiles.every((file, index) => fs.existsSync(file) && fs.readFileSync(file).equals(victimPhotosBefore[index]))
+    && !auth.authenticate('Bearer ' + victim.body.token).status,
+  '照片删除遇到文件锁时中止并恢复会话、账号及菜谱原文件');
+
+  let spawned;
+  try {
+    spawned = await startServer();
+    const base = spawned.base;
+    const deleteReq = (body, bearer = victim.body.token) => request(base, 'DELETE', '/auth/account', JSON.stringify(body),
+      bearer ? { Authorization: 'Bearer ' + bearer } : {});
+    const options = await request(base, 'OPTIONS', '/auth/account');
+    const wrongMethod = await request(base, 'GET', '/auth/account');
+    const missingToken = await deleteReq({ currentPassword: password, confirmUsername: username }, null);
+    const badToken = await deleteReq({ currentPassword: password, confirmUsername: username }, 'x'.repeat(40));
+    expect(options.status === 204 && options.headers['access-control-allow-methods'] === 'DELETE, OPTIONS'
+      && wrongMethod.status === 405 && wrongMethod.headers.allow === 'DELETE, OPTIONS'
+      && [missingToken, badToken].every(result => result.status === 401 && result.headers['www-authenticate'] === 'Bearer'),
+    '删除路由只接受 DELETE，要求有效 bearer 并返回标准 401');
+
+    const wrongConfirm = await deleteReq({ currentPassword: password, confirmUsername: username.toUpperCase() });
+    const wrongCurrent = await deleteReq({ currentPassword: wrongPassword, confirmUsername: username });
+    const missingCurrent = await deleteReq({ confirmUsername: username });
+    const filesBeforeConfirmation = [store.usersFile, store.sessionsFile, invites.invitesFile, victimRecipeFile]
+      .map(file => fs.readFileSync(file));
+    expect(wrongConfirm.status === 400 && wrongCurrent.status === 403 && missingCurrent.status === 400
+      && sameJson(filesBeforeConfirmation.map(bytes => bytes.toString('base64')),
+        allFilesBefore.map(bytes => bytes.toString('base64')))
+      && victimPhotoFiles.every(file => fs.existsSync(file)),
+    '确认用户名须逐字匹配，缺口令 400、错口令 403 且数据未变');
+
+    const deleted = await deleteReq({ currentPassword: password, confirmUsername: username });
+    const meVictim = await request(base, 'GET', '/auth/me', undefined, { Authorization: 'Bearer ' + victim.body.token });
+    const meOtherSession = await request(base, 'GET', '/auth/me', undefined, { Authorization: 'Bearer ' + victimOtherSession.body.token });
+    const meOtherAccount = await request(base, 'GET', '/auth/me', undefined, { Authorization: 'Bearer ' + other.body.token });
+    const inviteAfter = invites.list().find(entry => entry.code === inviteCode);
+    const sessionsAfter = store.readSessions().sessions;
+    const usersAfter = store.readUsers().users;
+    expect(deleted.status === 204 && deleted.raw.length === 0
+      && meVictim.status === 401 && meOtherSession.status === 401 && meOtherAccount.status === 200
+      && !usersAfter.some(user => user.id === victimId) && !sessionsAfter.some(session => session.userId === victimId)
+      && !fs.existsSync(victimRecipeFile) && victimPhotoFiles.every(file => !fs.existsSync(file))
+      && inviteAfter && inviteAfter.usedAt === inviteBefore.usedAt && inviteAfter.usedBy === null
+      && fs.readFileSync(otherRecipeFile).equals(otherRecipeBefore) && fs.existsSync(otherPhotoFile)
+      && fs.readFileSync(otherPhotoFile).equals(otherPhotoBefore)
+      && fs.readFileSync(lifeRecordsFile).equals(lifeRecordsBefore)
+      && !fs.readdirSync(store.dataDir).some(name => name.startsWith('.account-delete-')),
+    '204 后在线账号/会话/私有菜谱/引用照片已删除，邀请码历史保留，其他账号与本机生活记录不变');
+    const deletedLogin = await request(base, 'POST', '/auth/login', JSON.stringify({ username, password }));
+    expect(deletedLogin.status === 401, '删除账号无法再次登录');
   } finally {
     await stopServer(spawned?.child);
   }

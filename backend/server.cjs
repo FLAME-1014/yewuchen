@@ -92,7 +92,8 @@ async function readJsonBody(req, res, limit) {
 
 function fail(res, error) {
   if (error && error.status) {
-    json(res, error.status, error.body || { error: error.message });
+    json(res, error.status, error.body || { error: error.message },
+      error.status === 401 ? { 'WWW-Authenticate': 'Bearer' } : undefined);
     return;
   }
   console.error('[500]', error && error.stack ? error.stack : error);
@@ -125,8 +126,11 @@ const ROUTES = [
   { path: '/auth/login', methods: ['POST'], name: 'login' },
   { path: '/auth/logout', methods: ['POST'], name: 'logout' },
   { path: '/auth/me', methods: ['GET'], name: 'me' },
+  { path: '/auth/recovery-codes', methods: ['POST'], name: 'recovery-codes' },
+  { path: '/auth/password/recover', methods: ['POST'], name: 'password-recover' },
   { path: '/auth/password/change', methods: ['POST'], name: 'password-change' },
   { path: '/auth/sessions/revoke-others', methods: ['POST'], name: 'sessions-revoke-others' },
+  { path: '/auth/account', methods: ['DELETE'], name: 'account-delete' },
   { path: '/my/recipes', methods: ['GET', 'POST'], name: 'my-recipes' },
 ];
 
@@ -315,10 +319,36 @@ async function handleAccountSecurity(req, res, route) {
   const body = await readJsonBody(req, res);
   if (body === undefined) return;
   const args = [current.user.id, current.session.tokenHash, body?.currentPassword];
-  const result = route.name === 'password-change'
-    ? await auth.changePassword(...args, body?.newPassword)
-    : await auth.revokeOtherSessions(...args);
+  let result;
+  if (route.name === 'password-change') result = await auth.changePassword(...args, body?.newPassword);
+  else if (route.name === 'sessions-revoke-others') result = await auth.revokeOtherSessions(...args);
+  else result = await auth.generateRecoveryCodes(...args);
   // 请求体读取与锁等待期间当前会话可能失效，仍按标准认证错误返回。
+  return json(res, result.status, result.body, result.status === 401 ? { 'WWW-Authenticate': 'Bearer' } : undefined);
+}
+
+async function handlePasswordRecovery(req, res) {
+  const body = await readJsonBody(req, res);
+  if (body === undefined) return;
+  const supplied = typeof body?.username === 'string' ? body.username.trim().toLowerCase() : '';
+  const username = auth.USERNAME_PATTERN.test(supplied) ? supplied : '<invalid>';
+  if (limitExceeded(res, rateLimit.hitPasswordRecovery(clientIp(req), username))) return;
+  const result = await auth.recoverPassword(body?.username, body?.recoveryCode, body?.newPassword);
+  return json(res, result.status, result.body);
+}
+
+async function handleAccountDelete(req, res) {
+  const current = requireUser(req, res);
+  if (!current) return;
+  if (limitExceeded(res, rateLimit.hitAccountSecurity(clientIp(req), current.user.id))) return;
+  const body = await readJsonBody(req, res);
+  if (body === undefined) return;
+  const result = await auth.deleteAccount(
+    current.user.id, current.session.tokenHash, body?.currentPassword, body?.confirmUsername);
+  if (result.status === 204) {
+    res.writeHead(204, { 'X-Content-Version': contentVersion, 'X-Catalog-Revision': catalog.current.manifest.version });
+    return res.end();
+  }
   return json(res, result.status, result.body, result.status === 401 ? { 'WWW-Authenticate': 'Bearer' } : undefined);
 }
 
@@ -460,8 +490,11 @@ const HANDLERS = {
   login: handleLogin,
   logout: handleLogout,
   me: handleMe,
+  'recovery-codes': handleAccountSecurity,
+  'password-recover': handlePasswordRecovery,
   'password-change': handleAccountSecurity,
   'sessions-revoke-others': handleAccountSecurity,
+  'account-delete': handleAccountDelete,
   'my-recipes': handleMyRecipes,
   'my-recipe': handleMyRecipe,
   'my-photo': handleMyPhoto,

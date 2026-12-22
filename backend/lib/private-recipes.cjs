@@ -180,6 +180,13 @@ function findOwned(userId, recipeId) {
 async function createRecipe(userId, body) {
   const fields = normalizeRecipe(body);
   return store.withLock('recipes:' + userId, async () => {
+    // 请求可能在鉴权后等待写锁，此时账号已被删除，不能重新创建私有文档。
+    if (!store.readUsers().users.some(user => user.id === userId)) {
+      const error = new Error('会话无效或已过期');
+      error.status = 401;
+      error.body = { error: error.message };
+      throw error;
+    }
     const doc = store.readUserRecipes(userId);
     if (doc.recipes.length >= MAX_RECIPES) {
       const error = new Error('私有菜谱超过 500 条上限');

@@ -11,6 +11,8 @@
  */
 
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const store = require('./store.cjs');
 const invites = require('./invites.cjs');
 
@@ -19,6 +21,7 @@ const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const USERNAME_PATTERN = /^[A-Za-z0-9_.-]{3,32}$/;
 const PASSWORD_MIN = 8;
 const PASSWORD_MAX = 128;
+const RECOVERY_CODE_COUNT = 8;
 
 function fail(status, message) {
   return { status, body: { error: message } };
@@ -46,6 +49,18 @@ function publicUser(user) {
 
 function tokenHash(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function normalizeRecoveryCode(code) {
+  return typeof code === 'string' ? code.toUpperCase().replace(/[\s-]/g, '') : '';
+}
+
+function recoveryCodeHash(code) {
+  return crypto.createHash('sha256').update(normalizeRecoveryCode(code)).digest('hex');
+}
+
+function withUserSessionLocks(task) {
+  return store.withLock('users', () => store.withLock('sessions', task));
 }
 
 function purgeExpired(sessions, now) {
@@ -208,6 +223,196 @@ function revokeOtherSessions(userId, digest, currentPassword) {
   return verifyAndRevokeOtherSessions(userId, digest, currentPassword);
 }
 
+/** Generate a replacement set; only hashes are persisted and plaintext leaves in this response. */
+async function generateRecoveryCodes(userId, digest, currentPassword) {
+  if (typeof currentPassword !== 'string' || !currentPassword) return fail(400, '须提供当前密码');
+  return withUserSessionLocks(async () => {
+    const now = Date.now();
+    const users = store.readUsers();
+    const sessions = store.readSessions();
+    const user = users.users.find(item => item.id === userId);
+    const current = sessions.sessions.find(session => session.userId === userId && session.tokenHash === digest
+      && Date.parse(session.expiresAt) > now);
+    if (!user || !current) return fail(401, '会话无效或已过期');
+    if (!verifyPassword(currentPassword, user.salt, user.hash)) return fail(403, '当前密码不正确');
+
+    const codes = [];
+    const hashes = new Set();
+    while (codes.length < RECOVERY_CODE_COUNT) {
+      const raw = crypto.randomBytes(16).toString('hex').toUpperCase();
+      const code = raw.match(/.{4}/g).join('-');
+      const hash = recoveryCodeHash(code);
+      if (hashes.has(hash)) continue;
+      hashes.add(hash);
+      codes.push(code);
+    }
+    user.recoveryCodeHashes = Array.from(hashes);
+    store.writeJsonAtomic(store.usersFile, users);
+    return { status: 200, body: { ok: true, codes } };
+  });
+}
+
+function genericRecoveryFailure() {
+  return fail(401, '用户名、恢复码或密码不正确');
+}
+
+/** Consume one code under the users → sessions locks, update the password, then revoke every bearer. */
+async function recoverPassword(usernameInput, recoveryCode, newPassword) {
+  const username = typeof usernameInput === 'string' ? usernameInput.trim() : '';
+  const normalizedCode = normalizeRecoveryCode(recoveryCode);
+  if (!USERNAME_PATTERN.test(username) || !normalizedCode) return genericRecoveryFailure();
+  const suppliedHash = Buffer.from(recoveryCodeHash(normalizedCode), 'hex');
+
+  return withUserSessionLocks(async () => {
+    const users = store.readUsers();
+    const user = users.users.find(item => item.usernameLower === username.toLowerCase());
+    if (!user || !Array.isArray(user.recoveryCodeHashes)) return genericRecoveryFailure();
+
+    let matchedIndex = -1;
+    for (let index = 0; index < user.recoveryCodeHashes.length; index += 1) {
+      const stored = Buffer.from(String(user.recoveryCodeHashes[index] || ''), 'hex');
+      if (stored.length === suppliedHash.length && crypto.timingSafeEqual(stored, suppliedHash) && matchedIndex < 0) {
+        matchedIndex = index;
+      }
+    }
+    if (matchedIndex < 0) return genericRecoveryFailure();
+    if (typeof newPassword !== 'string' || newPassword.length < PASSWORD_MIN || newPassword.length > PASSWORD_MAX) {
+      return fail(400, '密码长度须为 8 到 128 位');
+    }
+
+    const beforeUsers = readSnapshot(store.usersFile);
+    const beforeSessions = readSnapshot(store.sessionsFile);
+    const salt = crypto.randomBytes(16).toString('hex');
+    user.salt = salt;
+    user.hash = hashPassword(newPassword, salt);
+    user.recoveryCodeHashes.splice(matchedIndex, 1);
+
+    const sessions = store.readSessions();
+    const remaining = sessions.sessions.filter(session => session.userId !== user.id);
+    try {
+      if (remaining.length !== sessions.sessions.length) {
+        sessions.sessions = remaining;
+        store.writeSessions(sessions);
+      }
+      store.writeJsonAtomic(store.usersFile, users);
+    } catch (error) {
+      const rollbackErrors = [];
+      for (const [file, snapshot] of [[store.sessionsFile, beforeSessions], [store.usersFile, beforeUsers]]) {
+        try { restoreSnapshot(file, snapshot); } catch (rollbackError) { rollbackErrors.push(rollbackError); }
+      }
+      if (rollbackErrors.length) {
+        console.error('[password-recovery] rollback incomplete:', rollbackErrors.map(item => item.message).join('; '));
+      }
+      throw error;
+    }
+    return { status: 200, body: { ok: true } };
+  });
+}
+
+function readSnapshot(file) {
+  try {
+    return { exists: true, contents: fs.readFileSync(file) };
+  } catch (error) {
+    if (error.code === 'ENOENT') return { exists: false, contents: null };
+    throw error;
+  }
+}
+
+function restoreSnapshot(file, snapshot) {
+  if (snapshot.exists) store.writeFileAtomic(file, snapshot.contents);
+  else store.removeFileIfExists(file);
+}
+
+/** Delete the account and its server-owned data while holding every relevant per-file lock. */
+async function deleteAccount(userId, digest, currentPassword, confirmUsername) {
+  if (typeof currentPassword !== 'string' || !currentPassword) return fail(400, '须提供当前密码');
+  if (typeof confirmUsername !== 'string') return fail(400, '须提供 confirmUsername');
+
+  return store.withLock('users', () => store.withLock('sessions', () => store.withLock('recipes:' + userId, () =>
+    store.withLock('photos:' + userId, () => store.withLock('invites', async () => {
+      const now = Date.now();
+      const users = store.readUsers();
+      const sessions = store.readSessions();
+      const user = users.users.find(item => item.id === userId);
+      const current = sessions.sessions.find(session => session.userId === userId && session.tokenHash === digest
+        && Date.parse(session.expiresAt) > now);
+      if (!user || !current) return fail(401, '会话无效或已过期');
+      if (confirmUsername !== user.username) return fail(400, 'confirmUsername 与用户名不一致');
+      if (!verifyPassword(currentPassword, user.salt, user.hash)) return fail(403, '当前密码不正确');
+
+      const userRecipesFile = path.join(store.recipesDir, userId + '.json');
+      const snapshots = {
+        users: readSnapshot(store.usersFile),
+        sessions: readSnapshot(store.sessionsFile),
+        recipes: readSnapshot(userRecipesFile),
+        invites: readSnapshot(invites.invitesFile),
+      };
+      const recipeDoc = store.readUserRecipes(userId);
+      const photoFiles = Array.from(new Set(recipeDoc.recipes
+        .map(recipe => recipe.photo && store.photoPath(recipe.photo.name))
+        .filter(Boolean)));
+      let backupDir = null;
+      const backups = [];
+      const changed = { users: false, sessions: false, recipes: false, invites: false };
+      const deletedPhotos = [];
+      try {
+        if (photoFiles.length) {
+          backupDir = fs.mkdtempSync(path.join(store.dataDir, '.account-delete-'));
+          for (let index = 0; index < photoFiles.length; index += 1) {
+            const file = photoFiles[index];
+            const backup = path.join(backupDir, String(index) + '.photo');
+            try {
+              fs.copyFileSync(file, backup);
+              backups.push({ file, backup });
+            } catch (error) {
+              if (error.code !== 'ENOENT') throw error;
+            }
+          }
+        }
+
+        const remainingSessions = sessions.sessions.filter(session => session.userId !== userId);
+        if (remainingSessions.length !== sessions.sessions.length) {
+          sessions.sessions = remainingSessions;
+          changed.sessions = true;
+          store.writeSessions(sessions);
+        }
+        for (const file of photoFiles) {
+          store.removeFileIfExists(file);
+          if (backups.some(item => item.file === file)) deletedPhotos.push(file);
+        }
+        if (snapshots.recipes.exists) {
+          changed.recipes = true;
+          store.removeFileIfExists(userRecipesFile);
+        }
+        changed.invites = true;
+        invites.clearUsedBy(userId);
+        users.users = users.users.filter(item => item.id !== userId);
+        changed.users = true;
+        store.writeJsonAtomic(store.usersFile, users);
+        return { status: 204 };
+      } catch (error) {
+        const rollbackErrors = [];
+        const rollback = (action) => {
+          try { action(); } catch (rollbackError) { rollbackErrors.push(rollbackError); }
+        };
+        if (changed.users) rollback(() => restoreSnapshot(store.usersFile, snapshots.users));
+        if (changed.invites) rollback(() => restoreSnapshot(invites.invitesFile, snapshots.invites));
+        if (changed.recipes) rollback(() => restoreSnapshot(userRecipesFile, snapshots.recipes));
+        if (changed.sessions) rollback(() => restoreSnapshot(store.sessionsFile, snapshots.sessions));
+        for (const file of deletedPhotos) {
+          const backup = backups.find(item => item.file === file);
+          if (backup) rollback(() => fs.copyFileSync(backup.backup, file));
+        }
+        if (rollbackErrors.length) {
+          console.error('[account-delete] rollback incomplete:', rollbackErrors.map(item => item.message).join('; '));
+        }
+        throw error;
+      } finally {
+        if (backupDir) fs.rmSync(backupDir, { recursive: true, force: true });
+      }
+    })))));
+}
+
 module.exports = {
   register,
   login,
@@ -215,6 +420,9 @@ module.exports = {
   logout,
   changePassword,
   revokeOtherSessions,
+  generateRecoveryCodes,
+  recoverPassword,
+  deleteAccount,
   publicUser,
   tokenHash,
   verifyPassword,

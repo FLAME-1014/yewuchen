@@ -49,10 +49,19 @@ function withLock(key, task) {
 }
 
 function writeJsonAtomic(file, value) {
+  writeFileAtomic(file, JSON.stringify(value, null, 2) + '\n');
+}
+
+function writeFileAtomic(file, value) {
   ensureDirs();
   const tmp = file + '.' + process.pid + '.' + crypto.randomBytes(4).toString('hex') + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + '\n', 'utf8');
-  fs.renameSync(tmp, file);
+  try {
+    fs.writeFileSync(tmp, value);
+    fs.renameSync(tmp, file);
+  } catch (error) {
+    try { removeFileIfExists(tmp); } catch { /* 保留原始写入错误 */ }
+    throw error;
+  }
 }
 
 function readUsers() {
@@ -110,6 +119,7 @@ module.exports = {
   photosDir,
   ensureDirs,
   withLock,
+  writeFileAtomic,
   writeJsonAtomic,
   readUsers,
   readSessions,

@@ -17,6 +17,11 @@
             "unit": "个"
           },
           {
+            "name": "鸡蛋",
+            "quantity": 1,
+            "unit": "个"
+          },
+          {
             "name": "盐",
             "quantity": 5,
             "unit": "克"
@@ -98,6 +103,11 @@
             "name": "咸鸭蛋",
             "quantity": 1,
             "unit": "枚"
+          },
+          {
+            "name": "五花肉",
+            "quantity": 20,
+            "unit": "克"
           },
           {
             "name": "大蒜",
@@ -433,6 +443,11 @@
             "name": "胡萝卜",
             "quantity": 1,
             "unit": "根"
+          },
+          {
+            "name": "排骨",
+            "quantity": 500,
+            "unit": "克"
           },
           {
             "name": "香葱",

@@ -1,6 +1,6 @@
 {
-  "contentVersion": "2.0.0",
-  "updatedAt": "2026-12-11",
+  "contentVersion": "2.0.1",
+  "updatedAt": "2026-12-22",
   "note": "在架菜谱的配方与成品照片来自同一篇 HowToCook 原文（固定提交，仓库许可 Unlicense）。legacyRecipes 仅供旧记录回查。",
   "discoverRule": {
     "match": "只按配方清单里的食材名称匹配，忽略份量与单位",
@@ -39,6 +39,11 @@
           "unit": "个"
         },
         {
+          "name": "鸡蛋",
+          "quantity": 1,
+          "unit": "个"
+        },
+        {
           "name": "盐",
           "quantity": 5,
           "unit": "克"
@@ -69,7 +74,6 @@
         "挂面一把约50–100克；鸡蛋1–2个；酱油5–8克；葱、蒜、青椒按口味；糖2克、香油5克可选。"
       ],
       "extraIngredientNames": [
-        "鸡蛋",
         "酱油",
         "葱",
         "大蒜",
@@ -191,6 +195,11 @@
           "unit": "枚"
         },
         {
+          "name": "五花肉",
+          "quantity": 20,
+          "unit": "克"
+        },
+        {
           "name": "大蒜",
           "quantity": 2,
           "unit": "瓣"
@@ -236,7 +245,6 @@
         "五花肉20–30克；油10–15毫升；小米辣最多5根，可不加；开水没过豆腐。"
       ],
       "extraIngredientNames": [
-        "五花肉",
         "食用油",
         "水"
       ]
@@ -761,6 +769,11 @@
           "unit": "根"
         },
         {
+          "name": "排骨",
+          "quantity": 500,
+          "unit": "克"
+        },
+        {
           "name": "香葱",
           "quantity": 1,
           "unit": "根"
@@ -806,7 +819,6 @@
         "排骨500–800克；大葱小半根、姜数片；盐10–15克，按汤量调节。"
       ],
       "extraIngredientNames": [
-        "排骨",
         "大葱",
         "姜",
         "盐"
