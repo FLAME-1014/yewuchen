@@ -49,9 +49,9 @@
 | V41-HM-02 | [当前候选构建报告](v41-harmony-candidate-2026-12-17.md)、[历史设备复核](v41-harmony-recheck-2026-12-17.md) | 从已推送基线全量重建；signed HAP SHA `B6DCEC50…22E5EC80`，151 项输入稳定、33/33 构建任务执行、包内映射检查通过。HDC 为空；API≥24 设备缺失，安装和 A–G 仍阻塞 |
 | V41-AND-08 | [提交后验收任务卡](v41-acceptance-followup-2026-12-17.md)、[部分设备报告](v41-android-acceptance-followup-2026-12-17.md)、[候选索引](v41-candidate-index-2026-12-17.json) | Android 35 专用 AVD 上部分核验 APK/source、旧菜详情与 G 表单；G03 主次动作与稿不符列 P2，保存/重开、导入、照片、恢复及 TalkBack 朗读未验。专用 AVD、应用资料、private fixture、reverse 和隔离服务均已核实清理 |
 | V41-WEB-02 | [提交后验收任务卡](v41-acceptance-followup-2026-12-17.md)、[部分浏览器报告](v41-web-acceptance-followup-2026-12-17.md)、[P2 修复报告](v41-web-fallback-fix-2026-12-18.md)、[候选索引](v41-candidate-index-2026-12-17.json)、[修复证据目录](v41-web-fallback-evidence-2026-12-18/) | 离线回退提示 P2 已修复：公共面板可见、15 菜可用、筛选/详情/收藏和 1280/420/390/360 浅深色无横向溢出；npm test 35/35、build 19 modules、Chromium 159 定向复测通过。完整 private-flow、真实设备、读屏、认证来源返回仍未验 |
-| V41-TRIAL-01 | [v41-trial-plan-2026-12-17.md](v41-trial-plan-2026-12-17.md) | 一周真实试用执行卡已交付，参与者试用未开始；Android G03 P2 待修复与复测，Web 离线回退提示 P2 待修复与复测，HarmonyOS API≥24 设备门槛未解除，当前不准入试用 |
-| V41-ACCOUNT-01 | [v41-account-migration-decision-2026-12-17.md](v41-account-migration-decision-2026-12-17.md) | 服务端账号资料、随机照片、邀请码使用历史与运行方备份责任已核对；忘记密码因无已验证恢复渠道暂缓，账号删除因级联清理和备份保留规则未定暂缓。当前可改密、可撤销其他会话，但不提供设备/会话识别清单 |
-| V41-ACCOUNT-02 | [契约](../backend/CONTRACT.md)、[账号决策](v41-account-migration-decision-2026-12-17.md#2026-12-18-服务端责任核对与确定实现范围)、当前工作区各端回归入口 | 已实现改密与退出其他会话。Backend 247、Android 45、Web 43、HarmonyOS Node 6 项定向/自测通过；Android APK 与 HarmonyOS signed HAP 构建成功，Web `npm run build` 通过。未进行真实服务/设备验收，未提交或推送 |
+| V41-TRIAL-01 | [v41-trial-plan-2026-12-17.md](v41-trial-plan-2026-12-17.md) | 一周真实试用执行卡已交付，参与者试用未开始；本轮账号生命周期实现不代表设备试用准入，历史 Android/HarmonyOS 设备门槛仍按实际试用平台判定 |
+| V41-ACCOUNT-01 | [v41-account-migration-decision-2026-12-17.md](v41-account-migration-decision-2026-12-17.md) | 数据责任与用户选择已冻结：受邀小范围、用户自行运行、一次性恢复码、在线账号即时删除、手动加密备份最长 30 天；本机生活记录与账号删除分离 |
+| V41-ACCOUNT-02 | [契约](../backend/CONTRACT.md)、[账号决策](v41-account-migration-decision-2026-12-17.md#2026-12-19-用户决定与账号生命周期实现)、本轮各端定向回归 | 四端与 Backend 已实现恢复码、密码找回、账号删除；Backend 263 项、HarmonyOS 13 项、Android 生命周期 56 项与账号安全 45 项、Web 集成 `npm test` 54 项通过，Web 构建与 HarmonyOS HAP 构建通过。Android owner 报告 Kotlin 编译通过；本轮较早 debug APK 构建通过。中控另一次 Gradle 依赖解析曾失败。未验真实服务、设备、手动备份/恢复；没有提交或推送 |
 
 ## 预期口径
 
