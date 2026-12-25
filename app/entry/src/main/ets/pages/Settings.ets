@@ -8,7 +8,7 @@ import { privateRecipeReturnAfterAuth } from '../data/AccountAuth';
 import { normalizeServiceAddress } from '../data/AccountRepository';
 import { PrivateRecipeShoppingSelection } from '../data/AccountRepository';
 import { readAppPreferences, writeAppPreferences, AppPreferenceValues } from '../data/AppPreferences';
-import { chooseJournal, exportJournal, loadJournal, preserveMealRecipeSnapshots, refreshRestorePreview, restoreComparison, RestoreRow, restorePreviewIsCurrent, validateRestorePreview, saveJournal, updateJournal } from '../data/JournalFile';
+import { chooseJournal, discardJournalRestoreMedia, exportJournal, exportJournalV4, loadJournal, preserveMealRecipeSnapshots, refreshRestorePreview, restoreComparison, RestoreRow, restorePreviewIsCurrent, validateRestorePreview, saveJournal, updateJournal } from '../data/JournalFile';
 import { LifeTransferCategories, LifeTransferDocument, LifeTransferPreview, LifeTransferItemPreview, chooseLifeTransfer, exportLifeTransfer,
   LifeTransferCategoryFlags, makeLifeTransfer, previewLifeTransfer } from '../data/LifeTransfer';
 import { reconcileReminders, requestReminderPermission } from '../data/LifeReminderService';
@@ -1011,9 +1011,28 @@ struct Settings {
       const latest = loadJournal(this.folderPath);
       this.journal = latest; this.loaded = true;
       const saved = await exportJournal(this.appContext, latest, '贪狼化忌备份.json');
-      this.noticeText = saved ? '已导出备份' : '已取消导出';
+      this.noticeText = saved ? '已导出 JSON 备份（不含餐次照片）' : '已取消导出';
     } catch {
       this.noticeText = '未能导出备份';
+    }
+    this.fileBusy = false; this.validatePreviews();
+    if (this.restoreSheet) { this.restoreNotice = this.noticeText; }
+  }
+
+  private async exportMediaBackup(): Promise<void> {
+    if (!this.appContext || this.fileBusy) { return; }
+    this.fileBusy = true;
+    this.restoreChecked = false;
+    try {
+      const latest = loadJournal(this.folderPath);
+      this.journal = latest; this.loaded = true;
+      const result = await exportJournalV4(this.appContext, latest);
+      this.noticeText = !result.saved ? '已取消导出' : result.photosUnavailable ?
+        `v4 备份已导出；${result.photosUnavailable} 个照片附件未纳入或不可用，餐次与状态已包含，请重新选择照片后再备份` :
+        'v4 完整备份已导出，包含本机餐次照片';
+    } catch (error) {
+      this.noticeText = error instanceof Error ? `v4 备份未完成：${error.message}；本机餐次与状态未改变，所选目标文件可能不完整，请重新导出后再恢复` :
+        'v4 备份未完成；本机餐次与状态未改变，所选目标文件可能不完整，请重新导出后再恢复';
     }
     this.fileBusy = false; this.validatePreviews();
     if (this.restoreSheet) { this.restoreNotice = this.noticeText; }
@@ -1026,7 +1045,7 @@ struct Settings {
     try {
       const preview = await chooseJournal(this.appContext);
       if (!preview) { this.noticeText = '已取消选择，现有本机资料保持不变'; return; }
-      if (this.activeSection !== 'backup') { return; }
+      if (this.activeSection !== 'backup') { discardJournalRestoreMedia(this.appContext, preview); return; }
       const comparison = restoreComparison(preview);
       this.restoreStale = false;
       this.restoreSummary = comparison.summary; this.restoreRows = comparison.rows;
@@ -1038,6 +1057,7 @@ struct Settings {
   }
 
   private clearRestore(): void {
+    discardJournalRestoreMedia(this.appContext, this.pendingJournal);
     this.restoreStale = false; this.restoreRefreshBusy = false; this.restoreSheet = false; this.pendingJournal = undefined;
     this.restoreSummary = ''; this.restoreRows = []; this.restoreSourceVersion = 3; this.restoreNotice = ''; this.restoreChecked = false;
   }
@@ -1089,7 +1109,8 @@ struct Settings {
             this.sleepGoal = localData(freshPreview).sleepGoalMinutes ?? 480;
             this.workoutGoal = localData(freshPreview).workoutGoalMinutes ?? 30;
             this.goalsBase = this.goalSnapshot(freshPreview);
-            this.clearRestore(); this.noticeText = '已恢复备份';
+            const unavailable = comparison.photosUnavailable;
+            this.clearRestore(); this.noticeText = unavailable ? `已恢复餐次和状态；${unavailable} 张照片附件不可用，可在餐次中重新选择` : '已恢复备份';
             if (this.appContext) { reconcileReminders(this.appContext).catch((): void => { this.noticeText = '已恢复，请重新核对系统提醒'; }); }
           } catch (error) {
             try { this.restoreStale = !restorePreviewIsCurrent(this.folderPath, selected); } catch { this.restoreStale = true; }
@@ -2082,9 +2103,11 @@ struct Settings {
 
   @Builder
   backupPage() {
-    Text('完整备份可恢复本机；分类迁移只合并所选生活类别。').fontSize(14).lineHeight(24).fontColor($r('app.color.v4_muted')).margin({ top: 8, bottom: 12 })
-    this.cardRow('导出备份文件', '贪狼化忌备份.json · 包含本机记录、菜谱和目标', (): void => { this.exportBackup(); })
-    this.cardRow('从备份恢复', '选择 JSON 文件，核对摘要并确认整体替换', (): void => { this.selectBackup(); })
+    Text('本机资料可导出为兼容 JSON 或带餐次照片的 v4 单文件备份；恢复前会核对缺失附件。分类迁移只包含生活类别，不含餐次照片。')
+      .fontSize(14).lineHeight(24).fontColor($r('app.color.v4_muted')).margin({ top: 8, bottom: 12 })
+    this.cardRow('导出 JSON 备份', '兼容旧版本 · 包含本机记录与目标 · 不含餐次照片', (): void => { this.exportBackup(); })
+    this.cardRow('导出 v4 媒体备份', '单个 JSON 文件 · manifest 与餐次照片 · 附件合计最多 64 MiB · 缺图会标注', (): void => { this.exportMediaBackup(); })
+    this.cardRow('从备份恢复', '选择旧 v1–v3 JSON 或 v4 文件，核对摘要并确认整体替换', (): void => { this.selectBackup(); })
     this.cardRow('迁移到另一台设备', '按类别导出与预览合并 life-v1.json', (): void => {
       this.transferReturnSection = 'backup'; this.openSection('transfer'); this.pendingTransfer = undefined; this.transferPreview = undefined;
     })

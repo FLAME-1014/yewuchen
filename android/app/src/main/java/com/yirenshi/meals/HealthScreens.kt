@@ -157,7 +157,7 @@ internal fun HealthStats(
     }
     val days = rangeDays.filter { it <= safeToday }
     val entries = viewModel.healthEntries.value.filter { it.day in rangeDays }
-    val meals = viewModel.life.value.meals.filter { it.day in rangeDays }
+    val meals = selfCookedMeals(viewModel.life.value.meals).filter { it.day in rangeDays }
     val waterEntries = entries.filter { it.kind == HealthKind.WATER }
     val sportEntries = entries.filter { it.kind == HealthKind.WORKOUT }
     val sleepEntries = entries.filter { it.kind == HealthKind.SLEEP }
@@ -181,7 +181,7 @@ internal fun HealthStats(
         "water" -> viewModel.healthEntries.value.filter { it.day == day && it.kind == HealthKind.WATER }.sumOf { it.amount }
         "sleep" -> viewModel.healthEntries.value.firstOrNull { it.day == day && it.kind == HealthKind.SLEEP }?.amount ?: 0
         "sport" -> viewModel.healthEntries.value.filter { it.day == day && it.kind == HealthKind.WORKOUT }.sumOf { it.amount }
-        else -> viewModel.life.value.meals.count { it.day == day }
+        else -> meals.count { it.day == day }
     }
 
     LazyColumn(
@@ -227,7 +227,7 @@ internal fun HealthStats(
                                 "water" -> "有饮水记录的日期 · ${recordedDays} 天 · 共 ${waterTotal} mL"
                                 "sleep" -> "按有记录夜晚计算平均 · ${sleepEntries.size} 晚"
                                 "sport" -> "运动记录 ${sportEntries.size} 条 · 共 ${sportTotal} 分钟"
-                                else -> "完成自炊 ${meals.size} 餐 · ${recordedDays} 个记录日"
+                                else -> "完成自炊 ${meals.size} 餐 · ${recordedDays} 个做菜日 · 连续自炊 ${cookingStreak(viewModel.life.value.meals, minOf(safeToday, rangeDays.last()))} 天"
                             }, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (period == "week") {
@@ -306,7 +306,7 @@ internal fun HealthStats(
                                 Text(
                                     if (dayEntries.isEmpty() && viewModel.life.value.meals.none { it.day == day }) "这一天没有健康记录"
                                     else listOfNotNull(
-                                        viewModel.life.value.meals.filter { it.day == day }.takeIf { it.isNotEmpty() }?.let { "自炊 ${it.size} 餐" },
+                                        viewModel.life.value.meals.filter { it.day == day }.takeIf { it.isNotEmpty() }?.let { rows -> "用餐 ${rows.size} 餐 · 自炊 ${rows.count { it.selfCooked }} 餐" },
                                         "饮水 ${dayWater} mL",
                                         "运动 $dayWorkout 分钟",
                                         "睡眠 ${daySleep?.let { formatMinutes(it.amount) } ?: "无记录"}",
@@ -315,8 +315,8 @@ internal fun HealthStats(
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                                 viewModel.life.value.meals.filter { it.day == day }.forEach { meal ->
-                                    Text(meal.dishes.joinToString("、"), style = MaterialTheme.typography.bodySmall)
-                                    Text(meal.reviewSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("${meal.mealLabel} · ${meal.mealTitle}", style = MaterialTheme.typography.bodySmall)
+                                    if (meal.selfCooked) Text(meal.reviewSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                             TextAction("查看", { onHistory(day) })
@@ -324,10 +324,10 @@ internal fun HealthStats(
                         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
-                if (entries.isEmpty() && meals.isEmpty()) {
+                if (entries.isEmpty() && viewModel.life.value.meals.none { it.day in rangeDays }) {
                     item {
                         Text(
-                            "这个时间段还没有记录。喝水、睡眠、运动与自炊数据会保存在这台设备上。",
+                            "这个时间段还没有记录。喝水、睡眠、运动与餐食数据会保存在这台设备上。",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 4.dp),
                         )
@@ -514,12 +514,7 @@ private fun HealthDayScreen(
         }
         if (!viewModel.loadingHealth.value && viewModel.healthError.value == null) {
             if (validDay) item {
-                viewModel.life.value.meals.filter { it.day == day }.forEach { meal ->
-                    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("自炊 · ${meal.dishes.joinToString("、")}")
-                        Text(meal.reviewSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+                QuickMealsSection(viewModel, day)
                 plannerAgenda(viewModel.life.value, day).forEach { item ->
                     Text("${when (item.status) { "done" -> "已完成"; "skipped" -> "已跳过"; else -> "待办" }} · ${item.title}")
                 }

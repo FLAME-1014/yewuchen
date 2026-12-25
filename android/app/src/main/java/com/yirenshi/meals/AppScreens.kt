@@ -546,13 +546,13 @@ private fun MainNavigation(
                 )
                 AppPage.COOKED -> {
                     val meal = viewModel.completedMealId.value?.let { id -> viewModel.life.value.meals.firstOrNull { it.id == id } }
-                    MealCompletionScreen(meal, catalog, onSaveReview = viewModel::saveMealReview) { viewModel.page.value = AppPage.TODAY }
+                    MealCompletionScreen(meal, catalog, viewModel, onSaveReview = viewModel::saveMealReview) { viewModel.page.value = AppPage.TODAY }
                 }
                 AppPage.STATS -> stats()
                 else -> TodayScreen(
                     todayListState,
                     catalog, basket, privateRecipes, kitchen,
-                    today = today, cookedMeals = viewModel.life.value.meals,
+                    today = today, mealRecords = { if (!viewModel.loadingHealth.value && viewModel.healthError.value == null) QuickMealsSection(viewModel, today) },
                     onSettings = onSettings, onRecipes = { setPage(AppPage.RECIPES) },
                     onShopping = { setPage(AppPage.SHOPPING) }, onHistory = { setPage(AppPage.STATS) },
                     onToggleBought = onToggleBought,

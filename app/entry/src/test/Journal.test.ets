@@ -22,6 +22,18 @@ export default function journalTests() {
       expect(restored.favorites[0]).assertEqual('tomato-egg');
       expect(restored.entries[0].amount).assertEqual(250);
     });
+    it('keepsVersionOneAndTwoBackupsReadable', 0, () => {
+      const v1 = readJournal(JSON.stringify({ version: 1, entries: [], meals: [], favorites: [] }));
+      expect(v1.version).assertEqual(3);
+      expect(v1.plans.length).assertEqual(0);
+      expect(v1.local!.cooking.length).assertEqual(0);
+      expect(v1.life!.states.length).assertEqual(0);
+      const v2 = readJournal(JSON.stringify({ version: 2, entries: [], meals: [], favorites: [], plans: [] }));
+      expect(v2.version).assertEqual(3);
+      expect(v2.plans.length).assertEqual(0);
+      expect(v2.local!.cooking.length).assertEqual(0);
+      expect(v2.life!.states.length).assertEqual(0);
+    });
     it('invalidBackupLeavesOriginalStateIntact',0,() => {
       let original: Journal = newJournal(); original.favorites=['tomato-egg'];
       for (const text of ['{broken', '{"version":2}', '{"version":1,"entries":[],"meals":[{}],"favorites":[]}']) {

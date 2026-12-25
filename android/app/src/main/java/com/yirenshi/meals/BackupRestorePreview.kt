@@ -15,6 +15,9 @@ internal data class BackupRestorePreview(
 ) {
     fun invalidate() = copy(stale = true, acknowledged = false, error = null)
 
+    fun afterLiveSnapshot(live: HealthData, reminderStateSnapshot: String?): BackupRestorePreview =
+        if (current != live || reminderStateSnapshot?.let { reminders != it } == true) invalidate() else this
+
     fun checkedData(live: HealthData, revision: String?): HealthData {
         check(acknowledged && !stale && current == live && journalRevision == revision) { RESTORE_CONFLICT }
         return HealthData(backup.goals, backup.entries ?: current.entries, backup.life ?: current.life)

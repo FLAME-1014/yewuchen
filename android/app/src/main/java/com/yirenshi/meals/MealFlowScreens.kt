@@ -161,7 +161,7 @@ internal fun CookingScreen(
 @Composable
 internal fun MealCompletionScreen(
     meal: CookedMeal?, catalog: RecipeCatalog?,
-    onSaveReview: suspend (CookedMeal, String, Int?) -> Boolean, onToday: () -> Unit,
+    vm: MealsViewModel, onSaveReview: suspend (CookedMeal, String, Int?) -> Boolean, onToday: () -> Unit,
 ) {
     if (meal == null) {
         Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -176,6 +176,7 @@ internal fun MealCompletionScreen(
     var rating by rememberSaveable(meal.id, meal.rating) { mutableStateOf(meal.rating) }
     var saving by remember(meal.id) { mutableStateOf(false) }
     var saveError by remember(meal.id) { mutableStateOf<String?>(null) }
+    var photoSelection by remember(meal.id) { mutableStateOf(MealPhotoFormSelection()) }
     val scope = rememberCoroutineScope()
     val parsedMinutes = runCatching { mealReviewMinutes(minutes) }
     val changed = parsedMinutes.getOrNull() != meal.actualMinutes || rating != meal.rating
@@ -187,6 +188,12 @@ internal fun MealCompletionScreen(
             item { Text(meal.day + " · 自炊已记录", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(meal.dishes, key = { "cooked-" + it }) { dish -> Text(dish, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium) }
             item { Text("完成 " + meal.dishes.size + " 道菜，本餐记录 1 次。", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { MealPhotoControls(vm, meal.photoId.takeUnless { photoSelection.remove }, meal.photoMime.takeUnless { photoSelection.remove },
+                meal.photoUnavailable && !photoSelection.remove && photoSelection.draft == null, photoSelection.draft,
+                enabled = !saving, selectionFailure = photoSelection.failure,
+                onDraft = { photoSelection = photoSelection.selected(it) },
+                onFailure = { photoSelection = photoSelection.failed(it) },
+                onRemove = { photoSelection = photoSelection.removed() }) }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -216,17 +223,21 @@ internal fun MealCompletionScreen(
                     TextAction(if (rating == null) "不评分 · 未记录" else "不评分", { rating = null; saveError = null }, enabled = !saving)
                     saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     PrimaryAction(
-                        if (saving) "正在保存…" else "保存回顾",
+                        if (saving) "正在保存…" else if (changed) "保存回顾" else "保存照片或回顾",
                         onClick = {
                             saving = true
                             saveError = null
                             scope.launch {
                                 try {
-                                    if (!onSaveReview(meal, minutes, rating)) saveError = "回顾未保存，请检查本机存储后重试"
+                                    if (photoSelection.draft != null || photoSelection.remove) {
+                                        if (!vm.saveCookedMealPhoto(meal, photoSelection.draft, photoSelection.remove)) saveError = "照片未保存；回顾仍可继续，餐次记录已保留"
+                                    }
+                                    val current = vm.life.value.meals.firstOrNull { it.id == meal.id } ?: meal
+                                    if (changed && !onSaveReview(current, minutes, rating)) saveError = "回顾未保存，请检查本机存储后重试"
                                 } finally { saving = false }
                             }
                         },
-                        enabled = !saving && parsedMinutes.isSuccess && changed,
+                        enabled = !saving && parsedMinutes.isSuccess && (changed || photoSelection.draft != null || photoSelection.remove),
                     )
                 }
             }

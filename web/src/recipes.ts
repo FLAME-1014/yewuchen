@@ -76,6 +76,24 @@ export interface PublicRecipeFilters {
   ingredients?: string[]
 }
 export interface RecipeMatch { recipe: PublicRecipe; matched: string[]; missing: string[]; ready: boolean }
+export interface PublicRecipeCardContent { title: string; metadata: string; ingredientPreview: string }
+
+export function publicRecipeMeta(recipe: PublicRecipe): string {
+  const difficulty = recipe.difficulty === 'easy' ? '简单' : recipe.difficulty === 'medium' ? '适中' : '较难'
+  return `${difficulty} · ${recipe.timeMinutes} 分钟 · ${recipe.servings} 人份`
+}
+
+export function publicRecipeCardContent(
+  recipe: PublicRecipe, match: RecipeMatch | undefined, hasPantryIngredients: boolean,
+): PublicRecipeCardContent {
+  return {
+    title: recipe.name,
+    metadata: publicRecipeMeta(recipe),
+    ingredientPreview: hasPantryIngredients
+      ? `${match?.ready ? '食材已齐' : `还缺 ${match?.missing.join('、') || '—'}`} · 已有 ${match?.matched.join('、') || '—'}`
+      : recipe.ingredients.map((item) => item.name).join('、'),
+  }
+}
 
 export const maxServings = 12
 

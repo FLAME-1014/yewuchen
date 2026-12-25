@@ -57,20 +57,18 @@ export function emptyShoppingState(): ShoppingState {
 }
 
 export function loadShoppingState(owner: string): ShoppingState {
+  return readStoredShoppingState(owner) ?? emptyShoppingState()
+}
+
+export function readStoredShoppingState(owner: string): ShoppingState | null {
   try {
     const stored = localStorage.getItem(`${storageKey}:${encodeURIComponent(owner)}`)
-    if (!stored) return emptyShoppingState()
+    if (stored === null) return emptyShoppingState()
     const envelope: unknown = JSON.parse(stored)
-    if (!isRecord(envelope) || envelope.owner !== owner) return emptyShoppingState()
-    const parsed = parseShoppingStateSnapshot(envelope.state)
-    if (!parsed) return emptyShoppingState()
-    const validKeys = new Set(parsed.items.map(itemKey))
-    return {
-      ...parsed,
-      boughtKeys: parsed.boughtKeys.filter((key) => validKeys.has(key)),
-    }
+    if (!isRecord(envelope) || envelope.owner !== owner) return null
+    return parseShoppingStateSnapshot(envelope.state)
   } catch {
-    return emptyShoppingState()
+    return null
   }
 }
 

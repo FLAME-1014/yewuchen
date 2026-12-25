@@ -60,7 +60,9 @@ export function mergeJournal(base: Journal, edited: Journal, latest: Journal): J
     const local = localData(result);
     const prior = localData(base);
     local.recipes = mergeRows(prior.recipes, edited.local.recipes, local.recipes);
-    local.cooking = mergeRows(prior.cooking, edited.local.cooking, local.cooking);
+    // A quick-meal undo inserts at its original index; mergeRows appends additions.
+    local.cooking = equalRecord(prior.cooking, local.cooking) ? edited.local.cooking.slice() :
+      mergeRows(prior.cooking, edited.local.cooking, local.cooking);
     if (prior.waterGoalMl !== edited.local.waterGoalMl) {
       if (local.waterGoalMl !== prior.waterGoalMl && local.waterGoalMl !== edited.local.waterGoalMl) {
         throw new Error('饮水目标已更新，请重新打开后保存');

@@ -33,23 +33,46 @@ import type {
   RecipeWriteInput,
 } from './api'
 import { getApiBaseUrl, saveApiBaseUrl } from './api-config'
-import { catalogNoticeState } from './catalog-notice'
+import { catalogEmptyState, catalogNoticeState } from './catalog-notice'
 import {
+  clearMealPhotoUnavailable,
   createLocalBackup,
+  defaultLocalData,
+  deleteQuickMeal,
   deleteHealthEntry,
+  isQuickMeal,
   loadLocalData,
   localBackupSummary,
   parseLocalBackup,
+  quickMealDaySnapshot,
+  readStoredLocalData,
   resetGoals,
   saveCookedMeal,
   saveHealthEntry,
+  saveQuickMealWithState,
   saveLocalData,
+  selfCookedMealCount,
+  undoQuickMealDeletion,
 } from './local-data'
 import type { CookedMeal, CookedMealSlot, DailyGoals, HealthEntry, HealthEntryDraft, LocalAppData, LocalBackup } from './local-data'
+import {
+  browserMealMediaStore,
+  commitStoredMealPhoto,
+  commitStagedMealMediaRestore,
+  createMealMediaBackup,
+  mealPhotoPreviewUrl,
+  persistMealPhotoSelection,
+  readVerifiedMealPhoto,
+  removeUnreferencedMealPhotos,
+  stageMealMediaRestore,
+} from './meal-media'
+import type { MealMediaRecord, MealMediaStore, MealPhotoReference } from './meal-media'
 import {
   createLocalShoppingList,
   createShoppingList,
   filterPublicRecipes,
+  publicRecipeCardContent,
+  publicRecipeMeta,
   maxServings,
   privateShoppingBlock,
   readCatalog,
@@ -61,6 +84,7 @@ import type { PublicCatalog, PublicRecipe, RecipeSummary, Selection, ShoppingIng
 import {
   loadShoppingState,
   pendingListText,
+  readStoredShoppingState,
   retainedBoughtKeys,
   saveShoppingState,
   shoppingItemKey,
@@ -110,6 +134,170 @@ const themeMeta = required<HTMLMetaElement>('meta[name="theme-color"]')
 const toastNode = required<HTMLElement>('#toast')
 
 let localData = loadLocalData()
+let quickMealDay = ''
+let quickMealEditingId: string | null = null
+let quickMealOpenSnapshot = ''
+let quickMealDraftDirty = false
+let quickMealUndo: { meal: CookedMeal; snapshot: string; timer: number } | null = null
+let quickMealPhoto: (MealPhotoReference & { photoUnavailable?: boolean }) | null = null
+let quickMealOriginalPhotoId: string | null = null
+let cookMealPhoto: MealPhotoReference | null = null
+const mealPhotoPreviewUrls = new Map<string, string>()
+const mealPhotoPreviewRevisions = new Map<string, number>()
+const mealPhotoSelectionRevisions = new Map<string, number>()
+let restorePending = false
+
+function mealPhotoStatus(prefix: string): HTMLElement {
+  return required<HTMLElement>(`#${prefix}-photo-status`)
+}
+
+function clearMealPhotoPreview(prefix: string): void {
+  const url = mealPhotoPreviewUrls.get(prefix)
+  if (url) URL.revokeObjectURL(url)
+  mealPhotoPreviewUrls.delete(prefix)
+  required<HTMLElement>('#' + prefix + '-photo-preview').replaceChildren()
+}
+
+function showMealPhotoPreview(prefix: string, record: MealMediaRecord | undefined, status = '', hasReference = Boolean(record)): void {
+  clearMealPhotoPreview(prefix)
+  const preview = required<HTMLElement>('#' + prefix + '-photo-preview')
+  const remove = required<HTMLButtonElement>(`#${prefix}-photo-remove`)
+  remove.hidden = !hasReference
+  mealPhotoStatus(prefix).textContent = status
+  if (!record) return
+  try {
+    const url = mealPhotoPreviewUrl(record)
+    mealPhotoPreviewUrls.set(prefix, url)
+    const image = node('img', 'meal-photo-preview') as HTMLImageElement
+    image.alt = '餐次照片预览'
+    image.src = url
+    preview.append(image)
+  } catch {
+    mealPhotoStatus(prefix).textContent = '无法预览照片；餐次内容仍可保存，请重新选择照片或无照片保存。'
+  }
+}
+
+async function loadMealPhotoPreview(prefix: string, reference: typeof quickMealPhoto): Promise<void> {
+  const revision = (mealPhotoPreviewRevisions.get(prefix) ?? 0) + 1
+  mealPhotoPreviewRevisions.set(prefix, revision)
+  if (!reference) {
+    showMealPhotoPreview(prefix, undefined, '', false)
+    return
+  }
+  if (reference.photoUnavailable) {
+    showMealPhotoPreview(prefix, undefined, '附件不可用。可重试读取、重新选择，或重新导出含照片备份。', true)
+    return
+  }
+  showMealPhotoPreview(prefix, undefined, '正在读取本机照片…', true)
+  try {
+    const record = await readVerifiedMealPhoto(browserMealMediaStore, reference.photoId, reference.photoMime)
+    if (mealPhotoPreviewRevisions.get(prefix) !== revision) return
+    showMealPhotoPreview(prefix, record, record ? '' : '附件不可用。可重新选择，或重新导出含照片备份。', true)
+  } catch {
+    if (mealPhotoPreviewRevisions.get(prefix) === revision) showMealPhotoPreview(prefix, undefined, '无法读取本机照片。可重新选择，或重新导出含照片备份。', true)
+  }
+}
+
+async function cleanupMealPhotos(ids: string[], leaving = false): Promise<void> {
+  const pending = quickMealUndo?.meal.photoId
+  const candidates = ids.filter(id => id !== pending &&
+    (leaving || (id !== quickMealPhoto?.photoId && id !== cookMealPhoto?.photoId)))
+  if (!candidates.length) return
+  // Another tab may have attached or restored the same photo since this page last loaded.
+  const latest = readStoredLocalData()
+  if (latest) await removeUnreferencedMealPhotos(browserMealMediaStore, latest.cookedMeals, candidates)
+}
+
+// A commit rollback can also release staged photos. Apply the same live-reference check.
+const mealCommitStore: MealMediaStore = {
+  get: id => browserMealMediaStore.get(id),
+  getAll: () => browserMealMediaStore.getAll(),
+  putMany: records => browserMealMediaStore.putMany(records),
+  deleteMany: cleanupMealPhotos,
+}
+
+function queueMealPhotoCleanup(photoIds: Array<string | undefined>, leaving = false): void {
+  const ids = photoIds.filter((photoId): photoId is string => Boolean(photoId))
+  if (!ids.length) return
+  // Finish replacing the undo slot or draft before deciding which references are still live.
+  queueMicrotask(() => {
+    void cleanupMealPhotos(ids, leaving).catch(() => {})
+  })
+}
+
+function bindMealPhotoPicker(prefix: string, onSelected: (record: MealMediaRecord) => void): void {
+  required<HTMLButtonElement>(`#${prefix}-photo-pick`).addEventListener('click', () => required<HTMLInputElement>(`#${prefix}-photo-file`).click())
+  required<HTMLInputElement>(`#${prefix}-photo-file`).addEventListener('change', async (event) => {
+    const input = event.currentTarget as HTMLInputElement
+    const file = input.files?.[0]
+    if (!file) {
+      await persistMealPhotoSelection(browserMealMediaStore, file)
+      return
+    }
+    const revision = (mealPhotoSelectionRevisions.get(prefix) ?? 0) + 1
+    mealPhotoSelectionRevisions.set(prefix, revision)
+    if (prefix === 'quick-meal') quickMealDraftDirty = true
+    const form = input.closest('form')
+    const submitButtons = Array.from(form?.querySelectorAll<HTMLButtonElement>('button[type="submit"]') ?? [])
+    const submitStates = submitButtons.map((button) => button.disabled)
+    submitButtons.forEach((button) => { button.disabled = true })
+    const pickerButton = required<HTMLButtonElement>('#' + prefix + '-photo-pick')
+    const removeButton = required<HTMLButtonElement>('#' + prefix + '-photo-remove')
+    pickerButton.disabled = true
+    removeButton.disabled = true
+    const status = mealPhotoStatus(prefix)
+    status.textContent = '正在保存照片到本机…'
+    try {
+      const record = await persistMealPhotoSelection(browserMealMediaStore, file)
+      if (!record) return
+      if (mealPhotoSelectionRevisions.get(prefix) !== revision) {
+        queueMealPhotoCleanup([record.photoId])
+        return
+      }
+      onSelected(record)
+      showMealPhotoPreview(prefix, record, '照片已保存到本机；提交餐次后会一起保存引用。', true)
+    } catch (error) {
+      status.textContent = errorMessage(error)
+    } finally {
+      input.value = ''
+      submitButtons.forEach((button, index) => { button.disabled = submitStates[index] ?? false })
+      pickerButton.disabled = false
+      removeButton.disabled = false
+    }
+  })
+}
+
+function createMealPhotoView(meal: CookedMeal): HTMLElement | null {
+  if (!meal.photoId || !meal.photoMime) return null
+  const view = node('div', 'meal-photo-view')
+  const image = node('img', 'meal-log-photo') as HTMLImageElement
+  image.alt = `${mealSlotLabel(meal.mealSlot)}餐次照片`
+  image.hidden = true
+  const message = node('span', 'meal-photo-unavailable')
+  const retry = node('button', 'text-button', '重试读取')
+  retry.type = 'button'
+  retry.dataset.retryMealPhoto = meal.id
+  retry.hidden = true
+  view.append(image, message, retry)
+  const showUnavailable = () => {
+    image.hidden = true
+    message.textContent = '附件不可用，可重试读取或重新导出含照片备份。'
+    retry.hidden = false
+  }
+  if (meal.photoUnavailable) showUnavailable()
+  else void readVerifiedMealPhoto(browserMealMediaStore, meal.photoId, meal.photoMime).then((record) => {
+    if (!view.isConnected) return
+    if (!record) { showUnavailable(); return }
+    const url = mealPhotoPreviewUrl(record)
+    image.onload = () => URL.revokeObjectURL(url)
+    image.onerror = () => URL.revokeObjectURL(url)
+    image.src = url
+    image.hidden = false
+    message.textContent = ''
+    retry.hidden = true
+  }).catch(showUnavailable)
+  return view
+}
 function currentShoppingOwner(): string {
   const session = currentSession()
   return session ? `${getApiBaseUrl()}|${session.user.username}` : 'anonymous'
@@ -258,8 +446,10 @@ function loadCatalogPhoto(recipe: PublicRecipe): Promise<string | null> {
   return request
 }
 
-function settingsSnapshot(): string {
-  return JSON.stringify({ localData, shoppingOwner, shoppingState })
+type RestoreData = { shoppingOwner: string; localData: LocalAppData; shoppingState: ShoppingState }
+
+function settingsSnapshot(current: RestoreData = { shoppingOwner, localData, shoppingState }): string {
+  return JSON.stringify(current)
 }
 
 function clearRestorePreview(close = true): void {
@@ -847,6 +1037,7 @@ function renderHealthToday(day = selectedTodayDay): void {
   required<HTMLElement>('#health-date').textContent = formatDay(day)
   required<HTMLElement>('#today-date').textContent = formatDay(todayKey())
   required<HTMLButtonElement>('[data-quick-water]').disabled = day !== todayKey()
+  required<HTMLButtonElement>('#quick-meal-open').disabled = day !== todayKey()
   if (day !== todayKey()) required<HTMLButtonElement>('[data-quick-water]').setAttribute('aria-description', '请先切回今天，再记录饮水。')
   else required<HTMLButtonElement>('[data-quick-water]').removeAttribute('aria-description')
   const totals = {
@@ -933,6 +1124,256 @@ function cookedMealReview(meal: CookedMeal): string {
   ].join(' · ')
 }
 
+function defaultQuickMealSlot(): CookedMealSlot {
+  const hour = new Date().getHours()
+  return hour < 11 ? 'breakfast' : hour < 16 ? 'lunch' : 'dinner'
+}
+
+function quickMealPhotoDraft(meal?: CookedMeal): typeof quickMealPhoto {
+  if (!meal?.photoId || !meal.photoMime) return null
+  return { photoId: meal.photoId, photoMime: meal.photoMime as MealPhotoReference['photoMime'], photoUnavailable: meal.photoUnavailable }
+}
+
+function openQuickMealForm(meal?: CookedMeal): void {
+  const form = required<HTMLFormElement>('#quick-meal-form')
+  if (!form.hidden && quickMealDraftDirty && !window.confirm('放弃当前未保存的补记内容并打开另一条吗？')) return
+  mealPhotoSelectionRevisions.set('quick-meal', (mealPhotoSelectionRevisions.get('quick-meal') ?? 0) + 1)
+  queueMealPhotoCleanup([quickMealPhoto?.photoId !== quickMealOriginalPhotoId ? quickMealPhoto?.photoId : undefined])
+
+  const data = loadLocalData()
+  quickMealDay = meal?.day ?? selectedTodayDay
+  selectedTodayDay = quickMealDay
+  const slot = meal?.mealSlot ?? defaultQuickMealSlot()
+  const found = meal ?? data.cookedMeals.find((item) => item.day === quickMealDay && item.mealSlot === slot && isQuickMeal(item))
+  const editable = found && isQuickMeal(found) ? found : undefined
+  const slotInput = required<HTMLSelectElement>('#quick-meal-slot')
+  const nameInput = required<HTMLInputElement>('#quick-meal-name')
+  const state = data.life.states.find((item) => item.day === quickMealDay)
+  required<HTMLElement>('#quick-meal-form-title').textContent = editable ? '编辑快捷补记' : '补记一餐'
+  slotInput.value = slot
+  slotInput.disabled = Boolean(editable)
+  nameInput.value = editable?.manualMealName ?? ''
+  required<HTMLSelectElement>('#quick-meal-mood').value = state?.mood === null || state?.mood === undefined ? '' : String(state.mood)
+  required<HTMLSelectElement>('#quick-meal-energy').value = state?.energy === null || state?.energy === undefined ? '' : String(state.energy)
+  required<HTMLTextAreaElement>('#quick-meal-note').value = state?.note ?? ''
+  required<HTMLElement>('#quick-meal-status').textContent = found && !editable
+    ? `这个餐次已有${isQuickMeal(found) ? '补记' : '自炊或历史'}记录；保存不会覆盖已有内容。` : ''
+  quickMealEditingId = editable?.id ?? null
+  quickMealPhoto = quickMealPhotoDraft(editable)
+  quickMealOriginalPhotoId = quickMealPhoto?.photoId ?? null
+  quickMealOpenSnapshot = quickMealDaySnapshot(data, quickMealDay)
+  quickMealDraftDirty = false
+  form.hidden = false
+  void loadMealPhotoPreview('quick-meal', quickMealPhoto)
+  renderHealthToday(quickMealDay)
+  lifeUI.refresh(quickMealDay)
+  nameInput.focus()
+}
+
+function resetQuickMealForm(): void {
+  mealPhotoSelectionRevisions.set('quick-meal', (mealPhotoSelectionRevisions.get('quick-meal') ?? 0) + 1)
+  queueMealPhotoCleanup([quickMealPhoto?.photoId !== quickMealOriginalPhotoId ? quickMealPhoto?.photoId : undefined])
+  quickMealPhoto = null
+  quickMealOriginalPhotoId = null
+  showMealPhotoPreview('quick-meal', undefined)
+  required<HTMLFormElement>('#quick-meal-form').hidden = true
+  required<HTMLSelectElement>('#quick-meal-slot').disabled = false
+  required<HTMLElement>('#quick-meal-status').textContent = ''
+  quickMealEditingId = null
+  quickMealOpenSnapshot = ''
+  quickMealDraftDirty = false
+}
+
+function refreshAfterQuickMealChange(day: string): void {
+  selectedTodayDay = day
+  renderHealthToday(day)
+  lifeUI.refresh(day)
+  renderHealthStats()
+  renderTodaySummary()
+}
+
+function hideQuickMealUndo(): void {
+  const pending = quickMealUndo
+  if (pending) {
+    window.clearTimeout(pending.timer)
+    queueMealPhotoCleanup([pending.meal.photoId])
+  }
+  quickMealUndo = null
+  const undo = required<HTMLElement>('#quick-meal-undo')
+  undo.hidden = true
+  undo.replaceChildren()
+}
+
+function restoreQuickMeal(): void {
+  const pending = quickMealUndo
+  if (!pending) return
+  const previous = localData
+  try {
+    const current = loadLocalData()
+    const restored = undoQuickMealDeletion(current, pending.meal, pending.snapshot)
+    saveLocalData(restored)
+    localData = restored
+    hideQuickMealUndo()
+    required<HTMLElement>('#quick-meal-feedback').textContent = ''
+    refreshAfterQuickMealChange(pending.meal.day)
+    toast(`${mealSlotLabel(pending.meal.mealSlot)}补记已撤销删除。`)
+  } catch (error) {
+    localData = previous
+    required<HTMLElement>('#quick-meal-feedback').textContent = errorMessage(error)
+  }
+}
+
+function deleteQuickMealRecord(id: string): void {
+  if (quickMealEditingId === id && quickMealDraftDirty && !window.confirm('当前补记有未保存修改，删除前放弃这些修改吗？')) return
+  const visibleMeal = localData.cookedMeals.find((meal) => meal.id === id)
+  if (!visibleMeal || !isQuickMeal(visibleMeal)) return
+  if (!window.confirm(`确认删除${mealSlotLabel(visibleMeal.mealSlot)}补记“${visibleMeal.manualMealName}”吗？删除后 8 秒内可撤销。`)) return
+  const previous = localData
+  try {
+    const current = loadLocalData()
+    const removed = deleteQuickMeal(current, id)
+    saveLocalData(removed.data)
+    localData = removed.data
+    required<HTMLElement>('#quick-meal-feedback').textContent = ''
+    hideQuickMealUndo()
+    const undo = required<HTMLElement>('#quick-meal-undo')
+    const action = node('button', 'text-button', '撤销删除')
+    action.type = 'button'
+    action.dataset.undoQuickMeal = 'true'
+    undo.replaceChildren(node('span', '', `${mealSlotLabel(removed.meal.mealSlot)}补记已删除。`), action)
+    undo.hidden = false
+    const snapshot = JSON.stringify(removed.data)
+    const timer = window.setTimeout(hideQuickMealUndo, 8000)
+    quickMealUndo = { meal: removed.meal, snapshot, timer }
+    if (quickMealEditingId === id) resetQuickMealForm()
+    refreshAfterQuickMealChange(removed.meal.day)
+  } catch (error) {
+    localData = previous
+    required<HTMLElement>('#quick-meal-feedback').textContent = errorMessage(error)
+  }
+}
+
+required<HTMLButtonElement>('#quick-meal-open').addEventListener('click', () => openQuickMealForm())
+bindMealPhotoPicker('quick-meal', (record) => {
+  queueMealPhotoCleanup([quickMealPhoto?.photoId !== quickMealOriginalPhotoId ? quickMealPhoto?.photoId : undefined])
+  quickMealPhoto = { photoId: record.photoId, photoMime: record.photoMime }
+  quickMealDraftDirty = true
+})
+required<HTMLButtonElement>('#quick-meal-photo-remove').addEventListener('click', () => {
+  mealPhotoSelectionRevisions.set('quick-meal', (mealPhotoSelectionRevisions.get('quick-meal') ?? 0) + 1)
+  queueMealPhotoCleanup([quickMealPhoto?.photoId !== quickMealOriginalPhotoId ? quickMealPhoto?.photoId : undefined])
+  quickMealPhoto = null
+  quickMealDraftDirty = true
+  showMealPhotoPreview('quick-meal', undefined, quickMealOriginalPhotoId ? '保存后会移除这张照片；取消表单会保留原照片。' : '', false)
+})
+bindMealPhotoPicker('cook-meal', (record) => {
+  queueMealPhotoCleanup([cookMealPhoto?.photoId])
+  cookMealPhoto = { photoId: record.photoId, photoMime: record.photoMime }
+})
+required<HTMLButtonElement>('#cook-meal-photo-remove').addEventListener('click', () => {
+  mealPhotoSelectionRevisions.set('cook-meal', (mealPhotoSelectionRevisions.get('cook-meal') ?? 0) + 1)
+  queueMealPhotoCleanup([cookMealPhoto?.photoId])
+  cookMealPhoto = null
+  showMealPhotoPreview('cook-meal', undefined, '照片已移除；可以无照片记下这餐。', false)
+})
+required<HTMLButtonElement>('#quick-meal-cancel').addEventListener('click', () => {
+  if (quickMealDraftDirty && !window.confirm('放弃这条未保存的补记吗？')) return
+  resetQuickMealForm()
+  required<HTMLButtonElement>('#quick-meal-open').focus()
+})
+required<HTMLSelectElement>('#quick-meal-slot').addEventListener('change', (event) => {
+  const slot = (event.currentTarget as HTMLSelectElement).value as CookedMealSlot
+  const existing = loadLocalData().cookedMeals.find((meal) => meal.day === quickMealDay && meal.mealSlot === slot)
+  const editable = existing && isQuickMeal(existing) ? existing : undefined
+  quickMealEditingId = editable?.id ?? null
+  required<HTMLSelectElement>('#quick-meal-slot').disabled = Boolean(editable)
+  required<HTMLElement>('#quick-meal-form-title').textContent = editable ? '编辑快捷补记' : '补记一餐'
+  if (!quickMealDraftDirty) {
+    required<HTMLInputElement>('#quick-meal-name').value = editable?.manualMealName ?? ''
+    quickMealPhoto = quickMealPhotoDraft(editable)
+    quickMealOriginalPhotoId = quickMealPhoto?.photoId ?? null
+    void loadMealPhotoPreview('quick-meal', quickMealPhoto)
+  }
+  required<HTMLElement>('#quick-meal-status').textContent = existing && !editable
+    ? '这个餐次已有自炊或历史记录；保存不会覆盖已有内容。'
+    : editable ? '这个餐次已有补记；保存会编辑原记录，不会增加第二条。' : ''
+})
+for (const selector of ['#quick-meal-slot', '#quick-meal-name', '#quick-meal-mood', '#quick-meal-energy', '#quick-meal-note']) {
+  required<HTMLElement>(selector).addEventListener('input', () => { quickMealDraftDirty = true })
+  required<HTMLElement>(selector).addEventListener('change', () => { quickMealDraftDirty = true })
+}
+required<HTMLFormElement>('#quick-meal-form').addEventListener('submit', async (event) => {
+  event.preventDefault()
+  const form = event.currentTarget as HTMLFormElement
+  if (!form.reportValidity()) return
+  const previous = localData
+  const current = loadLocalData()
+  const status = required<HTMLElement>('#quick-meal-status')
+  if (quickMealDaySnapshot(current, quickMealDay) !== quickMealOpenSnapshot) {
+    localData = current
+    renderHealthToday(quickMealDay)
+    lifeUI.refresh(quickMealDay)
+    status.textContent = '当天餐次或状态已变化，输入仍保留；请重新读取当天记录后再保存。'
+    return
+  }
+  const submit = form.querySelector<HTMLButtonElement>('button.primary-button')
+  if (submit?.disabled) return
+  if (submit) submit.disabled = true
+  try {
+    const moodValue = required<HTMLSelectElement>('#quick-meal-mood').value
+    const energyValue = required<HTMLSelectElement>('#quick-meal-energy').value
+    const noteValue = required<HTMLTextAreaElement>('#quick-meal-note').value
+    const next = saveQuickMealWithState(current, {
+      id: quickMealEditingId ?? undefined,
+      day: quickMealDay,
+      mealSlot: required<HTMLSelectElement>('#quick-meal-slot').value as CookedMealSlot,
+      manualMealName: required<HTMLInputElement>('#quick-meal-name').value,
+      ...(quickMealPhoto ? { photoId: quickMealPhoto.photoId, photoMime: quickMealPhoto.photoMime } : {}),
+      ...(!quickMealPhoto && quickMealOriginalPhotoId ? { removePhoto: true } : {}),
+     }, {
+      ...(moodValue ? { mood: Number(moodValue) } : {}),
+      ...(energyValue ? { energy: Number(energyValue) } : {}),
+      ...(noteValue.trim() ? { note: noteValue } : {}),
+    })
+    const photoChanged = quickMealPhoto?.photoId !== quickMealOriginalPhotoId
+    if (quickMealPhoto && !photoChanged) {
+      let unavailable = false
+      try { unavailable = quickMealPhoto.photoUnavailable || !(await readVerifiedMealPhoto(browserMealMediaStore, quickMealPhoto.photoId, quickMealPhoto.photoMime)) }
+      catch { unavailable = true }
+      next.cookedMeals = next.cookedMeals.map((meal) => {
+        if (meal.id !== quickMealEditingId) return meal
+        if (unavailable) return { ...meal, photoUnavailable: true }
+        return clearMealPhotoUnavailable(meal)
+      })
+    }
+    if (quickMealPhoto && photoChanged) await commitStoredMealPhoto(mealCommitStore, quickMealPhoto, () => saveLocalData(next), previous.cookedMeals)
+    else saveLocalData(next)
+    localData = next
+    queueMealPhotoCleanup([quickMealOriginalPhotoId !== quickMealPhoto?.photoId ? quickMealOriginalPhotoId ?? undefined : undefined])
+    const label = mealSlotLabel(required<HTMLSelectElement>('#quick-meal-slot').value as CookedMealSlot)
+    resetQuickMealForm()
+    refreshAfterQuickMealChange(quickMealDay)
+    toast(`${label}补记已保存（非自炊），当天状态按填写合并保留。`)
+  } catch (error) {
+    localData = previous
+    status.textContent = errorMessage(error)
+  } finally {
+    if (submit) submit.disabled = false
+  }
+})
+window.addEventListener('beforeunload', (event) => {
+  if (required<HTMLFormElement>('#quick-meal-form').hidden || !quickMealDraftDirty) return
+  event.preventDefault()
+  event.returnValue = ''
+})
+window.addEventListener('pagehide', () => {
+  hideQuickMealUndo()
+  queueMealPhotoCleanup([
+    quickMealPhoto?.photoId !== quickMealOriginalPhotoId ? quickMealPhoto?.photoId : undefined,
+    cookMealPhoto?.photoId,
+  ], true)
+})
+
 function renderTodayMeals(day: string): void {
   const meals = localData.cookedMeals.filter((meal) => meal.day === day)
     .sort((left, right) => left.mealSlot.localeCompare(right.mealSlot))
@@ -941,12 +1382,50 @@ function renderTodayMeals(day: string): void {
   list.replaceChildren(...meals.map((meal) => {
     const row = node('li', 'meal-log-row')
     const copy = node('div', 'meal-log-copy')
-    copy.append(node('strong', '', mealSlotLabel(meal.mealSlot) + ' · ' + meal.recipeName), node('span', 'meal-log-review', cookedMealReview(meal)))
+    copy.append(node('strong', '', mealSlotLabel(meal.mealSlot) + ' · ' + meal.recipeName))
+    if (isQuickMeal(meal)) copy.append(node('span', 'meal-log-tag', '补记 · 非自炊'))
+    else copy.append(node('span', 'meal-log-review', cookedMealReview(meal)))
+    const photo = createMealPhotoView(meal)
+    if (photo) copy.append(photo)
     row.append(copy)
+    if (isQuickMeal(meal)) {
+      const actions = node('div', 'meal-log-actions')
+      const edit = node('button', 'text-button', '编辑补记')
+      edit.type = 'button'; edit.dataset.editQuickMeal = meal.id
+      const remove = node('button', 'text-button danger-text', '删除补记')
+      remove.type = 'button'; remove.dataset.deleteQuickMeal = meal.id
+      actions.append(edit, remove); row.append(actions)
+    }
     return row
   }))
-  if (!meals.length) list.append(node('li', 'health-entry-empty', '今天还没有完成的自炊餐次'))
+  if (!meals.length) list.append(node('li', 'health-entry-empty', '这一天还没有餐次记录'))
 }
+
+document.addEventListener('click', async (event) => {
+  const target = event.target
+  if (!(target instanceof Element)) return
+  const mealId = target.closest<HTMLElement>('[data-retry-meal-photo]')?.dataset.retryMealPhoto
+  if (!mealId) return
+  const meal = localData.cookedMeals.find((item) => item.id === mealId)
+  if (!meal?.photoId || !meal.photoMime) return
+  const button = target.closest<HTMLButtonElement>('[data-retry-meal-photo]')
+  if (button) { button.disabled = true; button.textContent = '正在读取…' }
+  try {
+    const record = await readVerifiedMealPhoto(browserMealMediaStore, meal.photoId, meal.photoMime)
+    if (!record) throw new Error('本机没有可用照片；请重新导出含照片备份后恢复。')
+    const next: LocalAppData = { ...localData, cookedMeals: localData.cookedMeals.map((item) => item.id === meal.id
+      ? clearMealPhotoUnavailable(item)
+      : item) }
+    saveLocalData(next)
+    localData = next
+    renderHealthToday(meal.day)
+    renderHealthStats()
+  } catch (error) {
+    if (button) { button.disabled = false; button.textContent = '重试读取' }
+    const message = target.closest('.meal-photo-view')?.querySelector<HTMLElement>('.meal-photo-unavailable')
+    if (message) message.textContent = errorMessage(error)
+  }
+})
 
 function renderHealthEntries(kind: HealthKind, selector: string, day: string): void {
   const list = required<HTMLUListElement>(selector)
@@ -998,13 +1477,12 @@ function renderHealthStats(): void {
     sleep: entriesFor('sleep', day).at(-1)?.amount ?? 0,
     workout: entriesFor('workout', day).reduce((sum, entry) => sum + entry.amount, 0),
   }))
-  const cookedMeals = localData.cookedMeals.filter((meal) => days.includes(meal.day))
-  required<HTMLOutputElement>('#weekly-cook-count').value = `${cookedMeals.length} 餐`
+  required<HTMLOutputElement>('#weekly-cook-count').value = `${selfCookedMealCount(localData.cookedMeals, days)} 餐`
   renderStatsOverview(summaries)
   lifeUI.review(days)
   required<HTMLButtonElement>('#stats-previous-week').textContent = statsPeriod === 'month' ? '上一月' : '上一周'
   required<HTMLButtonElement>('#stats-next-week').textContent = statsPeriod === 'month' ? '下一月' : '下一周'
-  required<HTMLElement>('#weekly-cook-title').textContent = statsPeriod === 'month' ? '本月做过几餐' : '本周做过几餐'
+  required<HTMLElement>('#weekly-cook-title').textContent = statsPeriod === 'month' ? '本月自炊餐次' : '本周自炊餐次'
   root.replaceChildren(...summaries.map((summary) => {
     const row = node('article', 'weekly-row')
     row.tabIndex = -1
@@ -1028,7 +1506,19 @@ function renderHealthStats(): void {
       return item
     }))
     const dayMeals = localData.cookedMeals.filter((meal) => meal.day === summary.day)
-    for (const meal of dayMeals) history.append(node('li', 'weekly-plan-summary', '自炊 · ' + mealSlotLabel(meal.mealSlot) + ' · ' + meal.recipeName + ' · ' + cookedMealReview(meal)))
+    for (const meal of dayMeals) {
+      const item = node('li', 'weekly-plan-summary')
+      item.append(node('span', '', `${isQuickMeal(meal) ? '补记 · 非自炊' : '自炊'} · ${mealSlotLabel(meal.mealSlot)} · ${meal.recipeName}${isQuickMeal(meal) ? '' : ` · ${cookedMealReview(meal)}`}`))
+      if (isQuickMeal(meal)) {
+        const actions = node('span', 'meal-log-actions')
+        const edit = node('button', 'text-button', '编辑补记')
+        edit.type = 'button'; edit.dataset.editQuickMeal = meal.id
+        const remove = node('button', 'text-button danger-text', '删除补记')
+        remove.type = 'button'; remove.dataset.deleteQuickMeal = meal.id
+        actions.append(edit, remove); item.append(actions)
+      }
+      history.append(item)
+    }
     const agenda = lifeUIAgendaFor(summary.day)
     if (agenda.length) {
       const plans = node('li', 'weekly-plan-summary')
@@ -1140,6 +1630,15 @@ function openHistoryDay(day: string): void {
 document.addEventListener('click', (event) => {
   const target = event.target
   if (!(target instanceof Element)) return
+  const editQuickMealId = target.closest<HTMLElement>('[data-edit-quick-meal]')?.dataset.editQuickMeal
+  if (editQuickMealId) {
+    const meal = localData.cookedMeals.find((item) => item.id === editQuickMealId)
+    if (meal && isQuickMeal(meal)) { go('today'); openQuickMealForm(meal) }
+    return
+  }
+  const deleteQuickMealId = target.closest<HTMLElement>('[data-delete-quick-meal]')?.dataset.deleteQuickMeal
+  if (deleteQuickMealId) { deleteQuickMealRecord(deleteQuickMealId); return }
+  if (target.closest('[data-undo-quick-meal]')) { restoreQuickMeal(); return }
   const historyDay = target.closest<HTMLElement>('[data-history-day]')?.dataset.historyDay
   if (historyDay) openHistoryDay(historyDay)
 })
@@ -1714,18 +2213,22 @@ required<HTMLFormElement>('#api-form').addEventListener('submit', (event) => {
   }
 })
 
-function exportLocalBackup(status: HTMLElement): boolean {
+function downloadLocalBackup(backup: LocalBackup, filename: string): void {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 0)
+}
+
+function exportJsonOnlyBackup(status: HTMLElement): boolean {
   try {
     const backup = createLocalBackup(localData, shoppingState)
-    const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = '贪狼化忌备份.json'
-    document.body.append(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 0)
-    status.textContent = '已导出「贪狼化忌备份.json」。'
+    downloadLocalBackup(backup, '贪狼化忌仅数据备份.json')
+    status.textContent = '已导出仅数据 JSON 备份；文件不含餐次照片字节。'
     return true
   } catch (error) {
     status.textContent = errorMessage(error)
@@ -1733,7 +2236,27 @@ function exportLocalBackup(status: HTMLElement): boolean {
   }
 }
 
-required('#export-backup').addEventListener('click', () => exportLocalBackup(required<HTMLElement>('#settings-status')))
+async function exportFullLocalBackup(status: HTMLElement): Promise<void> {
+  const button = required<HTMLButtonElement>('#export-backup')
+  if (button.disabled) return
+  button.disabled = true
+  status.textContent = '正在校验并整理本机照片…'
+  try {
+    const backup = await createMealMediaBackup(localData, shoppingState, browserMealMediaStore)
+    downloadLocalBackup(backup, '贪狼化忌完整备份.json')
+    const unavailable = backup.mediaManifest?.filter((item) => !item.available).length ?? 0
+    status.textContent = unavailable
+      ? '已导出完整备份；' + unavailable + ' 项照片当前不可用，餐次仍已保留。'
+      : '已导出 v5 完整备份（含照片）。'
+  } catch (error) {
+    status.textContent = errorMessage(error)
+  } finally {
+    button.disabled = false
+  }
+}
+
+required('#export-backup').addEventListener('click', () => { void exportFullLocalBackup(required<HTMLElement>('#settings-status')) })
+required('#export-json-backup').addEventListener('click', () => exportJsonOnlyBackup(required<HTMLElement>('#settings-status')))
 
 const restoreDialog = required<HTMLDialogElement>('#restore-dialog')
 const restoreConfirmCheck = required<HTMLInputElement>('#restore-confirm-check')
@@ -1751,12 +2274,44 @@ restoreDialog.addEventListener('close', () => {
   if (!restoreDialog.open) clearRestorePreview(false)
 })
 
-function refreshRestorePreview(message = ''): void {
+function readRestoreData(): RestoreData | null {
+  // A fresh browser can open #settings before its first save. Never replace an unreadable library with defaults.
+  const latest = readStoredLocalData({ allowMissing: !localData.welcomeSeen && JSON.stringify(localData) === JSON.stringify(defaultLocalData()) })
+  // A service change in another tab or session expiry can invalidate the cached owner while the dialog is open.
+  const owner = currentShoppingOwner()
+  const shopping = readStoredShoppingState(owner)
+  if (latest && shopping) return { shoppingOwner: owner, localData: latest, shoppingState: shopping }
+  clearRestorePreview()
+  required<HTMLElement>('#settings-status').textContent = '无法读取最新本机资料，已停止恢复。请检查浏览器存储后重新选择备份。'
+  return null
+}
+
+function refreshRestorePreview(latest: RestoreData, message = ''): void {
   if (!selectedBackup) return
+  localData = latest.localData
+  if (shoppingOwner !== latest.shoppingOwner || JSON.stringify(shoppingState) !== JSON.stringify(latest.shoppingState)) {
+    shoppingOwner = latest.shoppingOwner
+    shoppingState = latest.shoppingState
+    shoppingIngredientNotes = []
+    updateAccountUi()
+    renderSettingsSummaries()
+  }
   restorePreviewSnapshot = settingsSnapshot()
   restoreConfirmCheck.checked = false
   restoreConfirmButton.disabled = true
-  restoreSummary.textContent = `${localBackupSummary(selectedBackup, localData, shoppingState, selectedBackupName)}${message ? `\n\n${message}` : ''}`
+  const summary = localBackupSummary(selectedBackup, localData, shoppingState, selectedBackupName)
+  restoreSummary.textContent = message ? message + '\n\n' + summary : summary
+  restoreSummary.scrollTop = 0
+}
+
+function restorePreviewIsCurrent(): boolean {
+  const latest = readRestoreData()
+  if (!latest) return false
+  if (restorePreviewSnapshot === settingsSnapshot() && restorePreviewSnapshot === settingsSnapshot(latest)) return true
+  refreshRestorePreview(latest, shoppingOwner !== latest.shoppingOwner
+    ? `采购空间已切换，尚未恢复。采购单将写入${latest.shoppingOwner === 'anonymous' ? '游客空间' : '当前账号'}。请再次核对并勾选确认。`
+    : '预览后本机资料发生变化，摘要已更新。请再次核对并勾选确认。')
+  return false
 }
 
 required<HTMLInputElement>('#backup-file').addEventListener('change', async (event) => {
@@ -1767,12 +2322,14 @@ required<HTMLInputElement>('#backup-file').addEventListener('change', async (eve
   const file = input.files[0]
   const status = required<HTMLElement>('#settings-status')
   try {
-    if (file.size <= 0 || file.size > 2 * 1024 * 1024) throw new Error('备份文件须大于 0 且不超过 2 MiB。')
+    if (file.size <= 0) throw new Error('备份文件为空。')
     const parsed = parseLocalBackup(await file.text())
     if (revision !== backupReadEpoch || required<HTMLElement>('#screen-settings').hidden) return
+    const latest = readRestoreData()
+    if (!latest) return
     selectedBackup = parsed
     selectedBackupName = file.name
-    refreshRestorePreview()
+    refreshRestorePreview(latest)
     restoreDialog.showModal()
     status.textContent = '备份已校验，请比较文件内容与本机当前资料。'
   } catch (error) {
@@ -1786,22 +2343,39 @@ required('#cancel-restore').addEventListener('click', () => {
   required<HTMLElement>('#settings-status').textContent = '已取消恢复，本地资料没有改变。'
 })
 required<HTMLButtonElement>('#restore-export-current').addEventListener('click', () => {
-  exportLocalBackup(required<HTMLElement>('#restore-export-status'))
+  void exportFullLocalBackup(required<HTMLElement>('#restore-export-status'))
 })
-required('#confirm-restore').addEventListener('click', () => {
+required('#confirm-restore').addEventListener('click', async () => {
   const status = required<HTMLElement>('#settings-status')
-  if (!selectedBackup || !restoreConfirmCheck.checked) return
-  if (restorePreviewSnapshot !== settingsSnapshot()) {
-    refreshRestorePreview('预览后本机资料发生变化，摘要已更新。请再次核对并勾选确认。')
+  if (!selectedBackup || !restoreConfirmCheck.checked || restorePending) return
+  restorePending = true
+  restoreConfirmButton.disabled = true
+  if (!restorePreviewIsCurrent()) {
+    restorePending = false
     return
   }
   const confirmedBackup = selectedBackup
   const previousLocalData = localData
   const previousShoppingState = shoppingState
   try {
-    saveLocalData(confirmedBackup.data)
-    saveShoppingState(shoppingOwner, confirmedBackup.shopping)
-    localData = confirmedBackup.data
+    status.textContent = '正在校验并准备餐次照片…'
+    const restoredMedia = await stageMealMediaRestore(confirmedBackup, browserMealMediaStore)
+    if (selectedBackup !== confirmedBackup || !restorePreviewIsCurrent()) {
+      await cleanupMealPhotos(restoredMedia.availablePhotoIds).catch(() => {})
+      return
+    }
+    await commitStagedMealMediaRestore(restoredMedia, mealCommitStore, previousLocalData.cookedMeals, (restoredData) => {
+      saveLocalData(restoredData)
+      try { saveShoppingState(shoppingOwner, confirmedBackup.shopping) }
+      catch (error) {
+        try {
+          saveLocalData(previousLocalData)
+          saveShoppingState(shoppingOwner, previousShoppingState)
+        } catch { /* The outer restore handler keeps the original failure visible. */ }
+        throw error
+      }
+    })
+    localData = restoredMedia.data
     shoppingState = confirmedBackup.shopping
     shoppingIngredientNotes = []
     applyTheme()
@@ -1814,11 +2388,14 @@ required('#confirm-restore').addEventListener('click', () => {
     renderCookSession()
     renderSettingsSummaries()
     renderTodaySummary()
+    queueMealPhotoCleanup(previousLocalData.cookedMeals.map(meal => meal.photoId))
     shoppingRequestRevision += 1
     healthUndoEntries = null
     toastNode.hidden = true
     clearRestorePreview()
-    status.textContent = '已整体恢复备份中的目标、健康记录、自炊餐次、收藏、计划、习惯、状态短记、提醒、续做、采购工作状态和主题。'
+    status.textContent = restoredMedia.unavailablePhotoIds.length
+      ? '已恢复本机资料；' + restoredMedia.unavailablePhotoIds.length + ' 项附件不可用。餐次与当天状态已保留，可重试读取或重新导出含照片备份。'
+      : '已整体恢复备份中的目标、健康记录、餐次照片、收藏、计划、习惯、状态短记、提醒、续做、采购工作状态和主题。'
   } catch (error) {
     localData = previousLocalData
     shoppingState = previousShoppingState
@@ -1833,6 +2410,9 @@ required('#confirm-restore').addEventListener('click', () => {
     restoreConfirmButton.disabled = true
     status.textContent = errorMessage(error)
     required<HTMLElement>('#restore-export-status').textContent = errorMessage(error)
+  } finally {
+    restorePending = false
+    if (selectedBackup && restoreDialog.open) restoreConfirmButton.disabled = !restoreConfirmCheck.checked
   }
 })
 
@@ -1848,7 +2428,11 @@ const recipeForm = required<HTMLFormElement>('#recipe-form')
 const ingredientRows = required<HTMLElement>('#ingredient-rows')
 const stepRows = required<HTMLElement>('#step-rows')
 const publicRecipesNode = required<HTMLElement>('#public-recipes')
+const publicRecipesLoading = required<HTMLElement>('#public-recipes-loading')
 const publicRecipesEmpty = required<HTMLElement>('#public-recipes-empty')
+const publicRecipesEmptyTitle = required<HTMLElement>('#public-recipes-empty-title')
+const publicRecipesEmptyDescription = required<HTMLElement>('#public-recipes-empty-description')
+const publicRecipeCount = required<HTMLElement>('#public-recipe-count')
 const publicRecipeDetail = required<HTMLElement>('#public-recipe-detail')
 const cookPanel = required<HTMLElement>('#cook-panel')
 const privateRecipesNode = required<HTMLElement>('#private-recipes')
@@ -2394,11 +2978,6 @@ function favoriteRecipe(recipeId: string): void {
   }
 }
 
-function publicRecipeMeta(recipe: PublicRecipe): string {
-  const difficulty = recipe.difficulty === 'easy' ? '简单' : recipe.difficulty === 'medium' ? '适中' : '较难'
-  return `${difficulty} · ${recipe.timeMinutes} 分钟 · ${recipe.servings} 人份`
-}
-
 function renderPublicRecipes(): void {
   if (!publicRecipesNode) return
   const matches = discoverPublicRecipes(catalogRecipes, { ...publicRecipeFilters(), ingredients: [...pantryIngredients] })
@@ -2406,9 +2985,10 @@ function renderPublicRecipes(): void {
   renderMealIdeas(filtered)
   const cards = filtered.map((recipe) => {
     const match = matches.find((item) => item.recipe.id === recipe.id)
+    const cardContent = publicRecipeCardContent(recipe, match, pantryIngredients.size > 0)
     const card = node('article', 'recipe-card public-recipe-card')
     const body = node('div', 'recipe-card-body')
-    const title = node('h3', '', recipe.name)
+    const title = node('h3', '', cardContent.title)
     const favorite = node('button', 'favorite-button', localData.favoriteRecipeIds.includes(recipe.id) ? '已收藏' : '收藏')
     favorite.type = 'button'
     favorite.dataset.publicAction = 'favorite'
@@ -2420,10 +3000,7 @@ function renderPublicRecipes(): void {
     detail.type = 'button'
     detail.dataset.publicAction = 'detail'
     detail.dataset.recipeId = recipe.id
-    const matchLine = pantryIngredients.size
-      ? `${match?.ready ? '食材已齐' : `还缺 ${match?.missing.join('、') || '—'}`} · 已有 ${match?.matched.join('、') || '—'}`
-      : recipe.ingredients.map((item) => item.name).join('、')
-    body.append(heading, node('p', 'recipe-meta', publicRecipeMeta(recipe)), node('p', 'ingredient-preview', matchLine), detail)
+    body.append(heading, node('p', 'recipe-meta', cardContent.metadata), node('p', 'ingredient-preview', cardContent.ingredientPreview), detail)
     card.append(recipeCover(recipe), body)
     return card
   })
@@ -2446,7 +3023,14 @@ function renderPublicRecipes(): void {
   publicRecipesNode.replaceChildren(...cards)
   const historicalCount = cards.length - filtered.length
   required<HTMLElement>('#public-recipe-count').textContent = `${filtered.length} 道${historicalCount ? ` · 历史收藏 ${historicalCount} 道` : ''}`
-  publicRecipesEmpty.hidden = cards.length > 0
+  const loading = !publicRecipesLoading.hidden
+  if (loading) publicRecipeCount.textContent = '正在读取…'
+  publicRecipesEmpty.hidden = loading || cards.length > 0
+  if (!loading && cards.length === 0) {
+    const emptyState = catalogEmptyState(catalogRecipes.length)
+    publicRecipesEmptyTitle.textContent = emptyState.title
+    publicRecipesEmptyDescription.textContent = emptyState.description
+  }
   if (selectedPublicRecipeId && getRecipe(selectedPublicRecipeId)) renderPublicRecipeDetail(selectedPublicRecipeId)
 }
 
@@ -2669,11 +3253,28 @@ function setRecipeTab(tab: 'public' | 'private'): void {
   required<HTMLElement>('#private-recipes-panel').hidden = tab !== 'private'
   required<HTMLButtonElement>('#public-recipes-tab').setAttribute('aria-selected', String(tab === 'public'))
   required<HTMLButtonElement>('#private-recipes-tab').setAttribute('aria-selected', String(tab === 'private'))
+  required<HTMLButtonElement>('#public-recipes-tab').tabIndex = tab === 'public' ? 0 : -1
+  required<HTMLButtonElement>('#private-recipes-tab').tabIndex = tab === 'private' ? 0 : -1
   if (tab === 'public') renderPublicRecipes()
 }
 
 required('#public-recipes-tab').addEventListener('click', () => requestEditorClose(() => setRecipeTab('public')))
-required('#private-recipes-tab').addEventListener('click', () => { setRecipeTab('private'); void loadPrivateRecipes() })
+required('#private-recipes-tab').addEventListener('click', () => requestEditorClose(() => {
+  setRecipeTab('private')
+  void loadPrivateRecipes()
+}))
+for (const [tab, target] of [['public', '#public-recipes-tab'], ['private', '#private-recipes-tab']] as const) {
+  required<HTMLButtonElement>(target).addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return
+    event.preventDefault()
+    const nextTab = event.key === 'Home' ? 'public' : event.key === 'End' ? 'private' : tab === 'public' ? 'private' : 'public'
+    requestEditorClose(() => {
+      setRecipeTab(nextTab)
+      required<HTMLButtonElement>(nextTab === 'public' ? '#public-recipes-tab' : '#private-recipes-tab').focus()
+      if (nextTab === 'private') void loadPrivateRecipes()
+    })
+  })
+}
 required('#pantry-clear').addEventListener('click', () => { pantryIngredients.clear(); renderPantryChoices(); renderPublicRecipes() })
 for (const selector of ['#public-recipe-search', '#public-recipe-difficulty', '#public-recipe-meal-slot', '#public-recipe-max-minutes']) {
   required(selector).addEventListener('input', renderPublicRecipes)
@@ -2743,7 +3344,13 @@ publicRecipeDetail.addEventListener('click', (event) => {
     publicRecipeDetail.hidden = true
   }
 })
-required('#cook-exit').addEventListener('click', exitCooking)
+required('#cook-exit').addEventListener('click', () => {
+  mealPhotoSelectionRevisions.set('cook-meal', (mealPhotoSelectionRevisions.get('cook-meal') ?? 0) + 1)
+  queueMealPhotoCleanup([cookMealPhoto?.photoId])
+  cookMealPhoto = null
+  showMealPhotoPreview('cook-meal', undefined)
+  exitCooking()
+})
 required('#cook-previous').addEventListener('click', () => {
   const step = localData.life.cooking?.step ?? 0
   if (step > 0 && persistCooking(step - 1)) renderCookSession()
@@ -2770,7 +3377,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-cook-meal]').forEach((button
   })
 })
 
-required<HTMLFormElement>('#cook-meal-review-form').addEventListener('submit', (event) => {
+required<HTMLFormElement>('#cook-meal-review-form').addEventListener('submit', async (event) => {
     event.preventDefault()
     const submitter = (event as SubmitEvent).submitter
     const skipReview = submitter instanceof HTMLButtonElement && submitter.dataset.skipCookReview === 'true'
@@ -2798,18 +3405,27 @@ required<HTMLFormElement>('#cook-meal-review-form').addEventListener('submit', (
       return
     }
     const previous = localData
+    const form = event.currentTarget as HTMLFormElement
+    const submit = form.querySelector<HTMLButtonElement>('button.primary-button')
+    if (submit?.disabled) return
+    if (submit) submit.disabled = true
     try {
-      localData = {
+      const next: LocalAppData = {
         ...localData,
         cookedMeals: saveCookedMeal(localData.cookedMeals, {
           day: session.day, mealSlot, recipeId: recipes[0].id, recipeName: recipes.map((recipe) => recipe.name).join('、'),
           sessionId: session.id, recipeIds: session.recipeIds,
+          ...(cookMealPhoto ? { photoId: cookMealPhoto.photoId, photoMime: cookMealPhoto.photoMime } : {}),
           ...(actualMinutes !== undefined ? { actualMinutes } : {}),
           ...(rating !== undefined ? { rating } : {}),
         }),
         life: { ...localData.life, cooking: null },
       }
-      saveLocalData(localData)
+      if (cookMealPhoto) await commitStoredMealPhoto(mealCommitStore, cookMealPhoto, () => saveLocalData(next), previous.cookedMeals)
+      else saveLocalData(next)
+      localData = next
+      cookMealPhoto = null
+      showMealPhotoPreview('cook-meal', undefined)
       const returnToToday = window.confirm(`已完成${mealSlotLabel(mealSlot)} · ${recipes.map((recipe) => recipe.name).join('、')}。要回到今日看看安排吗？`)
       cookingPaused = true
       cookPanel.hidden = true
@@ -2823,6 +3439,8 @@ required<HTMLFormElement>('#cook-meal-review-form').addEventListener('submit', (
     } catch (error) {
       localData = previous
       required<HTMLElement>('#cook-status').textContent = errorMessage(error)
+    } finally {
+      if (submit) submit.disabled = false
     }
 })
 
@@ -2891,13 +3509,20 @@ async function loadPrivateRecipes(
 }
 
 async function loadRecipeData(): Promise<void> {
+  if (!catalogInstalled) {
+    publicRecipesLoading.hidden = false
+    publicRecipesEmpty.hidden = true
+    publicRecipeCount.textContent = '正在读取…'
+  }
   try {
     await ensureCatalog()
+    publicRecipesLoading.hidden = true
     renderCatalogNotice()
     setRecipeTab(recipeTab)
     renderCookSession()
     if (recipeTab === 'private') await loadPrivateRecipes()
   } catch (error) {
+    publicRecipesLoading.hidden = true
     required<HTMLElement>('#recipes-status').textContent = errorMessage(error)
   }
 }

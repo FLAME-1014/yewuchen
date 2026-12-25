@@ -2,12 +2,14 @@
 import { common } from '@kit.AbilityKit';
 import { UIUtils } from '@kit.ArkUI';
 import { util } from '@kit.ArkTS';
-import { CookingCard, HabitEntry, Journal, LifeReminder, MealPlan, newJournal, readJournal, uniqueId } from '../model/Journal';
+import { CookingCard, CookingLog, HabitEntry, Journal, LifeReminder, MealPlan, newJournal, readJournal, uniqueId } from '../model/Journal';
 import { mergeJournal } from '../model/JournalMerge';
 import { journalCsv } from '../model/JournalCsv';
 import { bundledRecipes } from './Catalog';
 import { CatalogRecipe } from './Recipes';
 import { bindListPortions } from '../model/ShoppingList';
+import { JOURNAL_V4_FORMAT, JOURNAL_V4_MANIFEST_VERSION, JOURNAL_V4_VERSION, JournalBackupMedia, JournalV4Backup, journalPhotoIds, legacyJournalWithoutPhotos, markRestoredPhotoReferences, parseJournalBackup, recordsForPhoto } from '../model/JournalBackup';
+import { discardStagedMealPhoto, installStagedMealPhoto, mealPhotoSha256, newMealPhotoId, stageMealPhoto, storedMealPhotoBytes, validMealPhotoBytes } from './MealPhoto';
 
 // Keep the original path so existing installations reach readJournal's migration.
 const NAME = '/daily-journal-v1.json';
@@ -18,9 +20,13 @@ let generation = 0;
 const restorePreviews = new WeakMap<object, string>();
 const restoreDetails = new WeakMap<object, RestoreComparison>();
 const restoreSources = new WeakMap<object, string>();
+interface StagedRestoreMedia { photoId: string; mime: string; path: string; }
+const restoreMedia = new WeakMap<object, Map<string, StagedRestoreMedia>>();
+const MAX_BACKUP_FILE_BYTES: number = 128 * 1024 * 1024;
+const MAX_BACKUP_MEDIA_BYTES: number = 64 * 1024 * 1024;
 
 export function restoreComparison(journal: Journal): RestoreComparison {
-  return restoreDetails.get(UIUtils.getTarget(journal)) ?? { summary: '', details: '', rows: [], sourceVersion: 3 };
+  return restoreDetails.get(UIUtils.getTarget(journal)) ?? { summary: '', details: '', rows: [], sourceVersion: 3, photosAvailable: 0, photosUnavailable: 0 };
 }
 
 export function restorePreviewIsCurrent(folder: string, journal: Journal): boolean {
@@ -33,11 +39,11 @@ export function validateRestorePreview(folder: string, journal: Journal): Journa
   const source = restoreSources.get(key);
   if (source === undefined || !restorePreviews.has(key)) { throw new Error('备份原文件已不可用，请重新选择'); }
   if (restorePreviews.get(key) !== currentBytes(folder)) { throw new Error('预览后本机资料有更改，请重新刷新比较'); }
-  return prepareRestore(folder, source);
+  return prepareRestore(folder, source, restoreMedia.get(key));
 }
 
 export interface RestoreRow { label: string; before: string; after: string; note: string; reduced: boolean; }
-export interface RestoreComparison { summary: string; details: string; rows: RestoreRow[]; sourceVersion: number; }
+export interface RestoreComparison { summary: string; details: string; rows: RestoreRow[]; sourceVersion: number; photosAvailable: number; photosUnavailable: number; }
 
 function compareRestore(file: Journal, local: Journal | undefined, source: Journal): RestoreComparison {
   const lines: string[] = [];
@@ -110,13 +116,16 @@ function compareRestore(file: Journal, local: Journal | undefined, source: Journ
   pair('睡眠目标', sleep / 60, sleepCurrent / 60, sleepSupplied, '', ' 小时');
   pair('运动目标', workout, workoutCurrent, workoutSupplied, '', ' 分钟');
   lines.push('备份提供的数据会逐类覆盖，不合并记录。账号与服务地址保留，恢复后不可撤销。');
-  return { summary: `${counts}\n${goalSummary}\n${reminder}`, details: lines.join('\n'), rows: rows, sourceVersion: source.version };
+  return { summary: `${counts}\n${goalSummary}\n${reminder}`, details: lines.join('\n'), rows: rows, sourceVersion: source.version,
+    photosAvailable: 0, photosUnavailable: 0 };
 }
 
 // Rebuild from the selected file's original bytes, so legacy omissions use the latest local values.
-function prepareRestore(folder: string, text: string): Journal {
-  const journal = readJournal(text);
-  const source = JSON.parse(text) as Journal;
+function prepareRestore(folder: string, text: string,
+  staged: Map<string, StagedRestoreMedia> = new Map<string, StagedRestoreMedia>()): Journal {
+  const parsed = parseJournalBackup(text);
+  const journal = parsed.journal;
+  const source = parsed.v4?.journal ?? JSON.parse(text) as Journal;
   const current = currentBytes(folder);
   let local: Journal | undefined = undefined;
   try { local = current ? readJournal(current) : newJournal(); } catch { /* Valid backup recovery remains available. */ }
@@ -124,7 +133,23 @@ function prepareRestore(folder: string, text: string): Journal {
     rule.enabled = false; rule.preferSystem = false; rule.systemReminderId = undefined;
     rule.snoozeUntil = undefined; rule.handledDay = undefined;
   }
-  restoreDetails.set(journal, compareRestore(journal, local, source));
+  const comparison = compareRestore(journal, local, source);
+  comparison.sourceVersion = parsed.sourceVersion;
+  if (parsed.v4) {
+    const available = new Map<string, string>();
+    const placeholders = new Map<string, string>();
+    for (const pair of staged.entries()) {
+      if (pair[1].path) { available.set(pair[0], pair[1].photoId); }
+      else { placeholders.set(pair[0], pair[1].photoId); }
+    }
+    const unavailable = markRestoredPhotoReferences(journal, available, placeholders);
+    const availableCount = available.size;
+    comparison.photosAvailable = availableCount; comparison.photosUnavailable = unavailable;
+    comparison.summary += `\n餐次照片：可恢复 ${availableCount} 张；${unavailable} 张缺失或损坏，餐次和每日状态仍会保留。`;
+    comparison.rows.push({ label: '餐次照片', before: `${parsed.v4.manifest.media.length} 个附件条目`,
+      after: `${availableCount} 张可恢复`, note: `${unavailable} 张缺失或损坏，可在对应餐次重新选择照片`, reduced: unavailable > 0 });
+  }
+  restoreDetails.set(journal, comparison);
   if (local) {
     if (source.version < 2) { journal.plans = local.plans; }
     if (source.version < 3) { journal.local = local.local; }
@@ -136,13 +161,15 @@ function prepareRestore(folder: string, text: string): Journal {
   }
   restorePreviews.set(journal, current);
   restoreSources.set(journal, text);
+  if (parsed.v4) { restoreMedia.set(journal, staged); }
   return journal;
 }
 
 export function refreshRestorePreview(folder: string, journal: Journal): Journal {
-  const source = restoreSources.get(UIUtils.getTarget(journal));
+  const key = UIUtils.getTarget(journal);
+  const source = restoreSources.get(key);
   if (source === undefined) { throw new Error('备份原文件已不可用，请重新选择'); }
-  return prepareRestore(folder, source);
+  return prepareRestore(folder, source, restoreMedia.get(key));
 }
 
 function currentBytes(folder: string): string {
@@ -222,6 +249,29 @@ export function saveJournal(folder: string, journal: Journal): void {
     if (origin === undefined && fs.accessSync(filename)) { throw new Error('请先重新读取本地资料再保存'); }
     result = mergeJournal(origin === undefined ? newJournal() : readJournal(origin), journal, latest);
   }
+  if (restoring) {
+    const media = restoreMedia.get(UIUtils.getTarget(journal));
+    const reserved = journalPhotoIds(result);
+    let failedCopies = 0;
+    for (const item of media?.values() ?? []) {
+      if (!item.path) { continue; }
+      try {
+        const installedId = installStagedMealPhoto(folder, item.photoId, item.mime, item.path, reserved);
+        if (installedId !== item.photoId) {
+          for (const row of recordsForPhoto(result, item.photoId)) { row.photoId = installedId; }
+        }
+      } catch {
+        failedCopies++;
+        for (const row of result.local?.cooking ?? []) { if (row.photoId === item.photoId) { row.photoUnavailable = true; } }
+      }
+    }
+    const comparison = restoreDetails.get(UIUtils.getTarget(journal));
+    if (comparison && failedCopies) {
+      comparison.photosAvailable = Math.max(0, comparison.photosAvailable - failedCopies);
+      comparison.photosUnavailable += failedCopies;
+      comparison.summary += `\n${failedCopies} 张照片落盘失败，餐次和每日状态已保留，可重新选择附件。`;
+    }
+  }
   const snapshot = JSON.stringify(readJournal(JSON.stringify(result)));
   const file = fs.openSync(filename+'.tmp',fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
   try {
@@ -239,6 +289,18 @@ export function saveJournal(folder: string, journal: Journal): void {
   journal.local = result.local;
   journal.life = result.life;
   remember(journal);
+  if (restoring) { discardJournalRestoreMedia(undefined, journal); restoreMedia.delete(UIUtils.getTarget(journal)); }
+}
+
+export function discardJournalRestoreMedia(context: common.UIAbilityContext | undefined, journal: Journal | undefined): void {
+  if (!journal) { return; }
+  const media = restoreMedia.get(UIUtils.getTarget(journal));
+  if (!media) { return; }
+  for (const item of media.values()) {
+    if (!item.path) { continue; }
+    if (context) { discardStagedMealPhoto(context, item.path); }
+    else { try { if (fs.accessSync(item.path)) { fs.unlinkSync(item.path); } } catch {} }
+  }
 }
 // All local form/card actions can read, change and save in a single synchronous transaction.
 export function updateJournal(folder: string, edit: (journal: Journal) => void): Journal {
@@ -248,14 +310,63 @@ export function updateJournal(folder: string, edit: (journal: Journal) => void):
   return journal;
 }
 
-export async function exportJournal(context: common.UIAbilityContext, journal: Journal, suggestedName: string = '贪狼化忌备份.json'): Promise<boolean> {
+async function writeBackupDocument(context: common.UIAbilityContext, suggestedName: string, text: string): Promise<boolean> {
   const document = new picker.DocumentViewPicker(context);
   const result = await document.save({ newFileNames: [suggestedName] });
   if (!result.length) { return false; }
-  const data = fs.accessSync(context.filesDir + NAME) ? readCurrent(context.filesDir) : readJournal(JSON.stringify(journal));
-  const out = fs.openSync(result[0],fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
-  try { writeText(out.fd, JSON.stringify(data)); } finally { fs.closeSync(out); }
+  let out: fs.File | undefined = undefined;
+  try {
+    out = fs.openSync(result[0], fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
+    writeText(out.fd, text); fs.fsyncSync(out.fd);
+    if (fs.statSync(out.fd).size !== util.TextEncoder.create('utf-8').encodeInto(text).byteLength) { throw new Error('备份文件写入不完整'); }
+    fs.closeSync(out); out = undefined;
+  } catch (error) {
+    if (out) { try { fs.closeSync(out); } catch {} }
+    throw new Error(error instanceof Error ? error.message : '备份写入失败');
+  }
   return true;
+}
+
+export async function exportJournal(context: common.UIAbilityContext, journal: Journal, suggestedName: string = '贪狼化忌备份.json'): Promise<boolean> {
+  const data = fs.accessSync(context.filesDir + NAME) ? readCurrent(context.filesDir) : readJournal(JSON.stringify(journal));
+  return writeBackupDocument(context, suggestedName, JSON.stringify(legacyJournalWithoutPhotos(data)));
+}
+
+export interface JournalV4ExportResult { saved: boolean; photosUnavailable: number; }
+export async function exportJournalV4(context: common.UIAbilityContext, journal: Journal): Promise<JournalV4ExportResult> {
+  const data = fs.accessSync(context.filesDir + NAME) ? readCurrent(context.filesDir) : readJournal(JSON.stringify(journal));
+  const ids = journalPhotoIds(data);
+  const media: JournalBackupMedia[] = [];
+  let includedBytes = 0;
+  let photosUnavailable = 0;
+  const base64 = new util.Base64Helper();
+  for (const photoId of ids) {
+    const rows = recordsForPhoto(data, photoId);
+    const mime = rows[0]?.photoMime ?? '';
+    const item: JournalBackupMedia = { photoId: photoId, recordIds: rows.map((row: CookingLog): string => row.id), mime: mime,
+      byteLength: 0, sha256: '0'.repeat(64), included: false, unavailableReason: '' };
+    try {
+      if (rows.some((row: CookingLog): boolean => row.photoUnavailable === true || row.photoMime !== mime)) {
+        throw new Error('餐次照片引用不可用');
+      }
+      const bytes = storedMealPhotoBytes(context.filesDir, photoId, mime);
+      if (!await validMealPhotoBytes(bytes, mime)) { throw new Error('餐次照片无法解码'); }
+      const sha = await mealPhotoSha256(bytes);
+      if (includedBytes + bytes.byteLength > MAX_BACKUP_MEDIA_BYTES) {
+        item.byteLength = bytes.byteLength; item.sha256 = sha; item.unavailableReason = '超出 v4 媒体包容量'; photosUnavailable++;
+      } else {
+        item.byteLength = bytes.byteLength; item.sha256 = sha; item.included = true;
+        item.data = base64.encodeToStringSync(bytes, util.Type.BASIC); includedBytes += bytes.byteLength;
+      }
+    } catch {
+      item.unavailableReason = '本机照片缺失或损坏'; photosUnavailable++;
+    }
+    media.push(item);
+  }
+  const backup: JournalV4Backup = { format: JOURNAL_V4_FORMAT, packageVersion: JOURNAL_V4_VERSION, journal: data,
+    manifest: { schemaVersion: JOURNAL_V4_MANIFEST_VERSION, media: media } };
+  const saved = await writeBackupDocument(context, '贪狼化忌备份-v4.json', JSON.stringify(backup));
+  return { saved: saved, photosUnavailable: photosUnavailable };
 }
 export async function exportCsv(context: common.UIAbilityContext): Promise<boolean> {
   const result = await new picker.DocumentViewPicker(context).save({ newFileNames: ['一人食记录.csv'] });
@@ -265,13 +376,54 @@ export async function exportCsv(context: common.UIAbilityContext): Promise<boole
   try { writeText(out.fd, text); } finally { fs.closeSync(out); }
   return true;
 }
+
+async function stageBackupMedia(context: common.UIAbilityContext, text: string): Promise<Map<string, StagedRestoreMedia>> {
+  const parsed = parseJournalBackup(text);
+  const staged = new Map<string, StagedRestoreMedia>();
+  if (!parsed.v4) { return staged; }
+  const reserved = journalPhotoIds(parsed.journal);
+  let stagedBytes = 0;
+  const decoder = new util.Base64Helper();
+  for (const item of parsed.v4.manifest.media) {
+    if (!item.included || item.data === undefined || stagedBytes + item.byteLength > MAX_BACKUP_MEDIA_BYTES) { continue; }
+    try {
+      const bytes = decoder.decodeSync(item.data, util.Type.BASIC);
+      if (bytes.byteLength !== item.byteLength || await mealPhotoSha256(bytes) !== item.sha256 ||
+        !await validMealPhotoBytes(bytes, item.mime)) { continue; }
+      const localId = newMealPhotoId(context.filesDir, reserved, context.cacheDir);
+      const path = stageMealPhoto(context, localId, item.mime, bytes);
+      staged.set(item.photoId, { photoId: localId, mime: item.mime, path: path });
+      stagedBytes += bytes.byteLength;
+    } catch { /* Keep the meal/state data and mark only this photo unavailable in the preview. */ }
+  }
+  // A missing attachment is a placeholder, never a reference to an existing local file.
+  for (const item of parsed.v4.manifest.media) {
+    if (staged.has(item.photoId)) { continue; }
+    try {
+      const placeholder = newMealPhotoId(context.filesDir, reserved, context.cacheDir);
+      staged.set(item.photoId, { photoId: placeholder, mime: item.mime, path: '' });
+    } catch { /* Still unavailable: the source ID is metadata only if allocation fails. */ }
+  }
+  return staged;
+}
+
 export async function chooseJournal(context: common.UIAbilityContext): Promise<Journal | undefined> {
   const result = await new picker.DocumentViewPicker(context).select({ maxSelectNumber: 1, fileSuffixFilters: ['.json'] });
   if (!result.length) { return undefined; }
   const temp = context.cacheDir+'/restore-'+uniqueId()+'.json';
+  let staged: Map<string, StagedRestoreMedia> | undefined = undefined;
   const file = fs.openSync(result[0],fs.OpenMode.READ_ONLY);
-  try { fs.copyFileSync(file.fd,temp); } finally { fs.closeSync(file); }
   try {
-    return prepareRestore(context.filesDir, fs.readTextSync(temp));
-  } finally { fs.unlinkSync(temp); }
+    const size = fs.statSync(file.fd).size;
+    if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_BACKUP_FILE_BYTES) { throw new Error('备份文件为空或超过 128 MiB'); }
+    fs.copyFileSync(file.fd,temp);
+  } finally { fs.closeSync(file); }
+  try {
+    const text = fs.readTextSync(temp);
+    staged = await stageBackupMedia(context, text);
+    return prepareRestore(context.filesDir, text, staged);
+  } catch (error) {
+    for (const item of staged?.values() ?? []) { discardStagedMealPhoto(context, item.path); }
+    throw new Error(error instanceof Error ? error.message : '备份解析失败');
+  } finally { if (fs.accessSync(temp)) { fs.unlinkSync(temp); } }
 }

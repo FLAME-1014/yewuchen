@@ -25,6 +25,12 @@ internal fun freshId() = UUID.randomUUID().toString()
     val id: String, val day: String, val dishes: List<String>,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val actualMinutes: Int? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val rating: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val selfCooked: Boolean = true,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val manualMealName: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val slot: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val photoId: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val photoMime: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val photoUnavailable: Boolean = false,
 )
 @Serializable internal data class Kitchen(
     val id: String, val dishes: List<String>, val steps: List<String>, val step: Int,
@@ -71,6 +77,11 @@ internal fun freshId() = UUID.randomUUID().toString()
         }
         require(meals.distinctBy { it.id }.size == meals.size && meals.all { it.id.isNotBlank() && HealthDates.validDay(it.day) && it.dishes.isNotEmpty() })
         meals.forEach(CookedMeal::validateReview)
+        meals.forEach { meal ->
+            require(meal.slot == null || meal.slot in mealSlots)
+            require(meal.selfCooked || (meal.slot != null && !meal.manualMealName.isNullOrBlank()))
+            meal.validateMealPhoto()
+        }
         require(plans.distinctBy { it.id }.size == plans.size && plans.all { it.id.isNotBlank() && it.title.isNotBlank() && HealthDates.validDay(it.day) })
         require(series.distinctBy { it.id }.size == series.size)
         require(series.all { row ->

@@ -1,15 +1,19 @@
 import { common } from '@kit.AbilityKit';
 import { ColorMetrics, LengthMetrics } from '@kit.ArkUI';
 import { HealthUndoBar } from '../components/HealthUndoBar';
+import { LifeUndoBar } from '../components/LifeUndoBar';
 import { MealDetail } from '../data/Catalog';
 import { mealSlot } from '../data/Recipes';
 import { loadJournal, updateJournal } from '../data/JournalFile';
 import { deleteHealthRecord, saveHealthRecord } from '../data/HealthRecordUndo';
-import { cookedMeals, cookingLogForMeal, deleteManualMeal, nextOpenMealSlot, saveManualMeal } from '../model/Cooking';
-import { CookedMeal, CookingCard, CookingLog, HabitEntry, Journal, MealPlan, dayKey, newJournal, shiftDay, sleepMinutes, uniqueId, validDay, validEntry } from '../model/Journal';
+import { deleteQuickMeal as deleteQuickMealRecord, endQuickMealUndo, lifeUndoState, watchLifeUndo } from '../data/LifeService';
+import { cookedMeals, cookingLogForMeal, mealSlotOccupied, quickMealForSlot, saveQuickMeal as saveQuickMealRecord, slotAt } from '../model/Cooking';
+import { journalPhotoIds, recordsForPhoto } from '../model/JournalBackup';
+import { CookedMeal, CookingCard, CookingLog, DailyState, HabitEntry, Journal, MealPlan, dayKey, newJournal, shiftDay, sleepMinutes, uniqueId, validDay, validEntry } from '../model/Journal';
 import { cookingReviewSummary } from '../model/CookingReview';
 import { readAppPreferences } from '../data/AppPreferences';
 import { loadCatalogSnapshot, watchCatalog } from '../data/CatalogSync';
+import { MealPhotoSelection, chooseAndStoreMealPhoto, removeStoredMealPhoto, storedMealPhotoUri } from '../data/MealPhoto';
 
 interface DayHistoryRoute { historyDay?: string; reminderKind?: string; reminderId?: string; reminderSnapshot?: string; mealRecordSlot?: string; }
 
@@ -42,6 +46,13 @@ struct Today {
   @State formDay: string = dayKey(new Date());
   @State quickMealName: string = '';
   @State quickMealSlot: string = 'lunch';
+  @State quickMealMood: number = 0;
+  @State quickMealEnergy: number = 0;
+  @State quickMealNote: string = '';
+  @State quickMealPhotoId: string = '';
+  @State quickMealPhotoMime: string = '';
+  @State quickMealPhotoChanged: boolean = false;
+  private quickMealSaveFailed: boolean = false;
   @State deleteConfirm: boolean = false;
   @State catalog: MealDetail[] = [];
   @State legacyCatalog: MealDetail[] = [];
@@ -54,6 +65,10 @@ struct Today {
   private routeReminderSnapshot: string = '';
   private quickMealId: string = '';
   private quickMealSnapshot: string = '';
+  private stopWatchUndo: () => void = (): void => {};
+  private deletedPhotoId: string = '';
+  private deletedPhotoMime: string = '';
+  private deletedPhotoUntil: number = 0;
   private clockTimer: number = -1;
   private folder: string = '';
 
@@ -62,6 +77,8 @@ struct Today {
     this.folder = this.context().filesDir;
     this.stopWatchingCatalog();
     this.stopWatchingCatalog = watchCatalog((): void => { this.reloadCatalog(); });
+    this.stopWatchUndo();
+    this.stopWatchUndo = watchLifeUndo((): void => { this.settleDeletedPhoto(); });
     this.today = dayKey(new Date());
     this.refresh();
     const params = this.getUIContext().getRouter().getParams() as DayHistoryRoute;
@@ -79,8 +96,27 @@ struct Today {
     if (this.clockTimer >= 0) { clearInterval(this.clockTimer); }
     this.clockTimer = setInterval((): void => { this.today = dayKey(new Date()); }, 15000);
   }
-  onPageHide(): void { if (this.clockTimer >= 0) { clearInterval(this.clockTimer); this.clockTimer = -1; } }
-  aboutToDisappear(): void { this.onPageHide(); this.stopWatchingCatalog(); this.catalogLoadId++; }
+  onPageHide(): void {
+    if (this.clockTimer >= 0) { clearInterval(this.clockTimer); this.clockTimer = -1; }
+    endQuickMealUndo(this.folder);
+    this.settleDeletedPhoto();
+  }
+  aboutToDisappear(): void { this.onPageHide(); this.stopWatchUndo(); this.stopWatchingCatalog(); this.catalogLoadId++; }
+  private cleanupUnusedPhoto(photoId: string, mime: string): void {
+    if (!photoId || !mime) { return; }
+    try {
+      const journal = loadJournal(this.folder);
+      if (recordsForPhoto(journal, photoId).length === 0) { removeStoredMealPhoto(this.folder, photoId, mime); }
+    } catch { /* Keep the attachment when the latest journal cannot be read. */ }
+  }
+  private settleDeletedPhoto(): void {
+    if (!this.deletedPhotoId) { return; }
+    const state = lifeUndoState(this.folder);
+    if (state.visible && state.until === this.deletedPhotoUntil) { return; }
+    const photoId = this.deletedPhotoId; const mime = this.deletedPhotoMime;
+    this.deletedPhotoId = ''; this.deletedPhotoMime = ''; this.deletedPhotoUntil = 0;
+    this.cleanupUnusedPhoto(photoId, mime);
+  }
   private refresh(): void {
     try { this.data = loadJournal(this.folder); }
     catch { this.message = '本机记录读取失败，请重试；已填内容仍保留。'; }
@@ -111,51 +147,119 @@ struct Today {
     return slot === 'breakfast' ? '早餐' : slot === 'lunch' ? '午餐' : slot === 'dinner' ? '晚餐' : '餐食';
   }
   private mealRecordName(record: CookingLog): string {
-    return record.manualMealName ?? record.recipeIds.map((id: string): string => this.recipeName(id)).join('、');
+    return record.manualMealName ?? (record.selfCooked === false ? '未填写餐食' :
+      record.recipeIds.map((id: string): string => this.recipeName(id)).join('、'));
   }
-  private openQuickMealForm(record?: CookingLog, slot: string = ''): void {
+  private openQuickMealForm(record?: CookingLog, slot: string = '', targetDay: string = this.today): void {
     const requested = mealSlot(slot) ? slot : 'lunch';
+    const selectedDay = validDay(targetDay) && targetDay <= this.today ? targetDay : this.today;
     if (!record) {
-      const logs = this.data.local?.cooking ?? [];
-      const manual = logs.find((item: CookingLog): boolean => item.day === this.today && item.slot === requested && item.selfCooked === false);
-      if (manual) { record = manual; }
-      else {
-        const available = nextOpenMealSlot(logs, this.today, requested);
-        if (!available) { this.page = 'history'; this.message = '今天三个餐次都已有记录，可从历史中查看或修改。'; return; }
-        slot = available;
+      record = quickMealForSlot(this.data, selectedDay, requested);
+      if (!record && mealSlotOccupied(this.data, selectedDay, requested)) {
+        this.showOccupiedMeal(selectedDay, requested); return;
       }
     }
     this.quickMealId = record?.id ?? '';
     this.quickMealSnapshot = record ? JSON.stringify(record) : '';
     this.quickMealName = record?.manualMealName ?? '';
-    this.quickMealSlot = record?.slot ?? (mealSlot(slot) ? slot : 'lunch');
-    this.day = record?.day ?? this.today;
+    this.quickMealSlot = record?.slot ?? requested;
+    this.day = record?.day ?? selectedDay;
+    const state = this.data.life?.states.find((row: DailyState): boolean => row.day === this.day);
+    this.quickMealMood = state?.mood ?? 0; this.quickMealEnergy = state?.energy ?? 0; this.quickMealNote = state?.note ?? '';
+    this.quickMealPhotoId = record?.photoId ?? '';
+    this.quickMealPhotoMime = record?.photoUnavailable ? '' : record?.photoMime ?? '';
+    this.quickMealPhotoChanged = false;
+    this.quickMealSaveFailed = false;
     this.page = 'meal-form';
     this.message = '';
   }
+  private showOccupiedMeal(day: string, slot: string): void {
+    this.getUIContext().showAlertDialog({ title: `${this.slotName(slot)}已有记录`,
+      message: '已有自炊或历史餐次记录。快捷记录不会覆盖它，也不会自动改到其他餐次。',
+      primaryButton: { value: '查看当天记录', action: (): void => { this.day = day; this.page = 'history'; this.message = '可在当天记录中查看或修改已有餐次。'; this.refresh(); } },
+      secondaryButton: { value: '取消', action: (): void => {} } });
+  }
+  private selectQuickMealSlot(slot: string): void {
+    if (slot === this.quickMealSlot) { return; }
+    const existing = quickMealForSlot(this.data, this.day, slot);
+    if (existing) {
+      this.getUIContext().showAlertDialog({ title: `${this.slotName(slot)}已有快捷记录`,
+        message: '打开后会离开当前表单。已有记录只有一条，保存会更新这条记录。',
+        primaryButton: { value: '打开已有记录', action: (): void => { this.openQuickMealForm(existing); } },
+        secondaryButton: { value: '留在当前表单', action: (): void => {} } });
+      return;
+    }
+    if (mealSlotOccupied(this.data, this.day, slot, this.quickMealId)) {
+      this.showOccupiedMeal(this.day, slot); return;
+    }
+    this.quickMealSlot = slot; this.message = '';
+  }
+  private openSelectedQuickDate(): void {
+    this.today = dayKey(new Date());
+    this.getUIContext().showDatePickerDialog({ start: new Date('1900-01-01T12:00:00'), end: new Date(),
+      selected: new Date(`${this.day}T12:00:00`), onDateAccept: (date: Date): void => {
+        const selected = dayKey(date);
+        if (selected <= this.today) { this.refresh(); this.openQuickMealForm(undefined, this.quickMealSlot, selected); }
+      } });
+  }
   private saveQuickMeal(): void {
+    const previousRecord = this.quickMealId ? this.data.local?.cooking.find((row: CookingLog): boolean => row.id === this.quickMealId) : undefined;
+    const oldPhotoId = previousRecord?.photoUnavailable ? '' : previousRecord?.photoId ?? '';
+    const oldPhotoMime = previousRecord?.photoMime ?? '';
     try {
       this.data = updateJournal(this.folder, (journal: Journal): void => {
-        saveManualMeal(journal, { day: this.day, slot: this.quickMealSlot, name: this.quickMealName,
+        saveQuickMealRecord(journal, { day: this.day, slot: this.quickMealSlot, name: this.quickMealName,
+          mood: this.quickMealMood || undefined, energy: this.quickMealEnergy || undefined, note: this.quickMealNote,
+          photoId: this.quickMealPhotoChanged && this.quickMealPhotoId ? this.quickMealPhotoId : undefined,
+          photoMime: this.quickMealPhotoChanged && this.quickMealPhotoId ? this.quickMealPhotoMime : undefined,
+          clearPhoto: this.quickMealPhotoChanged && !this.quickMealPhotoId,
           recordId: this.quickMealId || undefined, snapshot: this.quickMealSnapshot || undefined });
       });
       this.page = 'history';
-      this.message = `${this.slotName(this.quickMealSlot)}已记下`;
-      this.quickMealId = ''; this.quickMealSnapshot = '';
-    } catch (error) { this.message = error instanceof Error ? error.message : '餐食记录保存失败，请重试'; }
+      this.message = `${this.slotName(this.quickMealSlot)}已保存；当天生活状态按本次填写合并保留。`;
+      if (this.quickMealPhotoChanged && oldPhotoId && oldPhotoId !== this.quickMealPhotoId && oldPhotoMime &&
+        oldPhotoId !== this.deletedPhotoId &&
+        !(this.data.local?.cooking ?? []).some((row: CookingLog): boolean => row.photoId === oldPhotoId)) {
+        removeStoredMealPhoto(this.folder, oldPhotoId, oldPhotoMime);
+      }
+      this.quickMealId = ''; this.quickMealSnapshot = ''; this.quickMealSaveFailed = false; this.quickMealPhotoChanged = false;
+    } catch (error) { this.quickMealSaveFailed = true; this.message = `${error instanceof Error ? error.message : '餐食记录保存失败'}。未确认保存，当前填写内容仍保留，可重试。`; }
+  }
+  private async chooseQuickMealPhoto(): Promise<void> {
+    try {
+      const selected: MealPhotoSelection | undefined = await chooseAndStoreMealPhoto(this.context(), journalPhotoIds(this.data));
+      if (!selected) { return; }
+      this.quickMealPhotoId = selected.photoId; this.quickMealPhotoMime = selected.mime; this.quickMealPhotoChanged = true;
+      this.message = '照片已保存在本机；保存餐次失败时仍可在当前表单重试。';
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : '照片未加入';
+      this.message = `${detail}。当前餐次与状态仍可无照片保存；此前已选照片保持不变。`;
+    }
+  }
+  private removeQuickMealPhoto(): void {
+    this.quickMealPhotoId = ''; this.quickMealPhotoMime = ''; this.quickMealPhotoChanged = true;
+    this.message = '保存后移除这张餐次照片；餐次和当天状态仍会保留。';
   }
   private deleteQuickMeal(): void {
+    const old = this.data.local?.cooking.find((row: CookingLog): boolean => row.id === this.quickMealId);
     try {
-      this.data = updateJournal(this.folder, (journal: Journal): void => {
-        deleteManualMeal(journal, this.quickMealId, this.quickMealSnapshot);
-      });
-      this.page = 'history'; this.message = '餐食补记已删除';
+      this.data = deleteQuickMealRecord(this.folder, this.quickMealId, this.quickMealSnapshot);
+      const undo = lifeUndoState(this.folder);
+      if (!old?.photoUnavailable && undo.visible && undo.until > 0) {
+        this.deletedPhotoId = old?.photoId ?? ''; this.deletedPhotoMime = old?.photoMime ?? '';
+        this.deletedPhotoUntil = undo.until;
+      } else if (!old?.photoUnavailable && old?.photoId && old.photoMime) {
+        this.cleanupUnusedPhoto(old.photoId, old.photoMime);
+      }
+      this.page = 'history'; this.message = '';
       this.quickMealId = ''; this.quickMealSnapshot = '';
-    } catch (error) { this.message = error instanceof Error ? error.message : '餐食记录删除失败，请重试'; }
+    } catch (error) {
+      this.message = `${error instanceof Error ? error.message : '餐食记录删除失败'}。未删除，当前记录仍保留，可重试。`;
+    }
   }
   private confirmDeleteQuickMeal(): void {
     this.getUIContext().showAlertDialog({ title: '删除这条餐食补记？',
-      message: '只删除这一条餐食补记，不影响其他餐食或生活记录。', autoCancel: true,
+      message: '只删除这一条餐食补记，不影响其他餐食或生活记录；8 秒内可在撤销条恢复。', autoCancel: true,
       primaryButton: { value: '保留记录', action: (): void => {} },
       secondaryButton: { value: '删除补记', action: (): void => { this.deleteQuickMeal(); } } });
   }
@@ -290,7 +394,14 @@ struct Today {
   private back(): void {
     if (this.deleteConfirm) { this.deleteConfirm = false; return; }
     if (this.page === 'meal-form') {
-      this.page = 'history'; this.message = ''; this.quickMealId = ''; this.quickMealSnapshot = ''; return;
+      if (!this.quickMealSaveFailed) {
+        this.page = 'history'; this.message = ''; this.quickMealId = ''; this.quickMealSnapshot = ''; return;
+      }
+      this.getUIContext().showAlertDialog({ title: '离开快捷记录？',
+        message: '当前填写内容尚未提交。留在表单可继续修改或重试保存；返回不会写入本机记录。',
+        primaryButton: { value: '留在表单', action: (): void => {} },
+        secondaryButton: { value: '返回当天', action: (): void => { this.page = 'history'; this.quickMealId = ''; this.quickMealSnapshot = ''; this.message = ''; } } });
+      return;
     }
     if (this.page === 'form' && !this.routeEntry) { this.page = 'history'; this.message = ''; return; }
     const router = this.getUIContext().getRouter();
@@ -322,6 +433,11 @@ struct Today {
   historyPage() {
     Scroll() {
       Column({ space: 0 }) {
+        Button('快速记一餐', { type: ButtonType.Normal }).recordControl().width('100%').constraintSize({ minHeight: 50 })
+          .fontSize(16).fontWeight(FontWeight.Medium).fontColor($r('app.color.v4_on_primary'))
+          .backgroundColor($r('app.color.v4_primary')).borderRadius(12).margin({ bottom: 16 })
+          .accessibilityText('打开今天的快捷记餐，默认选择当前餐次')
+          .onClick((): void => { this.openQuickMealForm(undefined, slotAt(new Date().getHours()), this.today); })
         Row({ space: 10 }) {
           Button({ type: ButtonType.Normal }) { this.icon($r('app.media.v4_back')) }.recordControl().width(44).padding(0).enabled(this.day > '1900-01-01')
             .accessibilityText('前一天').onClick((): void => { this.changeDay(-1); })
@@ -380,6 +496,12 @@ struct Today {
               if (record.selfCooked === false) {
                 Text('餐食补记 · 只计用餐记录，不计自炊').fontSize(13).fontColor($r('app.color.v4_muted'))
                   .width('100%').textAlign(TextAlign.Start)
+                if (!record.photoUnavailable && record.photoId && record.photoMime && storedMealPhotoUri(this.folder, record.photoId, record.photoMime)) {
+                  Image(storedMealPhotoUri(this.folder, record.photoId, record.photoMime)).width(92).height(72).borderRadius(8)
+                    .objectFit(ImageFit.Cover).accessibilityText('餐次照片')
+                } else if (record.photoId) {
+                  Text('照片附件不可用 · 可重新选择').fontSize(12).fontColor($r('app.color.v4_warning'))
+                }
               } else {
                 Text(cookingReviewSummary(record)).fontSize(13).fontColor($r('app.color.v4_muted'))
                   .width('100%').textAlign(TextAlign.Start)
@@ -409,6 +531,10 @@ struct Today {
   quickMealPage() {
     Scroll() {
       Column({ space: 0 }) {
+        Text('记录日期').fontSize(15).fontColor($r('app.color.v4_ink')).margin({ top: 20, bottom: 9 })
+        Button(this.day, { type: ButtonType.Normal }).recordControl().width('100%').constraintSize({ minHeight: 48 })
+          .fontColor($r('app.color.v4_ink')).border({ width: 1, color: $r('app.color.v4_outline') }).borderRadius(10)
+          .accessibilityText(`记录日期 ${this.day}，选择今天或过去日期`).onClick((): void => { this.openSelectedQuickDate(); })
         Text('餐次').fontSize(15).fontColor($r('app.color.v4_ink')).margin({ top: 20, bottom: 9 })
         Row({ space: 8 }) {
           ForEach(['breakfast', 'lunch', 'dinner'], (slot: string) => {
@@ -416,20 +542,65 @@ struct Today {
               .fontColor(this.quickMealSlot === slot ? $r('app.color.v4_accent') : $r('app.color.v4_ink'))
               .backgroundColor(this.quickMealSlot === slot ? $r('app.color.v4_tint') : Color.Transparent)
               .border({ width: 1, color: $r('app.color.v4_outline') }).borderRadius(10)
-              .onClick((): void => { this.quickMealSlot = slot; this.message = ''; })
+              .accessibilityText(`${this.slotName(slot)}${this.quickMealSlot === slot ? '，已选中' : ''}`)
+              .onClick((): void => { this.selectQuickMealSlot(slot); })
           }, (slot: string): string => slot)
         }.width('100%')
-        Text('吃了什么').fontSize(15).fontColor($r('app.color.v4_ink')).margin({ top: 22, bottom: 9 })
-        TextInput({ text: this.quickMealName, placeholder: '例如：外食、牛肉饭或自己做的菜' })
+        Text('心情 · 可跳过').fontSize(15).fontColor($r('app.color.v4_ink')).margin({ top: 22, bottom: 9 })
+        this.quickScoreField(true)
+        Text('精力 · 可跳过').fontSize(15).fontColor($r('app.color.v4_ink')).margin({ top: 18, bottom: 9 })
+        this.quickScoreField(false)
+        Text('餐食文字 · 可跳过').fontSize(15).fontColor($r('app.color.v4_ink')).margin({ top: 22, bottom: 9 })
+        TextInput({ text: this.quickMealName, placeholder: '例如：外食、牛肉饭或自己做的菜；最多 80 个字' })
           .fontSize(16).fontColor($r('app.color.v4_ink')).backgroundColor(Color.Transparent).height(this.fieldHeight())
-          .border({ width: 1, color: $r('app.color.v4_outline') }).borderRadius(10)
+          .border({ width: 1, color: $r('app.color.v4_outline') }).borderRadius(10).accessibilityText('餐食文字，可跳过，最多 80 个字')
           .onChange((text: string): void => { this.quickMealName = text; this.message = ''; })
-        Button('外食', { type: ButtonType.Normal }).recordControl().fontSize(14).margin({ top: 10 })
-          .onClick((): void => { this.quickMealName = '外食'; this.message = ''; })
-        Text('这条记录只计用餐，不计入自炊统计。').fontSize(13).fontColor($r('app.color.v4_muted'))
-          .width('100%').margin({ top: 20 })
+        Text('当天短记 · 留空时保留已有内容').fontSize(15).fontColor($r('app.color.v4_ink')).margin({ top: 20, bottom: 9 })
+        TextArea({ text: this.quickMealNote, placeholder: '写一两句今天的感受，可跳过' }).width('100%').constraintSize({ minHeight: 92 })
+          .fontSize(16).fontColor($r('app.color.v4_ink')).placeholderColor($r('app.color.v4_muted')).backgroundColor(Color.Transparent)
+          .border({ width: 1, color: $r('app.color.v4_outline') }).borderRadius(10).padding(12).accessibilityText('当天短记')
+          .onChange((text: string): void => { this.quickMealNote = text; this.message = ''; })
+        Text('只选餐次也能保存；这条记录明确不计入自炊统计。留空的心情、精力和短记会保留当天已有值。')
+          .fontSize(13).lineHeight(22).fontColor($r('app.color.v4_muted')).width('100%').margin({ top: 18 })
+        Text('餐次照片可选并只保存在本机。JSON 备份不含餐次照片；v4 完整备份可携带照片。')
+          .fontSize(13).lineHeight(22).fontColor($r('app.color.v4_muted')).width('100%').margin({ top: 18 })
+        Text('支持 JPEG、PNG、WebP；每张照片最多 5 MiB。')
+          .fontSize(12).lineHeight(18).fontColor($r('app.color.v4_muted')).width('100%').margin({ top: 4 })
+        if (this.quickMealPhotoId && this.quickMealPhotoMime && storedMealPhotoUri(this.folder, this.quickMealPhotoId, this.quickMealPhotoMime)) {
+          Image(storedMealPhotoUri(this.folder, this.quickMealPhotoId, this.quickMealPhotoMime)).width('100%').height(176)
+            .borderRadius(12).objectFit(ImageFit.Cover).accessibilityText('已选餐次照片，仅保存在本机')
+        } else if (this.quickMealPhotoId) {
+          Text('这张照片在本机不可用。可重新选择或移除；餐次与状态仍可保存。')
+            .fontSize(13).lineHeight(22).fontColor($r('app.color.v4_warning')).width('100%').margin({ top: 12 })
+        }
+        Row({ space: 10 }) {
+          Button(this.quickMealPhotoId ? '更换照片' : '添加照片', { type: ButtonType.Normal }).recordControl().constraintSize({ minHeight: 48 })
+            .accessibilityText('从相册选择餐次照片，可跳过').onClick((): void => { this.chooseQuickMealPhoto(); })
+          if (this.quickMealPhotoId) {
+            Button('移除照片', { type: ButtonType.Normal }).recordControl().constraintSize({ minHeight: 48 })
+              .accessibilityText('移除这张餐次照片').onClick((): void => { this.removeQuickMealPhoto(); })
+          }
+        }.width('100%').margin({ top: 12 })
       }.width('100%').alignItems(HorizontalAlign.Start).padding({ left: 20, right: 20, bottom: 20 })
     }.width('100%').layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)
+  }
+  @Builder
+  quickScoreField(mood: boolean) {
+    Row({ space: 7 }) {
+      ForEach([1, 2, 3, 4, 5], (value: number) => {
+        Button(String(value), { type: ButtonType.Normal }).recordControl().layoutWeight(1).constraintSize({ minHeight: 48, minWidth: 44 })
+          .fontSize(18).padding(0).fontColor((mood ? this.quickMealMood : this.quickMealEnergy) === value ?
+            $r('app.color.v4_on_primary') : $r('app.color.v4_ink'))
+          .backgroundColor((mood ? this.quickMealMood : this.quickMealEnergy) === value ? $r('app.color.v4_check') : Color.Transparent)
+          .border({ width: 1, color: $r('app.color.v4_outline') }).borderRadius(10)
+          .accessibilityText(`${mood ? '心情' : '精力'} ${value} 分，${(mood ? ['很低落', '有点低落', '平平常常', '还不错', '很好'] : ['很疲惫', '有点累', '一般', '有精神', '很充沛'])[value - 1]}${(mood ? this.quickMealMood : this.quickMealEnergy) === value ? '，已选中' : ''}`)
+          .onClick((): void => { if (mood) { this.quickMealMood = value; } else { this.quickMealEnergy = value; } this.message = ''; })
+      }, (value: number): string => String(value))
+    }.width('100%')
+    Row() {
+      Text(mood ? '1 · 很低落' : '1 · 很疲惫').fontSize(12).fontColor($r('app.color.v4_muted')).layoutWeight(1)
+      Text(mood ? '5 · 很好' : '5 · 很充沛').fontSize(12).fontColor($r('app.color.v4_muted'))
+    }.width('100%').margin({ top: 7 })
   }
   @Builder
   formPage() {
@@ -515,10 +686,16 @@ struct Today {
           Text(this.message).fontSize(14).fontColor($r('app.color.v4_warning')).width('100%')
           if (this.page === 'form' && this.editing) {
             Button('重新打开最新记录', { type: ButtonType.Normal }).recordControl().fontSize(13).onClick((): void => { this.reopen(); })
+          } else if (this.page === 'meal-form' && this.message.includes('历史记录占用')) {
+            Button('查看当天记录', { type: ButtonType.Normal }).recordControl().fontSize(13)
+              .onClick((): void => { this.page = 'history'; this.message = '可查看已有餐次；当前失败的快捷记录没有写入。'; this.refresh(); })
           } else if (this.page === 'history') { Button('重新读取', { type: ButtonType.Normal }).recordControl().fontSize(13).onClick((): void => { this.message = ''; this.refresh(); }) }
         }.width('100%').padding({ left: 20, right: 20, top: 8, bottom: 8 })
       }
-      if (this.page !== 'meal-form') { Column() { HealthUndoBar({ folder: this.folder, onChanged: (): void => { this.refresh(); } }) }.width('100%').padding({ left: 20, right: 20 }) }
+      if (this.page !== 'meal-form') {
+        Column() { LifeUndoBar({ folder: this.folder, onChanged: (): void => { this.message = ''; this.refresh(); } }) }.width('100%').padding({ left: 20, right: 20 })
+        Column() { HealthUndoBar({ folder: this.folder, onChanged: (): void => { this.refresh(); } }) }.width('100%').padding({ left: 20, right: 20 })
+      }
       if (this.page === 'form') {
         if (!this.deleteConfirm) {
           Column() { this.primary(this.editing ? '保存修改' : '保存记录', (): void => { this.saveForm(); }) }

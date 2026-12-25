@@ -381,15 +381,24 @@ private fun BackupSettingsScreen(
     SettingsSubpageScaffold(title = "备份与恢复", onBack = onBack) {
         item { FeedbackBanner(viewModel.notice.value) { viewModel.notice.value = null } }
         item { SettingsSection("本机备份") {
-            Text("完整备份包含每日目标、健康与生活记录、计划、收藏、采购进度和提醒。个人账号菜谱仍保存在服务端。",
+            Text("完整备份包含每日目标、健康与生活记录、计划、收藏、采购进度、提醒和可用的餐次照片；仅数据备份不含照片。个人账号菜谱仍保存在服务端。",
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                SettingsAction("导出备份文件", "保存一份当前本机资料", enabled = !loading) {
+            SettingsAction("导出完整备份（含照片）", "餐次照片随本机资料一并保存", enabled = !loading) {
                 scope.launch {
                     try {
                         pendingExport = viewModel.backupJson()
                         exportLauncher.launch("贪狼化忌备份.json")
                     } catch (error: CancellationException) { throw error }
                     catch (error: Exception) { viewModel.notice.value = AppNotice("无法创建备份。${error.message.orEmpty()}", true) }
+                }
+            }
+            SettingsAction("导出仅数据备份（不含照片）", "仅 JSON 资料；恢复后附件会标为不可用", enabled = !loading) {
+                scope.launch {
+                    try {
+                        pendingExport = viewModel.jsonOnlyBackup()
+                        exportLauncher.launch("贪狼化忌仅数据备份.json")
+                    } catch (error: CancellationException) { throw error }
+                    catch (error: Exception) { viewModel.notice.value = AppNotice("无法创建仅数据备份。${error.message.orEmpty()}", true) }
                 }
             }
             SettingsAction("从备份恢复", "选择文件并先查看覆盖范围", enabled = !loading) {
@@ -410,9 +419,10 @@ private fun BackupSettingsScreen(
                 val reminders = withContext(Dispatchers.IO) {
                     runCatching { ReminderEngine.restoreStateSnapshot(context) }.getOrNull()
                 }
-                if (current != preview.current || reminders != preview.reminders) {
+                val updatedPreview = preview.afterLiveSnapshot(current, reminders)
+                if (updatedPreview !== preview) {
                     if (!viewModel.restoreBusy.value && viewModel.restorePreview.value === preview) {
-                        viewModel.restorePreview.value = preview.invalidate()
+                        viewModel.restorePreview.value = updatedPreview
                     }
                     break
                 }
@@ -755,6 +765,8 @@ private fun restoreAnalysis(
     val currentStateCount = current.life.states.size
     val backupMealCount = backupLife?.meals?.size
     val currentMealCount = current.life.meals.size
+    val backupPhotoCount = backupLife?.meals?.count { it.photoId != null }
+    val unavailablePhotoCount = unavailableBackupPhotoCount(backup)
     val backupFavorites = backupLife?.favorites?.size
     val currentFavorites = current.life.favorites.size
     val backupGroceryRows = backupLife?.basket?.rows?.size
@@ -768,7 +780,8 @@ private fun restoreAnalysis(
         backupPlanCount?.let { "计划 $it 项" },
         backupSeriesCount?.let { "重复事项 $it 个 · 完成/跳过 ${backupLife?.occurrences?.size ?: 0} 次" },
         backupStateCount?.let { "状态短记 $it 天" },
-        backupMealCount?.let { "自炊 $it 餐" },
+        backupMealCount?.let { "共 $it 餐" },
+        backupPhotoCount?.let { if (backup.mediaIncluded) "餐次照片 " + (it - unavailablePhotoCount) + " 张可用" + (if (unavailablePhotoCount == 0) "" else " · 附件不可用 " + unavailablePhotoCount + " 张") else "仅数据备份 · 不含餐次照片（附件不可用 " + it + " 张）" },
         backupFavorites?.let { "收藏 $it 道" },
         backupGroceryRows?.let { "采购食材 $it 种" },
         backup.reminderRules?.let {
@@ -802,7 +815,8 @@ private fun restoreAnalysis(
         "重复计划 ${backupSeriesCount?.toString() ?: "未包含"} → $currentSeriesCount；恢复后 ${backupSeriesCount?.toString() ?: "保留本机 $currentSeriesCount 项"}",
         "发生记录 ${backupLife?.occurrences?.size?.toString() ?: "未包含"} → ${current.life.occurrences.size}；恢复后 ${backupLife?.occurrences?.size?.toString() ?: "保留本机 ${current.life.occurrences.size} 项"}",
         "状态短记 ${backupStateCount?.toString() ?: "未包含"} → $currentStateCount；恢复后 ${backupStateCount?.toString() ?: "保留本机 $currentStateCount 天"}",
-        "自炊餐次 ${backupMealCount?.toString() ?: "未包含"} → $currentMealCount；恢复后 ${backupMealCount?.toString() ?: "保留本机 $currentMealCount 餐"}",
+        "餐次 ${backupMealCount?.toString() ?: "未包含"} → $currentMealCount；恢复后 ${backupMealCount?.toString() ?: "保留本机 $currentMealCount 餐"}",
+        "餐次照片 " + (backupPhotoCount?.let { "备份 " + it + " 张，其中 " + unavailablePhotoCount + " 张不可用" } ?: "未包含") + "；缺失照片仅标记不可用并保留餐次与当天状态",
         "收藏 ${backupFavorites?.toString() ?: "未包含"} → $currentFavorites；恢复后 ${backupFavorites?.toString() ?: "保留本机 $currentFavorites 道"}",
         "采购食材 ${backupGroceryRows?.toString() ?: "未包含"} → $currentGroceryRows；恢复后 ${backupGroceryRows?.toString() ?: "保留本机 $currentGroceryRows 项"}",
         "提醒 ${backupReminders?.let { "备份 $it 条规则" } ?: "备份未包含"} → 本机 ${currentReminderSummary?.rules ?: currentReminderCount} 条规则；恢复后 ${backupReminders?.let { "$it 条全部暂停并清除稍后/通知实例" } ?: "保留本机规则及实例"}",
@@ -814,6 +828,7 @@ private fun restoreAnalysis(
         if (backup.life == null) add("文件未包含的计划、收藏、采购和做菜进度保留本机。")
         if (backup.reminderRules == null) add("文件未包含的提醒保留本机。")
         add("个人账号菜谱与照片不包含在本机备份中。")
+        if (unavailablePhotoCount > 0) add("有 " + unavailablePhotoCount + " 张餐次照片缺失或校验失败；餐次与当天状态仍会恢复，可重新选择或重新导出含照片备份。")
     }.joinToString(" ")
     return RestoreAnalysis(
         backupSummary = facts.joinToString(" · "),

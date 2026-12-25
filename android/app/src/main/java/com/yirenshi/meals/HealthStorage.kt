@@ -11,13 +11,23 @@ import java.io.FileOutputStream
 import java.security.MessageDigest
 
 internal data class HealthBackup(val goals: DailyGoals, val entries: List<HealthEntry>?, val life: LifeData? = null,
-    val reminderRules: String? = null) {
+    val reminderRules: String? = null, val mediaManifest: List<MealMediaAsset> = emptyList(),
+    val mediaIncluded: Boolean = false, val mediaProblems: Set<String> = emptySet(), val mediaMalformed: Boolean = false,
+    private val decodePhoto: (ByteArray) -> Boolean = ::decodeBackupPhoto) {
+    val unavailablePhotoIds = validateBackupPhotoIds(this, decodePhoto)
     val summary: String get() {
         val target = "每日目标：饮水 ${goals.waterMl} mL · 睡眠 ${goals.sleepMinutes} 分钟 · 运动 ${goals.workoutMinutes} 分钟"
         val rows = entries ?: return "$target\n旧版目标备份。确认后只恢复目标，保留本机健康记录。"
         val range = if (rows.isEmpty()) "没有健康记录" else "${rows.minOf { it.day }} 至 ${rows.maxOf { it.day }}"
         val counts = HealthKind.values().associateWith { kind -> rows.count { it.kind == kind } }
-        val extra = life?.let { "同时恢复本机生活资料、${it.plans.size} 条计划、${it.meals.size} 餐和采购进度。" } ?: "保留现有计划、采购及生活资料。"
+        val photoCount = life?.meals?.count { it.photoId != null } ?: 0
+        val unavailable = unavailableBackupPhotoCount(this)
+        val media = when {
+            mediaIncluded -> "含照片 ${photoCount - unavailable} 张${if (unavailable == 0) "" else " · 附件不可用 $unavailable 张"}。"
+            photoCount > 0 -> "照片未包含，恢复后附件不可用 $photoCount 张。"
+            else -> "仅数据备份（不含照片）。"
+        }
+        val extra = life?.let { "同时恢复本机生活资料、${it.plans.size} 条计划、${it.meals.size} 餐和采购进度。$media" } ?: "保留现有计划、采购及生活资料。"
         val reminders = reminderRules?.let { "\n还原 ${ReminderEngine.validateBackup(it)} 条提醒。恢复后可在设置里重新启用。" }.orEmpty()
         return "$target\n$range\n饮水 ${counts[HealthKind.WATER]} 条 · 睡眠 ${counts[HealthKind.SLEEP]} 条 · 运动 ${counts[HealthKind.WORKOUT]} 条\n$extra$reminders"
     }
@@ -131,7 +141,9 @@ internal fun decodeBackup(raw: String): HealthBackup {
     val root = input.nextValue() as? JSONObject ?: error("健康备份须为 JSON 对象")
     require(input.nextClean() == '\u0000') { "备份文件结尾含多余内容" }
     val version = root.integer("version")
-    require(root.text("format") == FORMAT && version in 1..4) { "请选择 Android 本机备份" }
+    val format = root.text("format")
+    if (format == FORMAT && version == 5) return requireNotNull(decodeMealMediaBackup(raw))
+    require(format == FORMAT && version in 1..4) { "请选择 Android 本机备份" }
     if (version >= 3) {
         val payload = root.text("payload")
         val reminders = if (version == 4) root.text("reminders") else null

@@ -61,7 +61,8 @@ export interface CookedMeal {
   rating?: number;
   actualMinutes?: number;
 }
-export interface CookingLog extends CookedMeal, IdentifiedRecord { slot: string; }
+export interface MealPhotoReference { photoId?: string; photoMime?: string; photoUnavailable?: boolean; }
+export interface CookingLog extends CookedMeal, IdentifiedRecord, MealPhotoReference { slot: string; }
 export interface LocalJournalData {
   recipes: CatalogRecipe[];
   cooking: CookingLog[];
@@ -180,9 +181,12 @@ function validMeal(m: MealPlan): boolean {
 export function validCookingLog(log: CookingLog): boolean {
   return !!log && nonempty(log.id) && validDay(log.day) && mealSlot(log.slot) && strings(log.recipeIds) &&
     log.recipeIds.length > 0 && distinct(log.recipeIds) && (log.mealId === undefined || nonempty(log.mealId)) &&
+    (log.photoId === undefined || /^[0-9]{13}-[a-z0-9]{6}$/.test(log.photoId)) &&
+    (log.photoMime === undefined || log.photoMime === 'image/jpeg' || log.photoMime === 'image/png' || log.photoMime === 'image/webp') &&
+    ((log.photoId === undefined) === (log.photoMime === undefined)) &&
+    (log.photoUnavailable === undefined || typeof log.photoUnavailable === 'boolean') &&
     (log.manualMealName === undefined || (nonempty(log.manualMealName) && log.manualMealName.length <= 80 && log.selfCooked === false)) &&
     (log.selfCooked === undefined || typeof log.selfCooked === 'boolean') &&
-    (log.selfCooked !== false || nonempty(log.manualMealName ?? '')) &&
     (log.rating === undefined || (positiveInteger(log.rating) && log.rating <= 5)) &&
     (log.actualMinutes === undefined || positiveInteger(log.actualMinutes));
 }

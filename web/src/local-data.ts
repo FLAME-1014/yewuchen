@@ -34,6 +34,11 @@ export interface CookedMeal {
   recipeId: string
   recipeName: string
   completedAt: string
+  selfCooked?: boolean
+  manualMealName?: string
+  photoId?: string
+  photoMime?: string
+  photoUnavailable?: boolean
   sessionId?: string
   recipeIds?: string[]
   actualMinutes?: number
@@ -55,11 +60,22 @@ export interface LocalAppData {
 
 export interface LocalBackup {
   kind: 'yirenshi-web-local-backup'
-  version: 4
+  version: 4 | 5
   exportedAt: string
   sourceVersion?: number
   data: LocalAppData
   shopping: ShoppingState
+  mediaManifest?: MealMediaManifestEntry[]
+}
+
+export interface MealMediaManifestEntry {
+  photoId: string
+  mime: string
+  byteLength: number
+  sha256: string
+  recordIds: string[]
+  available: boolean
+  bytesBase64?: string
 }
 
 const localDataKey = '{{SECRET_a1sgmrcd}}'
@@ -120,6 +136,14 @@ function isValidCookedMeal(value: unknown): value is CookedMeal {
     typeof value.recipeId === 'string' && value.recipeId.trim().length > 0 &&
     typeof value.recipeName === 'string' && value.recipeName.trim().length > 0 &&
     typeof value.completedAt === 'string' && Number.isFinite(Date.parse(value.completedAt)) &&
+    (value.selfCooked === undefined || typeof value.selfCooked === 'boolean') &&
+    (value.manualMealName === undefined || text(value.manualMealName)) &&
+    (value.selfCooked !== false || text(value.manualMealName)) &&
+    ((value.photoId === undefined) === (value.photoMime === undefined)) &&
+    (value.photoId === undefined || (typeof value.photoId === 'string' && /^[a-zA-Z0-9_-]{8,100}$/.test(value.photoId))) &&
+    (value.photoMime === undefined || ['image/jpeg', 'image/png', 'image/webp'].includes(String(value.photoMime))) &&
+    (value.photoUnavailable === undefined || typeof value.photoUnavailable === 'boolean') &&
+    (value.photoUnavailable !== true || typeof value.photoId === 'string') &&
     (value.sessionId === undefined || (typeof value.sessionId === 'string' && value.sessionId.trim().length > 0)) &&
     (value.recipeIds === undefined || (Array.isArray(value.recipeIds) && value.recipeIds.length > 0 &&
       value.recipeIds.every((id) => typeof id === 'string' && id.trim().length > 0) && new Set(value.recipeIds).size === value.recipeIds.length &&
@@ -141,7 +165,7 @@ function isValidFavoriteRecipeIds(value: unknown): value is string[] {
 }
 
 export function parseLocalData(value: unknown): LocalAppData | null {
-  if (!isRecord(value) || ![1, 2, 3, 4].includes(Number(value.version)) || typeof value.welcomeSeen !== 'boolean' ||
+  if (!isRecord(value) || ![1, 2, 3, 4, 5].includes(Number(value.version)) || typeof value.welcomeSeen !== 'boolean' ||
     !['light', 'dark', 'system'].includes(String(value.theme)) || !isRecord(value.goals) ||
     !inRange(value.goals.waterMl, 500, 5000) || value.goals.waterMl % 250 !== 0 ||
     !inRange(value.goals.sleepMinutes, 240, 720) || value.goals.sleepMinutes % 30 !== 0 ||
@@ -168,6 +192,10 @@ export function parseLocalData(value: unknown): LocalAppData | null {
     cookedMeals: cookedMeals.map((meal) => ({
       id: meal.id, day: meal.day, mealSlot: meal.mealSlot, recipeId: meal.recipeId, recipeName: meal.recipeName,
       completedAt: meal.completedAt,
+      ...(typeof meal.selfCooked === 'boolean' ? { selfCooked: meal.selfCooked } : {}),
+      ...(text(meal.manualMealName) ? { manualMealName: meal.manualMealName } : {}),
+      ...(text(meal.photoId) && text(meal.photoMime) ? { photoId: meal.photoId, photoMime: meal.photoMime } : {}),
+      ...(meal.photoUnavailable === true ? { photoUnavailable: true } : {}),
       ...(text(meal.sessionId) ? { sessionId: meal.sessionId } : {}),
       ...(Array.isArray(meal.recipeIds) && meal.recipeIds.every(text) ? { recipeIds: [...meal.recipeIds] } : {}),
       ...(meal.actualMinutes !== undefined ? { actualMinutes: meal.actualMinutes } : {}),
@@ -190,14 +218,19 @@ export function defaultLocalData(): LocalAppData {
   }
 }
 
-export function loadLocalData(): LocalAppData {
+// Cleanup must distinguish an empty saved library from one we could not read.
+export function readStoredLocalData({ allowMissing = false } = {}): LocalAppData | null {
   try {
     const stored = localStorage.getItem(localDataKey)
-    if (!stored) return defaultLocalData()
-    return parseLocalData(JSON.parse(stored)) ?? defaultLocalData()
+    if (stored === null) return allowMissing ? defaultLocalData() : null
+    return parseLocalData(JSON.parse(stored))
   } catch {
-    return defaultLocalData()
+    return null
   }
+}
+
+export function loadLocalData(): LocalAppData {
+  return readStoredLocalData() ?? defaultLocalData()
 }
 
 export function saveLocalData(data: LocalAppData): void {
@@ -256,9 +289,130 @@ export function saveCookedMeal(meals: CookedMeal[], draft: CookedMealDraft, comp
     ...draft,
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     completedAt,
+    selfCooked: draft.selfCooked ?? true,
   }
   if (!isValidCookedMeal(meal)) throw new Error('餐食记录内容无效，未保存。')
   return [...meals, meal]
+}
+
+export interface QuickMealDraft {
+  day: string
+  mealSlot: CookedMealSlot
+  manualMealName: string
+  id?: string
+  photoId?: string
+  photoMime?: string
+  removePhoto?: boolean
+}
+
+export interface QuickMealStateDraft {
+  mood?: number
+  energy?: number
+  note?: string
+}
+
+export function isSelfCookedMeal(meal: CookedMeal): boolean {
+  return meal.selfCooked !== false
+}
+
+export function isQuickMeal(meal: CookedMeal): boolean {
+  return meal.selfCooked === false && text(meal.manualMealName)
+}
+
+export function clearMealPhotoUnavailable(meal: CookedMeal): CookedMeal {
+  const { photoUnavailable: _unavailable, ...available } = meal
+  return available
+}
+
+export function selfCookedMealCount(meals: CookedMeal[], days?: string[]): number {
+  return meals.filter((meal) => isSelfCookedMeal(meal) && (!days || days.includes(meal.day))).length
+}
+
+export function quickMealDaySnapshot(data: LocalAppData, day: string): string {
+  return JSON.stringify({
+    meals: data.cookedMeals.filter((meal) => meal.day === day),
+    state: data.life.states.find((state) => state.day === day) ?? null,
+  })
+}
+
+export function saveQuickMeal(meals: CookedMeal[], draft: QuickMealDraft, completedAt = new Date().toISOString()): CookedMeal[] {
+  const manualMealName = draft.manualMealName.trim()
+  if (!isValidDay(draft.day) || !['breakfast', 'lunch', 'dinner'].includes(draft.mealSlot) || !manualMealName) {
+    throw new Error('请填写有效日期、餐次和餐食描述。')
+  }
+  const existing = meals.find((meal) => meal.day === draft.day && meal.mealSlot === draft.mealSlot)
+  if (existing && !isQuickMeal(existing)) {
+    throw new Error('这个餐次已有自炊或历史记录，补记没有覆盖。请先查看当天记录。')
+  }
+  if (draft.id && existing?.id !== draft.id) {
+    throw new Error('这条补记已变化或不存在，请重新读取当天记录后再保存。')
+  }
+  const id = existing?.id ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  const preservedPhoto = !draft.removePhoto && !draft.photoId && existing?.photoId && existing.photoMime
+    ? { photoId: existing.photoId, photoMime: existing.photoMime, ...(existing.photoUnavailable ? { photoUnavailable: true } : {}) }
+    : {}
+  const baseExisting: Partial<CookedMeal> = existing ? { ...existing } : {}
+  if (draft.removePhoto) {
+    delete baseExisting.photoId
+    delete baseExisting.photoMime
+    delete baseExisting.photoUnavailable
+  } else if (draft.photoId) delete baseExisting.photoUnavailable
+  const meal: CookedMeal = {
+    ...baseExisting,
+    id,
+    day: draft.day,
+    mealSlot: draft.mealSlot,
+    recipeId: existing?.recipeId ?? `manual-meal:${id}`,
+    recipeName: manualMealName,
+    manualMealName,
+    selfCooked: false,
+    completedAt: existing?.completedAt ?? completedAt,
+    ...(draft.photoId && draft.photoMime ? { photoId: draft.photoId, photoMime: draft.photoMime } : preservedPhoto),
+  }
+  if (!isValidCookedMeal(meal)) throw new Error('餐食补记内容无效，未保存。')
+  return existing ? meals.map((item) => item.id === existing.id ? meal : item) : [...meals, meal]
+}
+
+export function saveQuickMealWithState(
+  data: LocalAppData,
+  draft: QuickMealDraft,
+  stateDraft: QuickMealStateDraft = {},
+  completedAt = new Date().toISOString(),
+): LocalAppData {
+  const cookedMeals = saveQuickMeal(data.cookedMeals, draft, completedAt)
+  const current = data.life.states.find((state) => state.day === draft.day)
+  const noteProvided = stateDraft.note !== undefined && Boolean(stateDraft.note.trim())
+  const hasStateInput = stateDraft.mood !== undefined || stateDraft.energy !== undefined || noteProvided
+  if (!hasStateInput) return { ...data, cookedMeals }
+
+  const merged = {
+    day: draft.day,
+    mood: stateDraft.mood ?? current?.mood ?? null,
+    energy: stateDraft.energy ?? current?.energy ?? null,
+    note: noteProvided ? stateDraft.note! : current?.note ?? '',
+  }
+  const states = current
+    ? data.life.states.map((state) => state.day === draft.day ? merged : state)
+    : [...data.life.states, merged]
+  const life = parseLifeData({ ...data.life, states })
+  if (!life) throw new Error('当天状态内容无效，餐食和状态都未保存。')
+  return { ...data, cookedMeals, life }
+}
+
+export function deleteQuickMeal(data: LocalAppData, id: string): { data: LocalAppData; meal: CookedMeal } {
+  const meal = data.cookedMeals.find((item) => item.id === id)
+  if (!meal || !isQuickMeal(meal)) throw new Error('只可删除已经补记的餐次，请刷新后重试。')
+  return { data: { ...data, cookedMeals: data.cookedMeals.filter((item) => item.id !== id) }, meal }
+}
+
+export function undoQuickMealDeletion(data: LocalAppData, meal: CookedMeal, expectedSnapshot: string): LocalAppData {
+  if (JSON.stringify(data) !== expectedSnapshot) {
+    throw new Error('本机资料在删除后已变化，撤销没有覆盖新内容。')
+  }
+  if (data.cookedMeals.some((item) => item.day === meal.day && item.mealSlot === meal.mealSlot)) {
+    throw new Error('这个餐次已有新记录，撤销没有覆盖它。')
+  }
+  return { ...data, cookedMeals: [...data.cookedMeals, meal] }
 }
 
 export function createLocalBackup(data: LocalAppData, shopping: ShoppingState = emptyShoppingState()): LocalBackup {
@@ -280,6 +434,34 @@ function privateShoppingBackup(shopping: ShoppingState): ShoppingState {
   return { ...shopping, items: [], boughtKeys: [], dirty: true }
 }
 
+function parseMealManifest(items: unknown[], meals: CookedMeal[]): MealMediaManifestEntry[] {
+  // Count by photoId before validating fields: a malformed duplicate is still a conflict.
+  const rows = new Map<string, Record<string, unknown> | null>()
+  for (const item of items) {
+    if (!isRecord(item) || typeof item.photoId !== 'string') continue
+    rows.set(item.photoId, rows.has(item.photoId) ? null : item)
+  }
+  const references = new Map<string, { mime: string; recordIds: string[] }>()
+  for (const { id, photoId, photoMime } of meals) {
+    if (!photoId || !photoMime || !rows.has(photoId)) continue
+    const ref = references.get(photoId) ?? { mime: photoMime, recordIds: [] }
+    ref.recordIds.push(id)
+    references.set(photoId, ref)
+  }
+  return [...references].map(([photoId, { mime, recordIds }]) => {
+    const row = rows.get(photoId)
+    const supplied = Array.isArray(row?.recordIds) ? row.recordIds : []
+    const ids = new Set(supplied)
+    if (!row || typeof row.mime !== 'string' || typeof row.sha256 !== 'string' ||
+      typeof row.byteLength !== 'number' || !Number.isSafeInteger(row.byteLength) || row.byteLength < 0 ||
+      supplied.length !== recordIds.length || !recordIds.every(id => ids.has(id))) {
+      return { photoId, mime, recordIds, byteLength: 0, sha256: '', available: false }
+    }
+    return { photoId, mime: row.mime, byteLength: row.byteLength, sha256: row.sha256, recordIds,
+      available: row.available === true, ...(typeof row.bytesBase64 === 'string' ? { bytesBase64: row.bytesBase64 } : {}) }
+  })
+}
+
 export function parseLocalBackup(text: string): LocalBackup {
   let value: unknown
   try {
@@ -287,7 +469,7 @@ export function parseLocalBackup(text: string): LocalBackup {
   } catch {
     throw new Error('所选文件不是完整的 JSON 备份。')
   }
-  if (!isRecord(value) || value.kind !== 'yirenshi-web-local-backup' || ![1, 2, 3, 4].includes(Number(value.version)) ||
+  if (!isRecord(value) || value.kind !== 'yirenshi-web-local-backup' || ![1, 2, 3, 4, 5].includes(Number(value.version)) ||
     typeof value.exportedAt !== 'string' || !Number.isFinite(Date.parse(value.exportedAt))) {
     throw new Error('所选文件不是一人食 Web 本地备份。')
   }
@@ -295,7 +477,10 @@ export function parseLocalBackup(text: string): LocalBackup {
   if (!data) throw new Error('备份里的本地资料格式无效。')
   const shopping = Number(value.version) >= 3 ? parseShoppingStateSnapshot(value.shopping) : emptyShoppingState()
   if (!shopping) throw new Error('备份里的采购工作状态格式无效。')
-  return { kind: 'yirenshi-web-local-backup', version: 4, sourceVersion: Number(value.version), exportedAt: value.exportedAt, data, shopping: privateShoppingBackup(shopping) }
+  const mediaManifest = Number(value.version) === 5 && Array.isArray(value.mediaManifest)
+    ? parseMealManifest(value.mediaManifest, data.cookedMeals)
+    : undefined
+  return { kind: 'yirenshi-web-local-backup', version: Number(value.version) === 5 ? 5 : 4, sourceVersion: Number(value.version), exportedAt: value.exportedAt, data, shopping: privateShoppingBackup(shopping), ...(mediaManifest ? { mediaManifest } : {}) }
 }
 
 function themeLabel(theme: LocalAppData['theme']): string {
@@ -385,6 +570,13 @@ export function localBackupSummary(
   const comparisonLines = [
     ...(fileName ? [`备份文件：${fileName}`] : []),
     `备份创建时间：${new Date(backup.exportedAt).toLocaleString('zh-CN')} · 格式 v${version}`,
+    ...(version >= 5
+      ? [`餐次照片：${backup.mediaManifest?.filter((item) => item.available && item.bytesBase64).length ?? 0}/${backup.mediaManifest?.length ?? 0} 项含字节，恢复时会逐项校验。${backup.data.cookedMeals.some((meal) => meal.photoId) ? '缺图或校验失败会保留餐次并标记附件不可用，可重试或重新导出含照片备份。' : ''}`]
+      : ['餐次照片：此 JSON-only 备份不含照片字节；原有照片引用恢复后会标记附件不可用。']),
+    ...(version >= 5 ? (backup.mediaManifest ?? []).map((item) => '附件 ' + item.photoId.slice(-12) + ' · ' + item.mime + ' · ' + item.byteLength + ' 字节 · ' + item.recordIds.length + ' 条餐次 · ' + (item.available && item.bytesBase64 ? '待校验' : '不可用')) : []),
+    ...(version >= 5 ? backup.data.cookedMeals
+      .filter((meal) => meal.photoId && !(backup.mediaManifest ?? []).some((item) => item.photoId === meal.photoId))
+      .map((meal) => '附件 ' + meal.photoId?.slice(-12) + ' · 清单缺失 · 不可用') : []),
     '逐类对照：备份值 → 本机当前值 → 确认后的恢复结果',
     dataCategory('每日目标', 1,
       `${backupData.goals.waterMl} ml · 睡眠 ${backupData.goals.sleepMinutes} 分钟 · 运动 ${backupData.goals.workoutMinutes} 分钟`,
@@ -393,7 +585,7 @@ export function localBackupSummary(
       const label = kind === 'water' ? '饮水记录' : kind === 'sleep' ? '睡眠记录' : '运动记录'
       return dataCategory(label, 2, countValue(entries(backupData, kind), '条'), currentDataValue ? countValue(entries(currentDataValue, kind), '条') : undefined)
     }),
-    dataCategory('自炊餐次', 3, countValue(backupData.cookedMeals.length, '餐'), currentDataValue ? countValue(currentDataValue.cookedMeals.length, '餐') : undefined),
+    dataCategory('自炊餐次', 3, countValue(selfCookedMealCount(backupData.cookedMeals), '餐'), currentDataValue ? countValue(selfCookedMealCount(currentDataValue.cookedMeals), '餐') : undefined),
     dataCategory('菜谱收藏', 3, countValue(backupData.favoriteRecipeIds.length, '道'), currentDataValue ? countValue(currentDataValue.favoriteRecipeIds.length, '道') : undefined),
     lifeCategory('单次计划', plans(backupData), currentDataValue ? plans(currentDataValue) : undefined),
     lifeCategory('重复计划', countValue(seriesCount(backupData, 'plan'), '项'), currentDataValue ? countValue(seriesCount(currentDataValue, 'plan'), '项') : undefined),

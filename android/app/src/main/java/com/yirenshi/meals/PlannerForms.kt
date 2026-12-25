@@ -119,7 +119,7 @@ internal fun PlannerStateEditor(vm: MealsViewModel, day: String) {
     var original by rememberSaveable(day) { mutableStateOf("") }
     var deleting by rememberSaveable(day) { mutableStateOf<String?>(null) }
     ContentCard {
-        PlannerUndoBar(vm)
+        if (vm.plannerUndo.value?.meals.isNullOrEmpty()) PlannerUndoBar(vm)
         Text("心情、精力与短记", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(day, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when {
@@ -150,8 +150,8 @@ internal fun PlannerStateEditor(vm: MealsViewModel, day: String) {
                 }
             }) {
             Text(day, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            PlannerScoreField("心情", mood) { mood = it }
-            PlannerScoreField("精力", energy) { energy = it }
+            PlannerScoreField("心情", mood, "清空心情") { mood = it }
+            PlannerScoreField("精力", energy, "清空精力") { energy = it }
             OutlinedTextField(note, { note = it }, label = { Text("当天短记") }, modifier = Modifier.fillMaxWidth())
             Text("至少留下一项，未填写的分数不按 0 分计入平均值。", style = MaterialTheme.typography.bodySmall)
         }
@@ -167,11 +167,11 @@ internal fun PlannerStateEditor(vm: MealsViewModel, day: String) {
 }
 
 @Composable
-private fun PlannerScoreField(label: String, value: Int, update: (Int) -> Unit) {
+internal fun PlannerScoreField(label: String, value: Int, clearLabel: String = "清空$label", update: (Int) -> Unit) {
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(label + " · 选填", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-            TextAction("清空$label", { update(0) })
+            TextAction(clearLabel, { update(0) })
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             (1..5).forEach { score -> FilterChip(value == score, { update(score) }, { Text(score.toString(), maxLines = 1) },

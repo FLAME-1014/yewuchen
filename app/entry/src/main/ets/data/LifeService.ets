@@ -1,13 +1,14 @@
-import { DailyState, HabitOccurrence, HabitSeries, Journal, WeekPlan, dayKey, emptyLife, seriesIncludesDay, uniqueId, validDay } from '../model/Journal';
+import { CookingLog, DailyState, HabitOccurrence, HabitSeries, Journal, WeekPlan, dayKey, emptyLife, localData, seriesIncludesDay, uniqueId, validDay } from '../model/Journal';
+import { validateManualMealRestore } from '../model/Cooking';
 import { updateJournal } from './JournalFile';
 
 export interface LifeTask {
   id: string; day: string; title: string; status: string; seriesId: string; kind: string;
   snapshot: string; seriesSnapshot: string;
 }
-interface LifePatch { kind: string; id: string; before: string; after: string; }
+interface LifePatch { kind: string; id: string; before: string; after: string; index?: number; }
 interface SeriesGuard { id: string; series: string; occurrences?: string; }
-interface LifeAction { folder: string; patches: LifePatch[]; guards: SeriesGuard[]; text: string; until: number; }
+interface LifeAction { folder: string; patches: LifePatch[]; guards: SeriesGuard[]; text: string; until: number; quickMeal: boolean; }
 export interface LifeUndoState { visible: boolean; text: string; until: number; }
 let pending: LifeAction | undefined = undefined;
 let timer: number = -1;
@@ -25,6 +26,10 @@ function clear(): void { if (timer >= 0) { clearTimeout(timer); timer = -1; } pe
 export function invalidateLifeUndo(): void { generation++; clear(); }
 export function lifeUndoDeadline(folder: string): number { return pending?.folder === folder && pending.until > Date.now() ? pending.until : 0; }
 function snapshot(journal: Journal, kind: string, id: string): string {
+  if (kind === 'cooking') {
+    const row = (journal.local?.cooking ?? []).find((item: CookingLog): boolean => item.id === id);
+    return row ? JSON.stringify(row) : '';
+  }
   const life = journal.life ?? emptyLife();
   if (kind === 'plan') { const row = journal.plans.find((item: WeekPlan): boolean => item.id === id); return row ? JSON.stringify(row) : ''; }
   if (kind === 'state') { const row = life.states.find((item: DailyState): boolean => item.id === id); return row ? JSON.stringify(row) : ''; }
@@ -36,6 +41,18 @@ function occurrences(journal: Journal, id: string): string {
     .sort((a: HabitOccurrence, b: HabitOccurrence): number => a.id.localeCompare(b.id)));
 }
 function put(journal: Journal, patch: LifePatch, value: string): void {
+  if (patch.kind === 'cooking') {
+    const records = localData(journal).cooking;
+    const existing = records.findIndex((row: CookingLog): boolean => row.id === patch.id);
+    if (existing >= 0) { records.splice(existing, 1); }
+    if (value) {
+      const row = JSON.parse(value) as CookingLog;
+      const index = patch.index ?? records.length;
+      if (Number.isInteger(index) && index >= 0 && index <= records.length) { records.splice(index, 0, row); }
+      else { records.push(row); }
+    }
+    return;
+  }
   const life = journal.life ?? emptyLife(); journal.life = life;
   if (patch.kind === 'plan') {
     journal.plans = journal.plans.filter((row: WeekPlan): boolean => row.id !== patch.id);
@@ -56,7 +73,7 @@ function requireSnapshot(journal: Journal, kind: string, id: string, expected: s
 }
 // Validation, all affected records and file replacement belong to one latest-journal transaction.
 function commit(folder: string, text: string, patches: LifePatch[], seriesIds: string[],
-  validate: (journal: Journal) => void, protectDependencies: boolean = false): Journal {
+  validate: (journal: Journal) => void, protectDependencies: boolean = false, quickMeal: boolean = false): Journal {
   const actionGeneration = generation;
   const result = updateJournal(folder, (journal: Journal): void => {
     validate(journal);
@@ -66,7 +83,7 @@ function commit(folder: string, text: string, patches: LifePatch[], seriesIds: s
   if (actionGeneration !== generation) { return result; }
   const guards = seriesIds.map((id: string): SeriesGuard => ({ id: id, series: snapshot(result, 'series', id), occurrences: protectDependencies ? occurrences(result, id) : undefined }));
   if (timer >= 0) { clearTimeout(timer); }
-  pending = { folder: folder, patches: patches, guards: guards, text: text, until: Date.now() + 8000 };
+  pending = { folder: folder, patches: patches, guards: guards, text: text, until: Date.now() + 8000, quickMeal: quickMeal };
   timer = setTimeout((): void => { clear(); }, 8000); notify();
   return result;
 }
@@ -99,6 +116,24 @@ export function saveLifeState(folder: string, row: DailyState, expected: string)
 export function deleteLifeState(folder: string, id: string, expected: string): Journal {
   actualDay(id); if (!expected) { throw new Error('请重新打开当天状态'); }
   return commit(folder, '已删除当天状态', [{ kind: 'state', id: id, before: expected, after: '' }], [], noExtraValidation);
+}
+// Quick-meal deletion keeps its memory snapshot for the same 8-second undo window;
+// the caller cleans a retained photo only after this window ends or the page leaves.
+export function deleteQuickMeal(folder: string, recordId: string, snapshotText: string): Journal {
+  if (!recordId || !snapshotText) { throw new Error('请重新打开这条餐食补记'); }
+  const patch: LifePatch = { kind: 'cooking', id: recordId, before: snapshotText, after: '' };
+  return commit(folder, '已删除餐食补记', [patch], [], (journal: Journal): void => {
+    const records = journal.local?.cooking ?? [];
+    const index = records.findIndex((row: CookingLog): boolean => row.id === recordId);
+    const current = index >= 0 ? records[index] : undefined;
+    if (!current || current.selfCooked !== false || current.mealId !== undefined) {
+      throw new Error('这条餐食记录已变化，请重新读取后删除');
+    }
+    patch.index = index;
+  }, false, true);
+}
+export function endQuickMealUndo(folder: string): void {
+  if (pending && pending.folder === folder && pending.quickMeal) { clear(); }
 }
 export function saveSinglePlan(folder: string, row: WeekPlan, expected: string): Journal {
   if (!supportedDay(row.day) || !row.title.trim()) { throw new Error('请填写计划标题和有效日期'); }
@@ -173,6 +208,11 @@ export function undoLifeChange(folder: string): Journal {
       }
     }
     for (const patch of action.patches) { requireSnapshot(journal, patch.kind, patch.id, patch.after); }
+    if (action.quickMeal) {
+      for (const patch of action.patches) {
+        if (patch.kind === 'cooking' && patch.before) { validateManualMealRestore(journal, patch.before); }
+      }
+    }
     for (const patch of action.patches) { put(journal, patch, patch.before); }
   });
   clear(); return result;

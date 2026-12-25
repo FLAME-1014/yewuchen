@@ -17,9 +17,16 @@ internal enum class AppPage { STARTING, WELCOME, AUTH, AUTH_DONE, TODAY, RECIPES
 
 internal data class AppNotice(val text: String, val isError: Boolean = false)
 
+internal fun mealPhotoReferences(life: LifeData, undo: PlannerUndoToken?): Set<String> {
+    val ids = life.meals.mapNotNullTo(mutableSetOf(), CookedMeal::photoId)
+    undo?.meals?.mapNotNullTo(ids) { it.before?.photoId }
+    return ids
+}
+
 internal class MealsViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = AppPreferences(application)
     private val healthStorage = HealthStorage(application)
+    private val mealPhotoStore = MealPhotoStore(java.io.File(application.noBackupFilesDir, "meal-photos"))
     private val healthLock = Mutex()
     private var undoEntries: List<HealthEntry>? = null
     private val endpointStore = ServiceEndpointStore(application)
@@ -95,6 +102,55 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     val goals = androidx.compose.runtime.mutableStateOf(DailyGoals())
     val life = androidx.compose.runtime.mutableStateOf(LifeData())
     fun snapshot() = HealthData(goals.value, healthEntries.value, life.value)
+    fun makeMealPhotoDraft(bytes: ByteArray, claimedMime: String?) = mealPhotoStore.draft(bytes, claimedMime)
+    fun readMealPhoto(photoId: String): StoredMealPhoto? = runCatching { mealPhotoStore.read(photoId) }.getOrNull()
+    suspend fun saveQuickMealWithPhoto(
+        expected: QuickMealSnapshot, slot: String, name: String, mood: Int?, energy: Int?, note: String,
+        photo: MealPhotoDraft?, removePhoto: Boolean,
+    ): Boolean = healthAction(false) {
+        val current = life.value
+        val previous = expected.meals.singleOrNull { !it.selfCooked && it.slot == slot }
+        val candidate = saveQuickMeal(current, expected, slot, name, mood, energy, note)
+        val staged = if (photo == null) null else withContext(Dispatchers.IO) { mealPhotoStore.write(photo) }
+        val oldId = previous?.photoId
+        val nextId = when { removePhoto -> null; staged != null -> staged.photoId; else -> oldId }
+        val meals = candidate.meals.map { meal ->
+            if (meal.day == expected.day && !meal.selfCooked && meal.slot == slot) when {
+                removePhoto -> meal.withMealPhoto(null, null)
+                staged != null -> meal.withMealPhoto(staged.photoId, staged.mime)
+                else -> meal.copy(photoId = nextId, photoMime = previous?.photoMime,
+                    photoUnavailable = previous?.photoUnavailable ?: false)
+            } else meal
+        }
+        val saved = candidate.copy(meals = meals).also(LifeData::validate)
+        try {
+            persistHealth(snapshot().copy(life = saved))
+        } catch (error: Exception) {
+            if (staged != null && staged.photoId != oldId) withContext(Dispatchers.IO) { mealPhotoStore.remove(staged.photoId) }
+            throw error
+        }
+        publishPlannerUndo(plannerCreateUndo(current, saved, "餐次已保存；当天生活状态按本次填写合并，未填项已保留", android.os.SystemClock.elapsedRealtime()))
+        notice.value = AppNotice("餐次已保存；当天生活状态按本次填写合并，未填项已保留")
+        true
+    }
+    suspend fun saveCookedMealPhoto(expected: CookedMeal, photo: MealPhotoDraft?, removePhoto: Boolean): Boolean = healthAction(false) {
+        require(life.value.meals.firstOrNull { it.id == expected.id } == expected) { "这餐记录已变化，请重新查看" }
+        val staged = if (photo == null) null else withContext(Dispatchers.IO) { mealPhotoStore.write(photo) }
+        val updated = when {
+            removePhoto -> expected.withMealPhoto(null, null)
+            staged != null -> expected.withMealPhoto(staged.photoId, staged.mime)
+            else -> expected
+        }
+        val next = life.value.copy(meals = life.value.meals.map { if (it.id == expected.id) updated else it }).also(LifeData::validate)
+        try {
+            persistHealth(snapshot().copy(life = next))
+        } catch (error: Exception) {
+            if (staged != null && staged.photoId != expected.photoId) withContext(Dispatchers.IO) { mealPhotoStore.remove(staged.photoId) }
+            throw error
+        }
+        if (expected.photoId != null && expected.photoId != updated.photoId) cleanupMealPhotos()
+        true
+    }
     fun updateLife(change: (LifeData) -> LifeData) {
         workScope.launch { healthAction(Unit) { persistHealth(snapshot().copy(life = change(life.value))) } }
     }
@@ -102,13 +158,40 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     suspend fun expirePlannerUndo(id: String) {
         val expected = plannerUndo.value?.takeIf { it.id == id } ?: return
         kotlinx.coroutines.delay((expected.until - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
-        if (plannerUndo.value?.id == id) plannerUndo.value = null
+        if (plannerUndo.value?.id == id) {
+            plannerUndo.value = null
+            cleanupMealPhotos()
+        }
+    }
+    private fun publishPlannerUndo(next: PlannerUndoToken?) {
+        val previous = plannerUndo.value
+        plannerUndo.value = next
+        if (previous?.meals?.isNotEmpty() == true && previous.id != next?.id) {
+            cleanupMealPhotos()
+        }
+        if (next?.meals?.isNotEmpty() == true) workScope.launch {
+            kotlinx.coroutines.delay((next.until - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+            if (plannerUndo.value?.id == next.id) {
+                plannerUndo.value = null
+                cleanupMealPhotos()
+            }
+        }
+    }
+
+    private fun cleanupMealPhotos() {
+        // Callers may hold healthLock. Queue a separate job and keep the lock through the sweep.
+        workScope.launch {
+            healthLock.withLock {
+                val referencedIds = mealPhotoReferences(life.value, plannerUndo.value)
+                withContext(Dispatchers.IO) { mealPhotoStore.removeUnreferenced(referencedIds) }
+            }
+        }
     }
     suspend fun changePlanner(message: String, change: (LifeData) -> LifeData): Boolean = healthAction(false) {
         val before = life.value
         val after = change(before).also(LifeData::validate)
         persistHealth(snapshot().copy(life = after))
-        plannerUndo.value = plannerCreateUndo(before, after, message, android.os.SystemClock.elapsedRealtime())
+        publishPlannerUndo(plannerCreateUndo(before, after, message, android.os.SystemClock.elapsedRealtime()))
         notice.value = AppNotice(message)
         true
     }
@@ -122,11 +205,13 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
             plannerRestoreUndo(life.value, token, android.os.SystemClock.elapsedRealtime())
         } catch (error: Exception) {
             plannerUndo.value = null
+            cleanupMealPhotos()
             notice.value = AppNotice(error.message ?: "相关记录已变化，请重新查看", true)
             return@healthAction false
         }
         persistHealth(snapshot().copy(life = restored))
         plannerUndo.value = null
+        cleanupMealPhotos()
         notice.value = AppNotice("已撤销这次生活记录操作")
         true
     }
@@ -287,7 +372,9 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
     val loadingHealth = androidx.compose.runtime.mutableStateOf(true)
     private val initialHealthLoad = workScope.launch {
         try {
-            val data = withContext(Dispatchers.IO) { healthStorage.read() }
+            val data = withContext(Dispatchers.IO) {
+                healthStorage.read().also { mealPhotoStore.removeUnreferenced(it.life.meals.mapNotNull(CookedMeal::photoId).toSet()) }
+            }
             goals.value = data.goals
             life.value = data.life
             healthEntries.value = data.entries
@@ -805,7 +892,15 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
         return healthLock.withLock {
             check(healthError.value == null) { healthError.value.orEmpty() }
             val data = snapshot()
-            withContext(Dispatchers.IO) { encodeBackup(data, ReminderEngine.exportRules(getApplication())) }
+            withContext(Dispatchers.IO) { encodeMealMediaBackup(data, ReminderEngine.exportRules(getApplication()), mealPhotoStore) }
+        }
+    }
+
+    suspend fun jsonOnlyBackup(): String {
+        initialHealthLoad.join()
+        return healthLock.withLock {
+            check(healthError.value == null) { healthError.value.orEmpty() }
+            withContext(Dispatchers.IO) { encodeBackup(snapshot(), ReminderEngine.exportRules(getApplication())) }
         }
     }
 
@@ -893,10 +988,11 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
                     val live = snapshot()
                     val data = withContext(Dispatchers.IO) {
                         val result = preview.checkedData(live, healthStorage.revision())
+                        var restoredData = result
                         ReminderEngine.restoreWithJournal(getApplication(), backup.reminderRules, preview.reminders) {
-                            healthStorage.write(result)
+                            restoredData = restoreMealMedia(backup, result, mealPhotoStore) { restored -> healthStorage.write(restored) }
                         }
-                        result
+                        restoredData
                     }
                     shoppingRevision++
                     shoppingLoading.value = false
@@ -905,7 +1001,9 @@ internal class MealsViewModel(application: Application) : AndroidViewModel(appli
                     life.value = data.life
                     healthError.value = null
                     clearRecordUndo()
+                    val unavailablePhotos = unavailableBackupPhotoCount(backup)
                     notice.value = AppNotice(when {
+                        unavailablePhotos > 0 -> "已恢复本机资料；有 ${unavailablePhotos} 张餐次附件不可用，可重新选择照片或重新导出含照片备份后重试"
                         backup.reminderRules != null -> "已恢复本机资料。请在设置中重新启用需要的提醒"
                         backup.entries == null -> "已恢复每日目标，保留本机健康记录"
                         else -> "已恢复备份中的本机资料"

@@ -231,11 +231,29 @@
         <section class="health-panel meal-panel" aria-labelledby="today-meals-title">
           <div class="panel-heading">
             <div>
-              <h2 id="today-meals-title">今天的自炊</h2>
-              <p class="health-date">完成菜谱后选择餐次，这里只显示本机记录。</p>
+              <h2 id="today-meals-title">今天的用餐记录</h2>
+              <p class="health-date">自炊与快捷补记都只保存在此浏览器。</p>
             </div>
             <span class="health-local-note" id="today-meal-count">0 餐</span>
           </div>
+          <div class="quick-meal-tools">
+            <button class="secondary-button" id="quick-meal-open" type="button">快捷补记一餐</button>
+          </div>
+          <p class="status-line" id="quick-meal-feedback" role="status" aria-live="polite"></p>
+          <form class="quick-meal-form" id="quick-meal-form" hidden>
+            <h3 id="quick-meal-form-title">补记一餐</h3>
+            <p class="health-date">留空的状态字段会保留当天原值；要清空状态，请到当天状态中明确修改或删除。</p>
+            <div class="form-grid">
+              <label class="field" for="quick-meal-slot"><span>餐次</span><select id="quick-meal-slot"><option value="breakfast">早餐</option><option value="lunch">午餐</option><option value="dinner">晚餐</option></select></label>
+              <label class="field" for="quick-meal-name"><span>吃了什么</span><input id="quick-meal-name" type="text" required autocomplete="off" placeholder="例如：公司附近的牛肉面" /></label>
+              <label class="field" for="quick-meal-mood"><span>心情（可选）</span><select id="quick-meal-mood"><option value="">沿用当天状态</option><option value="1">1 · 低落</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5 · 愉快</option></select></label>
+              <label class="field" for="quick-meal-energy"><span>精力（可选）</span><select id="quick-meal-energy"><option value="">沿用当天状态</option><option value="1">1 · 疲惫</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5 · 充沛</option></select></label>
+            </div>
+            <div class="meal-photo-control" id="quick-meal-photo-control"><span class="field-label">餐次照片（可选）</span><div class="meal-photo-actions"><button class="secondary-button" id="quick-meal-photo-pick" type="button">选择照片</button><input class="visually-hidden" id="quick-meal-photo-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="选择快捷补记餐次照片" /><button class="text-button" id="quick-meal-photo-remove" type="button" hidden>移除照片</button></div><div class="meal-photo-preview-container" id="quick-meal-photo-preview"></div><p class="status-line" id="quick-meal-photo-status" role="status" aria-live="polite"></p></div>
+            <label class="field" for="quick-meal-note"><span>当天短记（可选）</span><textarea id="quick-meal-note" rows="3" maxlength="10000" placeholder="留空会保留当天已有短记"></textarea></label>
+            <p class="status-line" id="quick-meal-status" role="status" aria-live="polite"></p>
+            <div class="inline-actions"><button class="primary-button" type="submit">保存补记</button><button class="text-button" id="quick-meal-cancel" type="button">取消</button></div>
+          </form>
           <ul class="meal-log-list" id="today-meals"></ul>
         </section>
       </section>
@@ -256,7 +274,7 @@
         <div class="stats-health-overview" id="stats-health-overview" aria-label="这段时间的健康记录概览"></div>
         <div id="life-review"></div>
         <section class="weekly-cook-summary" aria-labelledby="weekly-cook-title">
-          <div><p class="card-kicker">自炊</p><h2 id="weekly-cook-title">本周做过几餐</h2></div>
+          <div><p class="card-kicker">自炊</p><h2 id="weekly-cook-title">本周自炊餐次</h2></div>
           <output id="weekly-cook-count">0 餐</output>
         </section>
         <div class="weekly-stats" id="weekly-stats"></div>
@@ -272,8 +290,8 @@
         </div>
 
         <div class="recipe-tabs" role="tablist" aria-label="菜谱来源">
-          <button class="recipe-tab" id="public-recipes-tab" type="button" role="tab" aria-selected="true">公共菜谱</button>
-          <button class="recipe-tab" id="private-recipes-tab" type="button" role="tab" aria-selected="false">我的菜谱</button>
+          <button class="recipe-tab" id="public-recipes-tab" type="button" role="tab" aria-selected="true" tabindex="0">公共菜谱</button>
+          <button class="recipe-tab" id="private-recipes-tab" type="button" role="tab" aria-selected="false" tabindex="-1">我的菜谱</button>
         </div>
 
         <section id="public-recipes-panel" role="tabpanel" aria-labelledby="public-recipes-tab">
@@ -296,8 +314,9 @@
             </div>
           </div>
           <div class="section-heading"><h2>公共菜谱</h2><span id="public-recipe-count">0 道</span></div>
+          <div class="empty-state private-loading public-catalog-loading" id="public-recipes-loading" role="status" aria-live="polite" hidden><p>正在读取公共菜谱…</p></div>
           <div class="recipe-grid" id="public-recipes"></div>
-          <div class="empty-state" id="public-recipes-empty" hidden><h3>没有匹配的菜谱</h3><p>换个搜索词或放宽筛选条件。</p></div>
+          <div class="empty-state" id="public-recipes-empty" hidden><h3 id="public-recipes-empty-title">没有匹配的菜谱</h3><p id="public-recipes-empty-description">换个搜索词或放宽筛选条件。</p></div>
           <section class="recipe-detail" id="public-recipe-detail" aria-labelledby="public-detail-title" hidden><h2 class="visually-hidden" id="public-detail-title">公共菜谱详情</h2></section>
           <section class="cook-panel" id="cook-panel" aria-labelledby="cook-title" hidden>
             <div class="panel-heading"><div><h2 id="cook-title">跟着步骤做</h2><p id="cook-progress" aria-live="polite"></p></div><button class="quiet-button" id="cook-exit" type="button">暂停并退出</button></div>
@@ -314,6 +333,7 @@
                   <div class="field"><label for="cook-actual-minutes">实际用时（分钟，可留空）</label><input id="cook-actual-minutes" type="text" inputmode="numeric" autocomplete="off" placeholder="例如 25" /></div>
                   <div class="field"><label for="cook-rating">口味评分（可留空）</label><select id="cook-rating"><option value="">不评分</option><option value="1">1 分</option><option value="2">2 分</option><option value="3">3 分</option><option value="4">4 分</option><option value="5">5 分</option></select></div>
                 </div>
+                <div class="meal-photo-control" id="cook-meal-photo-control"><span class="field-label">餐次照片（可选）</span><div class="meal-photo-actions"><button class="secondary-button" id="cook-meal-photo-pick" type="button">选择照片</button><input class="visually-hidden" id="cook-meal-photo-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="选择自炊餐次照片" /><button class="text-button" id="cook-meal-photo-remove" type="button" hidden>移除照片</button></div><div class="meal-photo-preview-container" id="cook-meal-photo-preview"></div><p class="status-line" id="cook-meal-photo-status" role="status" aria-live="polite"></p></div>
                 <div class="form-actions"><button class="primary-button" type="submit">记下这餐</button><button class="text-button" type="submit" data-skip-cook-review="true">跳过回顾，记下这餐</button></div>
               </form>
               <p class="status-line" id="cook-status" role="status" aria-live="polite"></p>
@@ -585,11 +605,12 @@
         <section class="settings-view" id="settings-page-backup" data-settings-page="backup" aria-labelledby="settings-backup-title" hidden>
           <div class="settings-page-heading"><button class="settings-back" type="button" data-settings-back>‹ 设置</button><h1 id="settings-backup-title">备份与恢复</h1><p>选择本机完整 JSON 文件；解析后先对照备份和本机资料，再确认整体替换。</p></div>
           <div class="settings-card">
-            <button class="settings-row" id="export-backup" type="button"><span><strong>导出本机备份</strong><small>保存为「贪狼化忌备份.json」</small></span><span aria-hidden="true">↓</span></button>
-            <button class="settings-row" id="pick-backup" type="button"><span><strong>选择备份文件恢复</strong><small>支持当前格式与旧版 v1–v3</small></span><span class="settings-chevron" aria-hidden="true">›</span></button>
+            <button class="settings-row" id="export-backup" type="button"><span><strong>导出完整备份（含照片）</strong><small>保存为「贪狼化忌完整备份.json」</small></span><span aria-hidden="true">↓</span></button>
+            <button class="settings-row" id="export-json-backup" type="button"><span><strong>导出仅数据备份（不含照片）</strong><small>纯 JSON · 兼容 v4</small></span><span aria-hidden="true">↓</span></button>
+            <button class="settings-row" id="pick-backup" type="button"><span><strong>选择备份文件恢复</strong><small>支持含照片 v5 与旧版 v1–v4</small></span><span class="settings-chevron" aria-hidden="true">›</span></button>
             <input class="visually-hidden" id="backup-file" type="file" accept="application/json,.json" aria-label="选择本机完整备份 JSON 文件" />
           </div>
-          <p class="settings-note">备份包含本机目标、健康记录、自炊、收藏、计划、习惯、短记、提醒、续做、主题与必要采购状态；不含密码、令牌、服务地址、私有菜谱主体或照片。</p>
+          <p class="settings-note">完整备份含本机餐次照片；仅数据 JSON 备份不含照片。两种备份都不含密码、令牌、服务地址或私有菜谱主体。旧版与缺失照片恢复会保留餐次和当天状态，并将附件标记为不可用。</p>
         </section>
 
         <section class="settings-view" id="settings-page-data" data-settings-page="data" aria-labelledby="settings-data-title" hidden>
@@ -644,6 +665,7 @@
       </div>
     </dialog>
 
+    <div class="quick-meal-undo" id="quick-meal-undo" role="status" aria-live="polite" hidden></div>
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   </body>
 </html>

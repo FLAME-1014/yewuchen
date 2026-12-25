@@ -47,7 +47,7 @@ private fun mealSources(catalog: RecipeCatalog?, publicPicks: Map<String, Int>, 
 @Composable
 internal fun TodayScreen(
     listState: LazyListState, catalog: RecipeCatalog?, basket: Basket, privateRecipes: List<PrivateRecipe>, kitchen: Kitchen?,
-    today: String, cookedMeals: List<CookedMeal>, onSettings: () -> Unit, onRecipes: () -> Unit,
+    today: String, mealRecords: @Composable () -> Unit, onSettings: () -> Unit, onRecipes: () -> Unit,
     onShopping: () -> Unit, onHistory: () -> Unit, onToggleBought: (String) -> Unit, canToggle: Boolean,
     onScheduleMeal: (String?) -> Unit,
     dayState: @Composable () -> Unit,
@@ -65,6 +65,7 @@ internal fun TodayScreen(
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
+            item(key = "meal-records") { mealRecords() }
             item(key = "day-state") { dayState() }
             item(key = "meal") {
                 if (kitchen != null) {
@@ -113,22 +114,6 @@ internal fun TodayScreen(
                     }
                     if (basket.rows.size > preview.size) TextAction("查看全部 ${basket.rows.size} 项", onShopping, modifier = Modifier.fillMaxWidth())
                 }
-            }
-            item(key = "meals") {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("今天的自炊", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("已完成 ${cookedMeals.count { it.day == today }} 餐", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    TextAction("查看统计", onHistory)
-                }
-                cookedMeals.filter { it.day == today }.asReversed().forEach { meal ->
-                    Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(meal.dishes.joinToString("、"), style = MaterialTheme.typography.bodyLarge)
-                        Text(meal.reviewSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                HorizontalDivider(Modifier.padding(top = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             }
             item(key = "life") { health() }
         }

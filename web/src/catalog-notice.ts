@@ -6,6 +6,17 @@ export interface CatalogNoticeState {
   tone: CatalogNoticeTone
 }
 
+export interface CatalogEmptyState {
+  title: string
+  description: string
+}
+
+export function catalogEmptyState(recipeCount: number): CatalogEmptyState {
+  return recipeCount === 0
+    ? { title: '当前没有公共菜谱', description: '当前菜谱目录中暂无可展示的内容。' }
+    : { title: '没有匹配的菜谱', description: '换个搜索词或放宽筛选条件。' }
+}
+
 /**
  * Presentation state for the catalog source notice shown in the public recipes panel.
  *

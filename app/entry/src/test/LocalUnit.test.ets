@@ -4,11 +4,11 @@ import { AccountIdentity, AccountSessionController } from '../main/ets/model/Acc
 import { MealRecipe } from '../main/ets/data/Recipes';
 import { canProceedWithLifeTransfer, hasSelectedLifeTransferCategories, LifeTransferCategoryFlags } from '../main/ets/model/LifeTransferAction';
 import { journalCsv } from '../main/ets/model/JournalCsv';
-import { CookingCard, HabitEntry, MealPlan, newJournal, newMeal, readJournal } from '../main/ets/model/Journal';
+import { CookingCard, CookingLog, HabitEntry, MealPlan, newJournal, newMeal, readJournal } from '../main/ets/model/Journal';
 import { mergeHealthImportEntries } from '../main/ets/model/HealthImport';
 import { ImportedRecipeDraft, confirmedPrivateRecipeInput, editImportedDraft, privateShoppingIssue } from '../main/ets/model/RecipeImportDraft';
 import { fromService, generateGroceries, groceriesForServings, toggleKey } from '../main/ets/model/ShoppingList';
-import { canStartMealCooking, cookedMeals, deleteManualMeal, nextCookingStep, nextOpenMealSlot, resumeMeal, saveManualMeal } from '../main/ets/model/Cooking';
+import { canStartMealCooking, cookedMeals, deleteManualMeal, mealSlotOccupied, nextCookingStep, nextOpenMealSlot, quickMealForSlot, restoreManualMeal, resumeMeal, saveManualMeal, saveQuickMeal } from '../main/ets/model/Cooking';
 
 const SAMPLE_RECIPES: MealRecipe[] = [
   { id: 'tomato-egg', name: '番茄炒蛋', ingredients: [
@@ -58,6 +58,118 @@ export default function localUnitTest() {
       deleteManualMeal(journal, edited.id, JSON.stringify(edited));
       expect(journal.local!.cooking.length).assertEqual(0);
       expect(journal.meals.length).assertEqual(1);
+    });
+
+    it('savesOnlyTheSelectedSlotAndKeepsBlankQuickFieldsOptional', 0, () => {
+      const journal = newJournal();
+      const record = saveQuickMeal(journal, { day: '2026-12-19', slot: 'breakfast', name: '' });
+      expect(record.selfCooked).assertFalse();
+      expect(record.manualMealName === undefined).assertTrue();
+      expect(record.slot).assertEqual('breakfast');
+      expect(journal.local!.cooking.length).assertEqual(1);
+      expect(journal.life!.states.length).assertEqual(0);
+      expect(cookedMeals(journal).length).assertEqual(0);
+      const restored = readJournal(JSON.stringify(journal));
+      expect(restored.local!.cooking[0].selfCooked).assertFalse();
+      expect(restored.local!.cooking[0].manualMealName === undefined).assertTrue();
+      const edited = saveQuickMeal(restored, { day: '2026-12-19', slot: 'breakfast', name: '',
+        recordId: record.id, snapshot: JSON.stringify(restored.local!.cooking[0]) });
+      expect(edited.id).assertEqual(record.id);
+      expect(restored.local!.cooking.length).assertEqual(1);
+    });
+
+    it('savesMoodEnergyOrShortNoteIndependently', 0, () => {
+      const moodOnly = newJournal();
+      saveQuickMeal(moodOnly, { day: '2026-12-19', slot: 'breakfast', name: '', mood: 2 });
+      expect(moodOnly.life!.states.length).assertEqual(1);
+      expect(moodOnly.life!.states[0].mood).assertEqual(2);
+      expect(moodOnly.life!.states[0].energy).assertEqual(null);
+      const energyOnly = newJournal();
+      saveQuickMeal(energyOnly, { day: '2026-12-19', slot: 'lunch', name: '', energy: 4 });
+      expect(energyOnly.life!.states.length).assertEqual(1);
+      expect(energyOnly.life!.states[0].mood).assertEqual(null);
+      expect(energyOnly.life!.states[0].energy).assertEqual(4);
+      const noteOnly = newJournal();
+      saveQuickMeal(noteOnly, { day: '2026-12-19', slot: 'dinner', name: '', note: '今天慢慢来' });
+      expect(noteOnly.life!.states.length).assertEqual(1);
+      expect(noteOnly.life!.states[0].mood).assertEqual(null);
+      expect(noteOnly.life!.states[0].energy).assertEqual(null);
+      expect(noteOnly.life!.states[0].note).assertEqual('今天慢慢来');
+    });
+
+    it('editsTheSameQuickRecordAndPreservesUnselectedDailyStateValues', 0, () => {
+      const journal = newJournal();
+      const first = saveQuickMeal(journal, { day: '2026-12-19', slot: 'lunch', name: '外食', mood: 2, energy: 4, note: '今天有点累' });
+      const snapshot = JSON.stringify(first);
+      const edited = saveQuickMeal(journal, { day: '2026-12-19', slot: 'lunch', name: '牛肉饭', mood: 3,
+        recordId: first.id, snapshot: snapshot });
+      expect(edited.id).assertEqual(first.id);
+      expect(journal.local!.cooking.length).assertEqual(1);
+      expect(quickMealForSlot(journal, '2026-12-19', 'lunch')?.manualMealName).assertEqual('牛肉饭');
+      expect(journal.life!.states.length).assertEqual(1);
+      expect(journal.life!.states[0].id).assertEqual('2026-12-19');
+      expect(journal.life!.states[0].mood).assertEqual(3);
+      expect(journal.life!.states[0].energy).assertEqual(4);
+      expect(journal.life!.states[0].note).assertEqual('今天有点累');
+      expect(journal.life!.states[0].mood !== null).assertTrue();
+    });
+
+    it('blocksOccupiedCookingAndHistoricalSlotsWithoutCreatingOrRotatingRecords', 0, () => {
+      const journal = newJournal();
+      const occupied: CookingLog = { id: 'self-cooked', day: '2026-12-19', slot: 'lunch', recipeIds: ['dish'], selfCooked: true };
+      journal.local!.cooking.push(occupied);
+      expect(mealSlotOccupied(journal, '2026-12-19', 'lunch')).assertTrue();
+      let rejected = false;
+      try { saveQuickMeal(journal, { day: '2026-12-19', slot: 'lunch', name: '' }); } catch { rejected = true; }
+      expect(rejected).assertTrue();
+      expect(journal.local!.cooking.length).assertEqual(1);
+      expect(journal.local!.cooking[0].id).assertEqual('self-cooked');
+      expect(journal.local!.cooking[0].slot).assertEqual('lunch');
+      expect(quickMealForSlot(journal, '2026-12-19', 'lunch') === undefined).assertTrue();
+    });
+
+    it('readsLegacyEmptyManualCheckinsAndRejectsStaleQuickEdits', 0, () => {
+      const journal = newJournal();
+      const legacy: CookingLog = { id: 'old-manual', day: '2026-12-19', slot: 'dinner', recipeIds: ['manual:meal'], selfCooked: false };
+      journal.local!.cooking.push(legacy);
+      const restored = readJournal(JSON.stringify(journal));
+      expect(quickMealForSlot(restored, '2026-12-19', 'dinner')?.id).assertEqual('old-manual');
+      restored.local!.cooking[0].manualMealName = '并发改动';
+      let staleRejected = false;
+      try { saveQuickMeal(restored, { day: '2026-12-19', slot: 'dinner', name: '新内容', recordId: 'old-manual', snapshot: JSON.stringify(legacy) }); }
+      catch { staleRejected = true; }
+      expect(staleRejected).assertTrue();
+      expect(restored.local!.cooking[0].manualMealName).assertEqual('并发改动');
+    });
+
+    it('restoresDeletedQuickMealWithSameIdPhotoAndRejectsNewSlotRecord', 0, () => {
+      const journal = newJournal();
+      const first = saveQuickMeal(journal, { day: '2026-12-19', slot: 'lunch', name: '外食', mood: 3,
+        photoId: '1798099999999-abc123', photoMime: 'image/jpeg' });
+      const snapshot = JSON.stringify(journal.local!.cooking[0]);
+      deleteManualMeal(journal, first.id, snapshot);
+      expect(journal.local!.cooking.length).assertEqual(0);
+      expect(journal.life!.states.length).assertEqual(1);
+      expect(journal.life!.states[0].mood).assertEqual(3);
+      const restored = restoreManualMeal(journal, snapshot);
+      expect(restored.id).assertEqual(first.id);
+      expect(restored.slot).assertEqual('lunch');
+      expect(restored.manualMealName).assertEqual('外食');
+      expect(restored.photoId).assertEqual('1798099999999-abc123');
+      expect(restored.photoMime).assertEqual('image/jpeg');
+      expect(restored.selfCooked).assertFalse();
+      expect(cookedMeals(journal).length).assertEqual(0);
+      expect(journal.local!.cooking.length).assertEqual(1);
+      expect(journal.life!.states[0].mood).assertEqual(3);
+
+      deleteManualMeal(journal, restored.id, JSON.stringify(restored));
+      const newer = saveQuickMeal(journal, { day: '2026-12-19', slot: 'lunch', name: '新的午餐' });
+      let conflictRejected = false;
+      try { restoreManualMeal(journal, snapshot); } catch { conflictRejected = true; }
+      expect(conflictRejected).assertTrue();
+      expect(journal.local!.cooking.length).assertEqual(1);
+      expect(journal.local!.cooking[0].id).assertEqual(newer.id);
+      expect(journal.local!.cooking[0].manualMealName).assertEqual('新的午餐');
     });
 
     it('scalesTargetServingsFromRecipeBase', 0, () => {

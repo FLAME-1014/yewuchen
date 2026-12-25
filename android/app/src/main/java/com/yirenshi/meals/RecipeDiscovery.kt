@@ -11,7 +11,7 @@ internal fun recentCookedRecipes(
 ): List<RecentCookedRecipe> {
     if (!HealthDates.validDay(today)) return emptyList()
     val recipesByName = activeRecipes.groupBy(Recipe::name)
-    return meals.asSequence()
+    return selfCookedMeals(meals).asSequence()
         .filter { meal -> HealthDates.validDay(meal.day) && meal.day <= today }
         .sortedByDescending(CookedMeal::day)
         .flatMap { meal ->
@@ -33,7 +33,7 @@ internal fun recentlyCookedRecipeIds(
     if (!HealthDates.validDay(today)) return emptySet()
     val firstDay = HealthDates.shift(today, -6)
     val recipesByName = activeRecipes.groupBy(Recipe::name)
-    return meals.asSequence()
+    return selfCookedMeals(meals).asSequence()
         .filter { meal -> HealthDates.validDay(meal.day) && meal.day in firstDay..today }
         .flatMap { meal -> meal.dishes.asSequence() }
         .mapNotNull { name -> recipesByName[name]?.singleOrNull()?.id }

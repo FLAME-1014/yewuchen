@@ -18,6 +18,15 @@ export interface ManualMealInput {
   snapshot?: string;
 }
 
+export interface QuickMealInput extends ManualMealInput {
+  mood?: number;
+  energy?: number;
+  note?: string;
+  photoId?: string;
+  photoMime?: string;
+  clearPhoto?: boolean;
+}
+
 function sameDishes(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((id: string): boolean => b.includes(id));
 }
@@ -118,25 +127,75 @@ export function checkIn(journal: Journal, catalog: CatalogRecipe[], input: Check
 
 export function saveManualMeal(journal: Journal, input: ManualMealInput): CookingLog {
   const name = input.name.trim();
-  if (!validDay(input.day) || !mealSlot(input.slot) || !name || name.length > 80) {
-    throw new Error('请填写餐食内容（最多 80 个字）并选择有效餐次');
+  if (!validDay(input.day) || !mealSlot(input.slot) || name.length > 80) {
+    throw new Error('餐食文字最多 80 个字，请选择有效日期和餐次');
   }
   const records = localData(journal).cooking;
   const index = input.recordId ? records.findIndex((record: CookingLog): boolean => record.id === input.recordId) : -1;
   const previous = index >= 0 ? records[index] : undefined;
   if (input.recordId && (!previous || previous.selfCooked !== false || previous.mealId !== undefined ||
-    previous.manualMealName === undefined || JSON.stringify(previous) !== input.snapshot)) {
+    JSON.stringify(previous) !== input.snapshot)) {
     throw new Error('这条餐食记录已变化，请重新打开后修改');
   }
   if (records.some((record: CookingLog): boolean => record.id !== previous?.id && record.day === input.day && record.slot === input.slot)) {
     throw new Error('这个餐次已有记录，请先到历史里核对');
   }
-  const record: CookingLog = {
-    id: previous?.id ?? uniqueId(), day: input.day, slot: input.slot, recipeIds: previous?.recipeIds ?? ['manual:meal'],
-    manualMealName: name, selfCooked: false
-  };
+  const record: CookingLog = { id: previous?.id ?? uniqueId(), day: input.day, slot: input.slot,
+    recipeIds: previous?.recipeIds ?? ['manual:meal'], manualMealName: name || undefined, selfCooked: false,
+    rating: previous?.rating, actualMinutes: previous?.actualMinutes, photoId: previous?.photoId,
+    photoMime: previous?.photoMime, photoUnavailable: previous?.photoUnavailable };
   if (!validCookingLog(record)) { throw new Error('餐食记录格式无效'); }
   if (index >= 0) { records[index] = record; } else { records.push(record); }
+  return record;
+}
+
+export function quickMealForSlot(journal: Journal, day: string, slot: string): CookingLog | undefined {
+  return (journal.local?.cooking ?? []).find((record: CookingLog): boolean =>
+    record.day === day && record.slot === slot && record.selfCooked === false);
+}
+
+export function mealSlotOccupied(journal: Journal, day: string, slot: string, exceptId: string = ''): boolean {
+  return (journal.local?.cooking ?? []).some((record: CookingLog): boolean =>
+    record.id !== exceptId && record.day === day && record.slot === slot) ||
+    journal.meals.some((meal: MealPlan): boolean => meal.phase === 'done' && meal.day === day && meal.mealSlot === slot);
+}
+
+// The meal and today's one DailyState are changed together in the caller's single updateJournal transaction.
+// Empty score/note input means skip: retain the existing value and do not create an empty state.
+export function saveQuickMeal(journal: Journal, input: QuickMealInput): CookingLog {
+  const scoreValid = (value: number | undefined): boolean => value === undefined || Number.isInteger(value) && value >= 1 && value <= 5;
+  if (!validDay(input.day) || !mealSlot(input.slot) || typeof input.name !== 'string' || input.name.trim().length > 80 ||
+    !scoreValid(input.mood) || !scoreValid(input.energy) || input.note !== undefined && typeof input.note !== 'string' ||
+    input.photoId !== undefined && (!/^[0-9]{13}-[a-z0-9]{6}$/.test(input.photoId) ||
+      input.photoMime !== 'image/jpeg' && input.photoMime !== 'image/png' && input.photoMime !== 'image/webp')) {
+    throw new Error('请核对日期、餐次、心情精力分数和餐食文字');
+  }
+  if (!journal.life) { throw new Error('本机生活状态格式无效，餐次未保存'); }
+  const records = localData(journal).cooking;
+  const previous = input.recordId ? records.find((record: CookingLog): boolean => record.id === input.recordId) : undefined;
+  if (input.recordId && (!previous || previous.selfCooked !== false || previous.mealId !== undefined ||
+    JSON.stringify(previous) !== input.snapshot)) {
+    throw new Error('这条餐食记录已变化，请重新打开后修改；当前填写内容仍保留');
+  }
+  if (mealSlotOccupied(journal, input.day, input.slot, previous?.id ?? '')) {
+    throw new Error('这个餐次已由自炊或历史记录占用，请查看当天记录；快捷记录不会覆盖或改到其他餐次');
+  }
+  const record = saveManualMeal(journal, input);
+  if (input.photoId !== undefined) {
+    record.photoId = input.photoId; record.photoMime = input.photoMime; record.photoUnavailable = false;
+  } else if (input.clearPhoto) {
+    record.photoId = undefined; record.photoMime = undefined; record.photoUnavailable = undefined;
+  }
+  const life = journal.life;
+  const existing = life.states.find((row) => row.day === input.day);
+  const mood = input.mood === undefined ? (existing?.mood ?? null) : input.mood;
+  const energy = input.energy === undefined ? (existing?.energy ?? null) : input.energy;
+  const note = input.note?.trim() ? input.note.trim() : (existing?.note ?? '');
+  if (existing) {
+    existing.mood = mood; existing.energy = energy; existing.note = note;
+  } else if (mood !== null || energy !== null || note) {
+    life.states.push({ id: input.day, day: input.day, mood: mood, energy: energy, note: note });
+  }
   return record;
 }
 
@@ -148,6 +207,33 @@ export function deleteManualMeal(journal: Journal, recordId: string, snapshot: s
     throw new Error('这条餐食记录已变化，请重新读取后删除');
   }
   records.splice(index, 1);
+}
+
+// Undo restores the original quick-meal snapshot with its stable ID. It never overwrites
+// a record recreated after deletion, and the same meal slot can only hold one record.
+export function validateManualMealRestore(journal: Journal, snapshot: string): CookingLog {
+  let record: CookingLog;
+  try { record = JSON.parse(snapshot) as CookingLog; }
+  catch { throw new Error('撤销快照无效，未恢复；请核对当前记录'); }
+  if (!record || !validCookingLog(record) || record.selfCooked !== false || record.mealId !== undefined) {
+    throw new Error('撤销快照无效，未恢复；请核对当前记录');
+  }
+  const records = localData(journal).cooking;
+  if (records.some((row: CookingLog): boolean => row.id === record.id)) {
+    throw new Error('这条记录已在其他入口更新，未覆盖当前资料；请核对当前记录');
+  }
+  if (mealSlotOccupied(journal, record.day, record.slot, record.id)) {
+    throw new Error('这个餐次已有新的记录，未恢复已删除的补记；请核对当前记录');
+  }
+  return record;
+}
+
+export function restoreManualMeal(journal: Journal, snapshot: string, index: number = -1): CookingLog {
+  const record = validateManualMealRestore(journal, snapshot);
+  const records = localData(journal).cooking;
+  if (Number.isInteger(index) && index >= 0 && index <= records.length) { records.splice(index, 0, record); }
+  else { records.push(record); }
+  return record;
 }
 
 // Old completed meals have no recorded slot, rating or actual time. Keep those unknown.

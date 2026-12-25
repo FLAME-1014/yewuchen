@@ -623,3 +623,31 @@ html[data-ui="quiet"] .toast { background: var(--ink); color: var(--page); }
     scroll-behavior: auto !important;
   }
 }
+
+html[data-ui="quiet"] .quick-meal-tools { display: flex; justify-content: flex-start; margin: 12px 0; }
+html[data-ui="quiet"] .quick-meal-form { display: grid; gap: 12px; margin: 12px 0 18px; padding: 16px; border: 1px solid var(--divider); border-radius: 12px; background: var(--surface); }
+html[data-ui="quiet"] .quick-meal-form[hidden],
+html[data-ui="quiet"] .quick-meal-undo[hidden] { display: none; }
+html[data-ui="quiet"] .quick-meal-form h3,
+html[data-ui="quiet"] .quick-meal-form p { margin: 0; }
+html[data-ui="quiet"] .quick-meal-form .field { min-width: 0; }
+html[data-ui="quiet"] .quick-meal-form textarea { resize: vertical; }
+html[data-ui="quiet"] .quick-meal-undo { position: fixed; z-index: 59; bottom: max(70px, calc(env(safe-area-inset-bottom) + 70px)); left: 50%; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: min(calc(100% - 28px), 460px); margin: 0; padding: 10px 12px; transform: translateX(-50%); border: 1px solid var(--divider); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); }
+html[data-ui="quiet"] .meal-log-copy { min-width: 0; }
+html[data-ui="quiet"] .meal-log-tag { display: inline-block; margin: 4px 8px 0 0; color: var(--muted); font-size: 12px; }
+html[data-ui="quiet"] .meal-log-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+html[data-ui="quiet"] .meal-log-actions button { min-height: 36px; }
+html[data-ui="quiet"] .meal-photo-control { display: grid; gap: 8px; min-width: 0; }
+html[data-ui="quiet"] .meal-photo-control .field-label { font-size: 13px; font-weight: 600; }
+html[data-ui="quiet"] .meal-photo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+html[data-ui="quiet"] .meal-photo-preview { display: block; width: min(100%, 360px); max-height: 280px; object-fit: contain; border-radius: 10px; background: var(--surface-soft); }
+html[data-ui="quiet"] .meal-photo-preview[hidden] { display: none; }
+html[data-ui="quiet"] .meal-photo-unavailable { display: inline-flex; align-items: center; gap: 8px; color: var(--danger); font-size: 13px; line-height: 1.5; }
+html[data-ui="quiet"] .meal-log-photo { display: block; width: min(100%, 260px); max-height: 180px; margin-top: 8px; object-fit: cover; border-radius: 9px; background: var(--surface-soft); }
+html[data-ui="quiet"] .meal-log-photo[hidden] { display: none; }
+@media (max-width: 620px) {
+  html[data-ui="quiet"] .quick-meal-form { padding: 12px; }
+  html[data-ui="quiet"] .meal-photo-preview { max-height: 220px; }
+  html[data-ui="quiet"] .meal-log-photo { max-height: 150px; }
+  html[data-ui="quiet"] .quick-meal-undo { align-items: flex-start; flex-direction: column; }
+}
