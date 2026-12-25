@@ -1,0 +1,32 @@
+<view class="quick-page">
+  <view class="page-head quick-head"><text class="page-title">{{editing ? '编辑补记' : '快捷补记'}}</text><button class="text-button" bindtap="cancelForm">返回</button></view>
+  <scroll-view class="quick-scroll" scroll-y>
+    <view class="page-body quick-body">
+      <text class="quick-date">{{dateLabel}} · 只保存在本机</text>
+      <view class="field-label">餐次</view>
+      <view class="slot-options"><button wx:for="{{slotOptions}}" wx:key="value" class="slot-option {{slot === item.value ? 'is-active' : ''}}" data-value="{{item.value}}" bindtap="chooseSlot" aria-label="{{item.label}}{{slot === item.value ? '，已选择' : ''}}">{{item.label}}</button></view>
+      <label class="field-label" for="quick-meal-name">餐食描述</label>
+      <input id="quick-meal-name" class="quick-input" value="{{manualMealName}}" placeholder="例如：公司食堂的鸡腿饭" bindinput="inputMealName" />
+      <text class="form-hint">保存为“补记 / 非自炊”，不会计入自炊统计。</text>
+      <view class="meal-photo-field">
+        <text class="field-label">餐食照片（选填，仅保存在本机）</text>
+        <image wx:if="{{photoPath && !photoUnavailable}}" class="meal-photo-preview" src="{{photoPath}}" mode="aspectFill" bindtap="previewPhoto" aria-label="预览餐食照片" />
+        <text wx:if="{{photoUnavailable}}" class="photo-unavailable">照片附件不可用，可重新选择或从含照片备份恢复。</text>
+        <view class="photo-actions"><button class="secondary-button" bindtap="choosePhoto">{{photoId ? '替换照片' : '选择照片'}}</button><button wx:if="{{photoId}}" class="text-button" bindtap="removePhoto">移除</button></view>
+      </view>
+
+      <view class="quick-state-heading"><text class="section-title">当天生活状态 · 选填</text><text class="muted">留空保留已有内容</text></view>
+      <view class="score-field"><view class="score-title"><text>心情</text><text class="muted">{{mood ? mood + ' 分' : '未填写'}}</text></view><view class="score-buttons"><button wx:for="{{scores}}" wx:key="*this" class="score-button {{mood === item ? 'score-selected' : ''}}" data-field="mood" data-value="{{item}}" bindtap="chooseScore" aria-label="心情 {{item}} 分{{mood === item ? '，已选择' : ''}}">{{item}}</button></view></view>
+      <view class="score-field"><view class="score-title"><text>精力</text><text class="muted">{{energy ? energy + ' 分' : '未填写'}}</text></view><view class="score-buttons"><button wx:for="{{scores}}" wx:key="*this" class="score-button {{energy === item ? 'score-selected' : ''}}" data-field="energy" data-value="{{item}}" bindtap="chooseScore" aria-label="精力 {{item}} 分{{energy === item ? '，已选择' : ''}}">{{item}}</button></view></view>
+      <label class="field-label" for="quick-meal-note">当天短记</label>
+      <textarea id="quick-meal-note" class="quick-note" value="{{note}}" placeholder="选填；留空保留已有短记" bindinput="inputNote" auto-height />
+
+      <view wx:if="{{readError}}" class="quick-notice notice-error"><text>{{notice}}</text><button class="text-button" bindtap="retryRead">重新读取</button></view>
+      <view wx:if="{{conflict}}" class="quick-notice notice-error"><text>{{conflict}}</text><button class="text-button" bindtap="openHistory">查看当天历史</button></view>
+      <view wx:if="{{notice && !readError}}" class="quick-notice {{conflict ? 'notice-error' : ''}}">{{notice}}</view>
+      <button class="primary-button quick-save" bindtap="saveQuickMeal" disabled="{{busy || conflict || readError || !manualMealName}}">{{busy ? '正在保存…' : editing ? '保存补记' : '保存补记与状态'}}</button>
+      <button wx:if="{{editing}}" class="danger-link" bindtap="deleteQuickMeal" disabled="{{busy}}">删除这条补记</button>
+      <view wx:if="{{undoVisible}}" class="undo-bar"><text>补记已删除，8 秒内可撤销</text><button class="undo-button" bindtap="undoDelete">撤销</button></view>
+    </view>
+  </scroll-view>
+</view>

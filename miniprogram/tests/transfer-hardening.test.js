@@ -89,7 +89,14 @@ var cases = [
       [badVersion, badRoot, badData, badGoal].forEach(function (value) {
         assert.throws(function () { transfer.validateLifeTransfer(value); });
       });
-      assert.throws(function () { transfer.validateBackup({ version: 4, entries: [], meals: [], favorites: [], plans: [], local: {}, life: {} }); }, /版本/);
+      var backup = model.newJournal(); backup.version = 4;
+      assert.strictEqual(transfer.validateBackup(backup).sourceVersion, 4);
+      var unknown = clone(backup); unknown.version = 5;
+      assert.throws(function () { transfer.validateBackup(unknown); }, { code: 'unsupported-version', message: /版本/ });
+      var malformed = clone(backup); malformed.local = {}; malformed.life = {};
+      assert.throws(function () { transfer.validateBackup(malformed); }, { code: 'schema-invalid', message: /Journal schema/ });
+      malformed.version = 5;
+      assert.throws(function () { transfer.validateBackup(malformed); }, { code: 'unsupported-version', message: /版本/ });
       assert.throws(function () { transfer.validateBackup({ version: 3, entries: [], meals: [], favorites: [], plans: [], local: {}, life: {}, extra: true }); }, /字段/);
     }
   },

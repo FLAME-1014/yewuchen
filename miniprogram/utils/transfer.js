@@ -4,6 +4,7 @@ var state = require('./state');
 var model = require('./journal');
 var storage = require('./storage');
 var personal = require('./personal-recipes');
+var mealMedia = require('./meal-media');
 
 var LIFE_KIND = 'yewuchen-life-transfer';
 var MAX_IMPORT_BYTES = 16 * 1024 * 1024;
@@ -362,8 +363,10 @@ function previewLifeTransfer(current, document, selected, personalSnapshot) {
 
 function validateBackup(input) {
   var raw = parseJson(input, '本机备份文件');
-  if (!record(raw) || [1, 2, 3].indexOf(raw.version) < 0 ||
-    !onlyKeys(raw, JOURNAL_KEYS.concat([PERSONAL_BACKUP_KEY]))) {
+  if (!record(raw) || [1, 2, 3, 4].indexOf(raw.version) < 0 ||
+    !onlyKeys(raw, JOURNAL_KEYS.concat([PERSONAL_BACKUP_KEY, 'media'])) ||
+    (hasOwn(raw, 'media') && raw.version !== 4) ||
+    (hasOwn(raw, 'media') && (!onlyKeys(raw.media, ['version', 'items']) || raw.media.version !== 1 || !Array.isArray(raw.media.items)))) {
     throw fail('完整备份版本或顶层字段不受支持，原有资料未更改', 'unsupported-version');
   }
   var hasPersonal = hasOwn(raw, PERSONAL_BACKUP_KEY);
@@ -382,24 +385,48 @@ function validateBackup(input) {
   var hasLife = hasOwn(raw, 'life');
   var journal = clone(raw);
   delete journal.personal;
+  delete journal.media;
   if (journal.version === 1 && journal.plans === undefined) { journal.plans = []; }
   if (journal.version < 3) { journal.local = model.newJournal().local; }
   if (journal.life === undefined) { journal.life = model.newJournal().life; }
   journal.version = 3;
   if (!model.validate(journal)) { throw fail('完整备份不符合 Journal schema，原有资料未更改', 'schema-invalid'); }
   var source = clone(raw);
+  if (sourceVersion === 4 && !hasOwn(source, 'media')) { source.media = { version: 1, items: [] }; }
   if (personalBackup) { source.personal = clone(personalBackup); }
-  return { sourceVersion: sourceVersion, hasLife: hasLife, hasPersonal: hasPersonal, source: source,
-    journal: journal, personal: personalBackup };
+  return { sourceVersion: sourceVersion, hasLife: hasLife, hasPersonal: hasPersonal, hasMedia: sourceVersion >= 4,
+    source: source, journal: journal, personal: personalBackup, media: source.media || null };
+}
+function stripMealPhotos(journal) {
+  var result = clone(journal);
+  delete result.media;
+  result.local.cooking.forEach(function (row) {
+    delete row.photoId; delete row.photoMime; delete row.photoUnavailable;
+  });
+  return result;
 }
 function makeBackupDocument(journal, personalCollections) {
   if (!model.validate(journal) || !personalCollections ||
     !personal.validTransferCollections(personalCollections.recipes, personalCollections.drafts)) {
     throw fail('本机 Journal、个人菜谱或草稿读取失败，不能安全导出', 'corrupt');
   }
-  var backup = clone(journal);
+  var backup = stripMealPhotos(journal);
+  backup.version = 3;
   backup.personal = personal.exportTransferState(personalCollections.recipes, personalCollections.drafts);
   return validateBackup(backup).source;
+}
+function makeFullBackupDocument(journal, personalCollections, options) {
+  if (!model.validate(journal) || !personalCollections ||
+    !personal.validTransferCollections(personalCollections.recipes, personalCollections.drafts)) {
+    return Promise.reject(fail('本机 Journal、个人菜谱或草稿读取失败，不能安全导出', 'corrupt'));
+  }
+  return mealMedia.collectManifest(journal, options).then(function (collected) {
+    var backup = collected.journal;
+    backup.version = 4;
+    backup.personal = personal.exportTransferState(personalCollections.recipes, personalCollections.drafts);
+    backup.media = collected.media;
+    return validateBackup(backup).source;
+  });
 }
 function lifeCount(journal) {
   return { health: journal.entries.length, meals: journal.meals.length, favorites: journal.favorites.length,
@@ -417,6 +444,16 @@ function previewBackupRestore(current, backup, currentPersonal) {
   var restored = clone(checked.journal);
   if (checked.sourceVersion < 2) { restored.plans = clone(current.plans); }
   if (checked.sourceVersion < 3) { restored.local = clone(current.local); }
+  var mediaStatus = { available: 0, missing: 0 };
+  if (checked.sourceVersion >= 4) {
+    mediaStatus = mealMedia.manifestAvailability(restored, checked.media);
+  }
+  restored.local.cooking.forEach(function (row) {
+    if (row.photoId && checked.sourceVersion >= 3) {
+      var available = checked.sourceVersion >= 4 && !!mediaStatus.validPhotoIds[row.photoId];
+      row.photoUnavailable = !available;
+    }
+  });
   if (!checked.hasLife) { restored.life = clone(current.life); }
   else {
     restored.life.reminders = restored.life.reminders.map(function (rule) {
@@ -457,11 +494,24 @@ function previewBackupRestore(current, backup, currentPersonal) {
     { label: '每日目标', before: goalText(current), after: goalText(restored) }
   ];
   var journalSnapshot = JSON.stringify(current);
+  var photoReferenceCount = restored.local.cooking.filter(function (row) { return !!row.photoId; }).length;
+  var mediaSummary;
+  if (checked.sourceVersion >= 4) {
+    mediaSummary = '餐次照片按 v4 清单校验；缺失或损坏时保留餐次并标为附件不可用。';
+  } else if (checked.sourceVersion === 3) {
+    mediaSummary = 'v3 JSON-only 备份不含照片字节，照片图片文件不包含在该 JSON-only 导出或恢复文件中；' +
+      (photoReferenceCount ? photoReferenceCount + ' 条带照片引用的餐次会保留记录并标为附件不可用。' :
+        '本次没有餐次照片引用需要处理。');
+  } else {
+    mediaSummary = 'v1/v2 旧备份不含本机做菜打卡分类；本机现有做菜打卡及照片状态保持原样。';
+  }
+  if (checked.sourceVersion >= 4) { rows.push({ label: '餐次照片附件', before: '本机文件', after: mediaStatus.available + ' 可用 / ' + mediaStatus.missing + ' 不可用' }); }
   return { journal: restored, personalTarget: personalTarget, sourceVersion: checked.sourceVersion, rows: rows,
+    mediaManifest: checked.media, mediaSnapshot: JSON.stringify(checked.media), mediaStatus: mediaStatus,
     summary: '完整备份 v' + checked.sourceVersion + ' 将覆盖预览所列本机资料；提交前会先保存当前 Journal 作为内部旧库备份。' +
       (checked.hasLife ? '备份中的提醒会暂停，需重新启用。' : '旧备份未包含生活规则，现有规则会保留。') +
-      (checked.hasPersonal ? '个人菜谱与草稿一并恢复；照片图片文件不包含在备份内。' :
-        '该旧备份未包含独立个人菜谱与草稿，现有内容会保留；照片图片文件不包含在备份内。'),
+      (checked.hasPersonal ? '个人菜谱与草稿一并恢复。' : '该旧备份未包含独立个人菜谱与草稿，现有内容会保留。') +
+      mediaSummary,
     baseSnapshot: journalSnapshot, baseJournalHash: hash(journalSnapshot),
     basePersonalSnapshot: currentPersonal && currentPersonal.personalSnapshot ?
       JSON.stringify(currentPersonal.personalSnapshot) : null, payloadSnapshot: JSON.stringify({ journal: restored, personal: personalTarget }) };
@@ -595,8 +645,65 @@ function applyCompositeBackup(preview) {
 }
 function applyLifePreview(preview) { return applyJournalPreview(preview, '本机资料在预览后已变化，请重新导入并核对预览'); }
 function applyBackupPreview(preview) {
+  if (preview && preview.sourceVersion >= 4) { return applyMediaBackupPreview(preview); }
   if (preview && typeof preview.basePersonalSnapshot === 'string') { return applyCompositeBackup(preview); }
   return applyJournalPreview(preview, '本机资料在预览后已变化，请重新选择备份并核对预览');
+}
+function applyMediaBackupPreview(preview) {
+  if (!preview || preview.mediaSnapshot !== JSON.stringify(preview.mediaManifest) || !preview.journal ||
+    preview.payloadSnapshot !== JSON.stringify({ journal: preview.journal, personal: preview.personalTarget })) {
+    return Promise.resolve({ ok: false, error: fail('完整备份预览已变化，请重新选择文件并核对预览', 'invalid-preview') });
+  }
+  var current = state.readJournal();
+  if (!current || current.error || !current.journal || JSON.stringify(current.journal) !== preview.baseSnapshot) {
+    return Promise.resolve({ ok: false, error: fail('本机 Journal 在预览后已变化，请重新选择备份并核对预览', 'stale-preview') });
+  }
+  var validPhotoIds = preview.mediaStatus && preview.mediaStatus.validPhotoIds || Object.create(null);
+  var targets = Object.keys(validPhotoIds).map(function (photoId) { return validPhotoIds[photoId]; });
+  var prior = [];
+  targets.forEach(function (item) {
+    prior.push(mealMedia.readRaw(item.photoId, item.mime).then(function (bytes) {
+      return { photoId: item.photoId, mime: item.mime, exists: true, bytes: bytes };
+    }).catch(function (error) {
+      var code = error && (error.errCode !== undefined ? Number(error.errCode) : Number(error.code));
+      if (code === 1300002) { return { photoId: item.photoId, mime: item.mime, exists: false, bytes: null }; }
+      return mealMedia.readRaw(item.photoId, item.mime).then(function (bytes) {
+        return { photoId: item.photoId, mime: item.mime, exists: true, bytes: bytes };
+      }).catch(function () { return { photoId: item.photoId, mime: item.mime, unknown: true, bytes: null }; });
+    }));
+  });
+  var nextJournal = JSON.parse(JSON.stringify(preview.journal));
+  function rollbackMedia(snapshots) {
+    return Promise.all(snapshots.map(function (snapshot) {
+      return snapshot.exists ? mealMedia.restoreSnapshot(snapshot.photoId, snapshot.mime, snapshot.bytes) :
+        mealMedia.remove(snapshot.photoId, snapshot.mime);
+    }));
+  }
+  return Promise.all(prior).then(function (snapshots) {
+    if (snapshots.some(function (snapshot) { return snapshot.unknown; })) {
+      return { ok: false, error: fail('现有照片文件读取失败；照片与本机资料保持不变，请重试', 'media-read-failed') };
+    }
+    return mealMedia.restoreManifest(nextJournal, preview.mediaManifest).then(function () {
+      var nextPreview = Object.assign({}, preview, { journal: nextJournal,
+        payloadSnapshot: JSON.stringify({ journal: nextJournal, personal: preview.personalTarget }) });
+      var applied = applyCompositeBackup(nextPreview);
+      if (!applied.ok) {
+        return rollbackMedia(snapshots).then(function () { return applied; }, function () {
+          return { ok: false, error: fail('Journal 未更新；旧照片回滚未能确认，请保留当前资料并重试', 'media-rollback-failed') };
+        });
+      }
+      var unavailable = nextJournal.local.cooking.filter(function (row) { return row.photoId && row.photoUnavailable; }).length;
+      return mealMedia.cleanupRemoved(current.journal, nextJournal).then(function () {
+        return Object.assign({}, applied, { mediaUnavailable: unavailable });
+      });
+    }, function (error) {
+      return rollbackMedia(snapshots).then(function () {
+        return { ok: false, error: fail(errorMessage(error), error && error.code || 'media-restore-failed') };
+      }, function () {
+        return { ok: false, error: fail('照片恢复失败且旧照片回滚未能确认，请保留当前资料并重试', 'media-rollback-failed') };
+      });
+    });
+  }).catch(function (error) { return { ok: false, error: fail(errorMessage(error), error && error.code || 'media-restore-failed') }; });
 }
 
 function wxFileSystem() {
@@ -642,10 +749,10 @@ function apiCall(manager, method, options) {
     try { manager[method](request); } catch (error) { reject(error); }
   });
 }
-function transferFilename(kind) {
+function transferFilename(kind, version) {
   var stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
   var salt = Math.floor(Math.random() * 0x100000000).toString(36);
-  return (kind === 'life' ? 'yewuchen-life-v1-' : 'yewuchen-backup-v3-') + stamp + '-' + salt + '.json';
+  return (kind === 'life' ? 'yewuchen-life-v1-' : 'yewuchen-backup-v' + version + '-') + stamp + '-' + salt + '.json';
 }
 function writeExportToSandbox(kind, document) {
   var validated;
@@ -657,7 +764,7 @@ function writeExportToSandbox(kind, document) {
   var manager;
   try { manager = wxFileSystem(); } catch (error) { return Promise.reject(error); }
   var userPath = wx.env.USER_DATA_PATH;
-  var filePath = userPath + (userPath.charAt(userPath.length - 1) === '/' ? '' : '/') + transferFilename(kind);
+  var filePath = userPath + (userPath.charAt(userPath.length - 1) === '/' ? '' : '/') + transferFilename(kind, validated.version || 3);
   var content = JSON.stringify(validated, null, 2);
   if (utf8Length(content) > MAX_IMPORT_BYTES) { return Promise.reject(fail('导出文件超过本机工具支持的大小上限', 'file-too-large')); }
   return apiCall(manager, 'writeFile', { filePath: filePath, data: content, encoding: 'utf8' })
@@ -695,6 +802,7 @@ module.exports = {
   makeLifeTransfer: makeLifeTransfer,
   previewLifeTransfer: previewLifeTransfer,
   makeBackupDocument: makeBackupDocument,
+  makeFullBackupDocument: makeFullBackupDocument,
   captureLocalSnapshot: captureLocalSnapshot,
   validateBackup: validateBackup,
   previewBackupRestore: previewBackupRestore,

@@ -45,6 +45,11 @@ button:not([size=mini]).life-button { margin-left: 18rpx; }
 .meal-slots { display: flex; flex-wrap: wrap; justify-content: space-between; }
 .meal-slot { min-height: 44px; padding: 8rpx 10rpx 8rpx 0; }
 .meal-slot .check-circle { margin-right: 13rpx; }
+.meal-slot-copy { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.meal-photo-thumb { flex: none; width: 68rpx; height: 68rpx; margin-left: 10rpx; border-radius: 10rpx; background: var(--v4-warm); }
+.photo-unavailable-label { flex: none; margin-left: 8rpx; color: var(--v4-warning); font-size: 20rpx; }
+.meal-quick-label { max-width: 190rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--v4-muted); font-size: 21rpx; }
+.quick-meal-entry { display: block; min-height: 44px; margin: 8rpx 0 0 auto; padding: 0 8rpx; }
 .task-count { display: block; margin: -4rpx 0 8rpx; }
 .task-done { text-decoration: line-through; color: var(--v4-muted); }
 .task-status { flex: none; margin-left: 8rpx; }

@@ -1,5 +1,6 @@
 var state = require('../../utils/state');
 var cookingApi = require('../../utils/cooking');
+var mealMedia = require('../../utils/meal-media');
 
 function toast(message) { wx.showToast({ title: message || '本机记录读取失败', icon: 'none' }); }
 
@@ -17,7 +18,8 @@ function totalSteps(meal) {
 
 Page({
   data: { mealId: '', mealName: '本餐', rating: 0, minutes: '', alreadyRecorded: false,
-    canComplete: false, notice: '', formError: '', submitting: false },
+    canComplete: false, notice: '', formError: '', submitting: false, photoId: '', photoMime: '', photoPath: '',
+    photoUnavailable: false, removePhoto: false },
 
   onLoad: function (options) { this.setData({ mealId: options && options.mealId ? options.mealId : '' }); },
   onShow: function () { this.refresh(); },
@@ -49,7 +51,12 @@ Page({
     this.setData({ mealName: meal.cards && meal.cards.length ? meal.cards.map(function (card) { return card.name; }).join('、') : '本餐',
       alreadyRecorded: alreadyRecorded, canComplete: canComplete, notice: notice, formError: '',
       rating: log && log.rating !== undefined ? log.rating : 0,
-      minutes: log && log.actualMinutes !== undefined ? String(log.actualMinutes) : '' });
+      minutes: log && log.actualMinutes !== undefined ? String(log.actualMinutes) : '',
+      photoId: log && log.photoId || '', photoMime: log && log.photoMime || '',
+      photoPath: log && log.photoId ? mealMedia.pathFor(log.photoId, log.photoMime) : '',
+      photoUnavailable: !!(log && log.photoUnavailable), removePhoto: false });
+    this._originalPhotoId = log && log.photoId || '';
+    this._originalPhotoMime = log && log.photoMime || '';
   },
 
   chooseRating: function (event) {
@@ -60,6 +67,36 @@ Page({
   inputMinutes: function (event) {
     if (this.data.alreadyRecorded) { return; }
     this.setData({ minutes: event.detail.value, formError: '' });
+  },
+
+  choosePhoto: function () {
+    var page = this;
+    if (this.data.submitting || this.data.alreadyRecorded) { return; }
+    mealMedia.chooseAndStore().then(function (photo) {
+      var priorId = page.data.photoId; var priorMime = page.data.photoMime;
+      page._photoTouched = true;
+      page.setData({ photoId: photo.photoId, photoMime: photo.photoMime, photoPath: photo.path, photoUnavailable: false,
+        removePhoto: false, formError: '' });
+      if (priorId && priorId !== page._originalPhotoId && priorId !== photo.photoId) {
+        var current = state.readJournal();
+        if (current && current.journal) { mealMedia.cleanupIfUnreferenced(priorId, priorMime, current.journal); }
+      }
+    }).catch(function (error) { page.setData({ formError: error && error.message || '选图失败；原照片与表单已保留，可重试。' }); });
+  },
+
+  previewPhoto: function () {
+    if (this.data.photoPath && !this.data.photoUnavailable) { wx.previewImage({ urls: [this.data.photoPath] }); }
+  },
+
+  removePhoto: function () {
+    if (this.data.submitting || this.data.alreadyRecorded || !this.data.photoId) { return; }
+    var photoId = this.data.photoId; var photoMime = this.data.photoMime;
+    this._photoTouched = true;
+    this.setData({ photoId: '', photoMime: '', photoPath: '', photoUnavailable: false, removePhoto: true, formError: '' });
+    if (photoId !== this._originalPhotoId) {
+      var current = state.readJournal();
+      if (current && current.journal) { mealMedia.cleanupIfUnreferenced(photoId, photoMime, current.journal); }
+    }
   },
 
   submit: function () {
@@ -93,6 +130,10 @@ Page({
     }
     if (rating) { options.rating = rating; }
     if (minutesText) { options.actualMinutes = actualMinutes; }
+    if (this._photoTouched) {
+      options.photoId = this.data.photoId; options.photoMime = this.data.photoMime; options.photoUnavailable = this.data.photoUnavailable;
+      options.removePhoto = this.data.removePhoto;
+    }
     this.setData({ submitting: true });
     result = state.updateJournal(function (journal) {
       var finishResult = cookingApi.finishMeal(journal, mealId, options);
@@ -104,6 +145,10 @@ Page({
       message = result && result.error ? result.error.message : '保存失败，可重试';
       this.setData({ formError: message }); toast(message); return;
     }
+    if (this._photoTouched && this._originalPhotoId && this._originalPhotoId !== this.data.photoId) {
+      mealMedia.cleanupIfUnreferenced(this._originalPhotoId, this._originalPhotoMime, result.journal);
+    }
+    this._originalPhotoId = this.data.photoId; this._originalPhotoMime = this.data.photoMime; this._photoTouched = false;
     this.setData({ alreadyRecorded: true, canComplete: true, notice: '本餐已记录，再次提交不会新增记录。', formError: '' });
     toast('本餐已记录');
     setTimeout(function () { wx.switchTab({ url: '/pages/today/index' }); }, 600);

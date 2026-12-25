@@ -7,6 +7,8 @@
 .record-name { display: block; color: var(--v4-ink); }
 .rating { color: var(--v4-accent); font-size: 26rpx; }
 .row-actions { display: flex; margin-left: auto; gap: 8rpx; align-items: center; }
+.meal-photo-thumb { flex: none; width: 72rpx; height: 72rpx; border-radius: 10rpx; background: var(--v4-warm); }
+.photo-unavailable-label { color: var(--v4-warning); font-size: 22rpx; }
 .danger { color: var(--v4-warning); }
 .empty-line { padding: 12rpx 0 20rpx; }
 .form-card { margin: 30rpx 0; display: flex; flex-direction: column; gap: 14rpx; }

@@ -12,3 +12,7 @@
 .form-error { display: block; margin-top: 18rpx; color: var(--v4-warning); }
 .foot-action { display: flex; flex-direction: column; gap: 12rpx; }
 .notice.blocked { color: var(--v4-warning); background: var(--v4-warm); }
+.meal-photo-field { margin: 24rpx 0 34rpx; }
+.meal-photo-preview { display: block; width: 100%; max-width: 520rpx; height: 300rpx; margin: 12rpx 0; border-radius: 18rpx; background: var(--v4-warm); }
+.photo-actions { display: flex; align-items: center; gap: 18rpx; }
+.photo-unavailable { display: block; margin: 12rpx 0; color: var(--v4-warning); }

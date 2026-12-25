@@ -4,6 +4,12 @@
   <view class="content-body">
     <view class="meal-name">{{mealName}}</view>
     <text class="notice {{!canComplete && !alreadyRecorded ? 'blocked' : ''}}" wx:if="{{notice}}">{{notice}}</text>
+    <view class="meal-photo-field">
+      <text class="section-title">餐食照片（选填，仅保存在本机）</text>
+      <image wx:if="{{photoPath && !photoUnavailable}}" class="meal-photo-preview" src="{{photoPath}}" mode="aspectFill" bindtap="previewPhoto" aria-label="预览餐食照片" />
+      <text wx:if="{{photoUnavailable}}" class="photo-unavailable">照片附件不可用，可重新选择或从含照片备份恢复。</text>
+      <view class="photo-actions"><button class="secondary-button" disabled="{{alreadyRecorded || submitting}}" bindtap="choosePhoto">{{photoId ? '替换照片' : '选择照片'}}</button><button wx:if="{{photoId}}" class="text-button" disabled="{{alreadyRecorded || submitting}}" bindtap="removePhoto">移除</button></view>
+    </view>
     <text class="section-title">本次回顾（可选）</text>
     <view class="rating-row">
       <button class="rating-button {{rating === 1 ? 'selected' : ''}}" disabled="{{alreadyRecorded || submitting}}" data-rating="1" bindtap="chooseRating" aria-label="1 星{{rating === 1 ? '，已选中' : ''}}">1 星</button>

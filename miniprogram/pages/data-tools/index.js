@@ -50,6 +50,8 @@ Page({
     previewCanApply: false,
     confirmChecked: false,
     previewHasGoals: false,
+    previewHasMedia: false,
+    previewMediaText: '',
     recoveryWarning: ''
   },
 
@@ -75,16 +77,29 @@ Page({
     var page = this;
     if (this.data.fileBusy) { return; }
     var snapshot;
-    var document;
     try {
       snapshot = transfer.captureLocalSnapshot();
-      document = transfer.makeBackupDocument(snapshot.journal, snapshot.personal);
     } catch (error) { toast(errorText(error)); return; }
     this.setData({ fileBusy: true, exportName: '' });
-    transfer.writeExportToSandbox('backup', document).then(function (path) {
+    transfer.makeFullBackupDocument(snapshot.journal, snapshot.personal, { skipUnavailable: true }).then(function (document) {
+      return transfer.writeExportToSandbox('backup', document);
+    }).then(function (path) {
       var name = path.split('/').pop();
       page.setData({ exportName: name });
-      wx.showToast({ title: '完整备份已保存到小程序沙盒', icon: 'success', duration: 2400 });
+      wx.showToast({ title: '含照片完整备份已保存到小程序沙盒', icon: 'success', duration: 2400 });
+    }).catch(function (error) { toast(errorText(error)); }).then(function () { page.setData({ fileBusy: false }); });
+  },
+
+  exportDataOnlyBackup: function () {
+    var page = this;
+    if (this.data.fileBusy) { return; }
+    var snapshot; var document;
+    try { snapshot = transfer.captureLocalSnapshot(); document = transfer.makeBackupDocument(snapshot.journal, snapshot.personal); }
+    catch (error) { toast(errorText(error)); return; }
+    this.setData({ fileBusy: true, exportName: '' });
+    transfer.writeExportToSandbox('backup', document).then(function (path) {
+      page.setData({ exportName: path.split('/').pop() });
+      wx.showToast({ title: '仅数据备份已保存（不含照片）', icon: 'success', duration: 2400 });
     }).catch(function (error) { toast(errorText(error)); }).then(function () { page.setData({ fileBusy: false }); });
   },
 
@@ -152,9 +167,21 @@ Page({
   renderBackupPreview: function () {
     var preview = this._pendingBackup;
     if (!preview) { return; }
+    var photoReferenceCount = preview.journal.local.cooking.filter(function (row) { return !!row.photoId; }).length;
+    var mediaText;
+    if (preview.sourceVersion >= 4) {
+      mediaText = '照片清单：' + preview.mediaStatus.available + ' 条可用，' + preview.mediaStatus.missing + ' 条缺失或校验失败。恢复后仍会再次校验。';
+    } else if (preview.sourceVersion === 3) {
+      mediaText = 'v3 JSON-only 备份不含照片字节；' + (photoReferenceCount ?
+        photoReferenceCount + ' 条带照片引用的餐次会保留记录并标记附件不可用。' :
+        '本次没有餐次照片引用需要处理。');
+    } else {
+      mediaText = 'v1/v2 旧备份不含本机做菜打卡分类；本机现有做菜打卡和照片状态会保留。';
+    }
     this.setData({ previewKind: 'backup', previewTitle: '完整备份覆盖预览', previewSummary: preview.summary,
       previewRows: preview.rows, previewDetails: [], previewCounts: '备份版本 v' + preview.sourceVersion,
-      previewWarning: '', previewCanApply: true, confirmChecked: false, previewHasGoals: false });
+      previewWarning: '', previewCanApply: true, confirmChecked: false, previewHasGoals: false, previewHasMedia: preview.sourceVersion >= 4,
+      previewMediaText: mediaText });
   },
 
   renderLifePreview: function () {
@@ -205,7 +232,12 @@ Page({
       return;
     }
     var kind = this.data.previewKind;
-    var warning = kind === 'backup' ? '将用所选完整备份替换上方列出的本机资料。菜谱照片图片不在备份中，恢复后对应菜谱和草稿不含原照片文件。操作前会先备份当前 Journal。' :
+    var backupVersion = this._pendingBackup && this._pendingBackup.sourceVersion;
+    var backupMediaWarning = backupVersion >= 4 ?
+      '照片按 v4 manifest 清单逐项校验；缺失或校验失败的附件会标记不可用，不影响餐次和每日状态。' :
+      (backupVersion === 3 ? 'v3 JSON-only 备份不含照片字节；仅带照片引用的餐次会保留记录并标记附件不可用。' :
+        'v1/v2 旧备份不含本机做菜打卡分类；本机现有做菜打卡及照片状态会保留。');
+    var warning = kind === 'backup' ? '将用所选完整备份替换上方列出的本机资料。' + backupMediaWarning + ' 操作前会先备份当前 Journal。' :
       (this._lifeSelection && this._lifeSelection.goals ? '将合并所选生活资料；同标识冲突保留本机。若选择每日目标，还需再完成一次单独确认。' :
         '将合并所选生活资料；相同内容会跳过、冲突保留本机。操作前会先备份当前 Journal。');
     this.setData({ fileBusy: true });
@@ -243,15 +275,26 @@ Page({
   },
 
   applyConfirmedImport: function (kind) {
+    var page = this;
     var result = kind === 'backup' ? transfer.applyBackupPreview(this._pendingBackup) : transfer.applyLifePreview(this._pendingLifePreview);
-    this.setData({ fileBusy: false });
-    if (!result || !result.ok) {
-      this.setData({ confirmChecked: false, previewWarning: result && result.error ? result.error.message : '导入失败，本机资料保持不变，请重新预览' });
-      return;
-    }
-    this.clearPreview();
-    if (result.error) { this.setData({ recoveryWarning: result.error.message }); }
-    wx.showToast({ title: kind === 'backup' ? '本机资料已恢复' : '生活资料已合并', icon: 'success' });
+    return Promise.resolve(result).then(function (applied) {
+      page.setData({ fileBusy: false });
+      if (!applied || !applied.ok) {
+        page.setData({ confirmChecked: false, previewWarning: applied && applied.error ? applied.error.message : '导入失败，本机资料保持不变，请重新预览' });
+        return;
+      }
+      page.clearPreview();
+      var recoveryWarning = applied.error && applied.error.message || '';
+      if (kind === 'backup' && applied.mediaUnavailable > 0) {
+        recoveryWarning = (recoveryWarning ? recoveryWarning + '；' : '') + '有 ' + applied.mediaUnavailable +
+          ' 个餐次照片附件不可用。可重新选择照片，或重新导出含照片的完整备份后重试恢复。';
+      }
+      page.setData({ recoveryWarning: recoveryWarning });
+      wx.showToast({ title: kind === 'backup' && applied.mediaUnavailable > 0 ? '资料已恢复，照片附件不可用' :
+        (kind === 'backup' ? '本机资料已恢复' : '生活资料已合并'), icon: 'success' });
+    }).catch(function (error) {
+      page.setData({ fileBusy: false, confirmChecked: false, previewWarning: errorText(error) });
+    });
   },
 
   clearPreview: function () {
@@ -262,7 +305,8 @@ Page({
     this._pendingLifePreview = null;
     this._lifeSelection = null;
     this.setData({ previewKind: '', previewTitle: '', previewSummary: '', previewRows: [], previewDetails: [],
-      previewCounts: '', previewWarning: '', previewCanApply: false, confirmChecked: false, previewHasGoals: false, lifeImportOptions: [] });
+      previewCounts: '', previewWarning: '', previewCanApply: false, confirmChecked: false, previewHasGoals: false,
+      previewHasMedia: false, previewMediaText: '', lifeImportOptions: [] });
   },
 
   cancelPreview: function () { this.clearPreview(); }

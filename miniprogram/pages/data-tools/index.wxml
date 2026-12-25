@@ -4,21 +4,22 @@
     <view class="privacy-card card">
       <text class="privacy-title">资料仅保存在本机</text>
       <text class="muted">生活记录、计划、目标和烹饪资料保存在此设备。数据工具只读写小程序本机文件和 Journal，不调用网络，不上传或云同步。</text>
-      <text class="muted">完整备份包括 Journal、独立个人菜谱和菜谱草稿。照片图片文件不包含在导出或恢复文件中，只保留必要记录字段并清空照片路径；无法据此恢复照片。导出文件放在微信小程序私有沙盒；清理小程序数据或卸载后可能丢失。</text>
+      <text class="muted">完整备份 v4 包含 Journal、独立个人菜谱、草稿和餐次照片；仅数据备份 v3 与 life-v1 纯 JSON 不含照片，照片图片文件不包含在导出或恢复文件中，照片不会随文件恢复。个人菜谱照片不在本功能范围内。备份文件保存在小程序私有沙盒；清理小程序数据或卸载后可能丢失。</text>
       <text class="warning-text" wx:if="{{recoveryWarning}}">{{recoveryWarning}}</text>
     </view>
 
     <view class="tool-card card">
       <text class="section-title">完整本机备份</text>
-      <text class="muted">导出 Journal v3、独立个人菜谱与草稿。恢复前会比较数据数量；确认后替换本机资料，并先保存恢复快照。照片图片文件明确不在备份中。</text>
-      <button class="primary-button" loading="{{fileBusy}}" disabled="{{fileBusy}}" bindtap="exportBackup">导出完整备份</button>
+      <text class="muted">导出 Journal v3、个人菜谱与草稿，并将餐次照片写入 v4 media manifest。恢复前预览附件状态；缺图时保留餐次和每日状态并标为不可用。</text>
+      <button class="primary-button" loading="{{fileBusy}}" disabled="{{fileBusy}}" bindtap="exportBackup">导出完整备份（含餐次照片）</button>
+      <button class="secondary-button" loading="{{fileBusy}}" disabled="{{fileBusy}}" bindtap="exportDataOnlyBackup">导出仅数据备份（JSON，不含照片）</button>
       <button class="secondary-button" loading="{{fileBusy}}" disabled="{{fileBusy}}" bindtap="importBackup">选择完整备份并预览</button>
     </view>
 
     <view class="tool-card card">
       <text class="section-title">生活资料迁移（life-v1）</text>
       <text class="muted">使用 shared/transfer life-v1 格式，可按类别导出或合并导入；相同内容跳过、冲突保留本机，所选目标会替换本机目标。</text>
-      <text class="muted">life-v1 仅迁移 Journal 生活类别；个人菜谱与草稿不在 life-v1 文件中。照片图片文件不包含在任何数据工具导出中。</text>
+      <text class="muted">life-v1 仅迁移 Journal 生活类别；个人菜谱、草稿和照片均不在文件中。</text>
       <text class="field-label">导出类别</text>
       <view class="option-list">
         <button class="option-row {{item.checked ? 'option-checked' : ''}}" wx:for="{{lifeExportOptions}}" wx:key="key" data-key="{{item.key}}" bindtap="toggleExportCategory" aria-label="{{item.label}}，{{item.checked ? '已选择' : '未选择'}}">
@@ -37,7 +38,8 @@
     <view class="preview-card card" wx:if="{{previewKind}}">
       <text class="section-title">{{previewTitle}}</text>
       <text class="muted">{{previewSummary}}</text>
-      <text class="warning-text">图片文件未备份；菜谱或草稿中的照片不会随文件恢复。</text>
+      <text class="warning-text" wx:if="{{previewKind === 'backup' && !previewHasMedia}}">{{previewMediaText}}</text>
+      <text class="muted" wx:if="{{previewKind === 'backup' && previewHasMedia}}">{{previewMediaText}} 个人菜谱照片不包含在该备份中。</text>
       <text class="muted">{{previewCounts}}</text>
       <view class="option-list" wx:if="{{previewKind === 'life'}}">
         <button class="option-row {{item.checked ? 'option-checked' : ''}} {{item.available ? '' : 'option-disabled'}}" wx:for="{{lifeImportOptions}}" wx:key="key" data-key="{{item.key}}" bindtap="toggleImportCategory" aria-label="{{item.label}}，{{!item.available ? '文件未提供' : item.checked ? '已选择' : '未选择'}}">

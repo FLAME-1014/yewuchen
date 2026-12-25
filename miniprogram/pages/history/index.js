@@ -2,6 +2,7 @@ var state = require('../../utils/state');
 var journalApi = require('../../utils/journal');
 var cookingApi = require('../../utils/cooking');
 var catalogApi = require('../../utils/catalog');
+var mealMedia = require('../../utils/meal-media');
 
 function toast(message) { wx.showToast({ title: message || '本机记录操作失败', icon: 'none' }); }
 
@@ -72,8 +73,14 @@ Page({
     for (i = 0; i < logs.length; i += 1) {
       log = logs[i];
       if (log.day !== day) { continue; }
-      meals.push({ id: log.id, name: mealName(log, journal, catalog), slot: slotName(log.slot), rating: log.rating || 0,
-        ratingText: log.rating ? log.rating + ' 星' : '未评分', mealId: log.mealId || '' });
+      var mealView = { id: log.id, name: log.selfCooked === false ? log.manualMealName : mealName(log, journal, catalog),
+        slot: slotName(log.slot), rating: log.rating || 0, ratingText: log.rating ? log.rating + ' 星' : '未评分',
+        mealId: log.mealId || '', quick: log.selfCooked === false };
+      if (log.photoId) {
+        mealView.photoPath = mealMedia.pathFor(log.photoId, log.photoMime);
+        mealView.photoUnavailable = !!log.photoUnavailable;
+      }
+      meals.push(mealView);
     }
     entries = Array.isArray(journal.entries) ? journal.entries : [];
     for (i = 0; i < entries.length; i += 1) {
@@ -91,6 +98,18 @@ Page({
     var kind = ['water', 'sleep', 'sport'].indexOf(requestedKind) >= 0 ? requestedKind : 'water';
     this.setData({ formOpen: true, editingId: '', kind: kind, amount: kind === 'water' ? '250' : '30',
       label: '步行', start: '23:00', end: '07:00' });
+  },
+
+  editQuickMeal: function (event) {
+    var id = event.currentTarget.dataset.id;
+    var day = this.data.day;
+    wx.navigateTo({ url: '/pages/quick-meal/index?day=' + encodeURIComponent(day) + '&id=' + encodeURIComponent(id),
+      fail: function () { toast('暂时无法打开补记，请重试'); } });
+  },
+
+  previewMealPhoto: function (event) {
+    var photoPath = event.currentTarget.dataset.path;
+    if (photoPath) { wx.previewImage({ urls: [photoPath] }); }
   },
 
   editEntry: function (event) {

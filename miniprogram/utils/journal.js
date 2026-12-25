@@ -113,9 +113,20 @@ function validMeal(row) {
     row.cards.every(function (card, index) { return card.id === row.selected[index]; });
 }
 function validLog(row) {
-  return record(row) && text(row.id) && validDay(row.day) && slot(row.slot) && strings(row.recipeIds) &&
-    row.recipeIds.length > 0 && distinct(row.recipeIds) && (row.mealId === undefined || text(row.mealId)) &&
-    (row.rating === undefined || (integer(row.rating) && row.rating >= 1 && row.rating <= 5)) &&
+  if (!record(row) || !text(row.id) || !validDay(row.day) || !slot(row.slot) || !strings(row.recipeIds) ||
+    !distinct(row.recipeIds) || (row.mealId !== undefined && !text(row.mealId)) ||
+    (row.selfCooked !== undefined && typeof row.selfCooked !== 'boolean') ||
+    (row.manualMealName !== undefined && !text(row.manualMealName))) { return false; }
+  if (row.selfCooked === false) {
+    if (row.recipeIds.length || !text(row.manualMealName) || row.mealId !== undefined) { return false; }
+  } else if (!row.recipeIds.length || row.manualMealName !== undefined) { return false; }
+  var hasPhotoId = row.photoId !== undefined;
+  var hasPhotoMime = row.photoMime !== undefined;
+  if (hasPhotoId !== hasPhotoMime || (hasPhotoId && (typeof row.photoId !== 'string' ||
+    !/^[A-Za-z0-9_-]{1,120}$/.test(row.photoId) || ['image/jpeg', 'image/png', 'image/webp'].indexOf(row.photoMime) < 0)) ||
+    (row.photoUnavailable !== undefined && typeof row.photoUnavailable !== 'boolean') ||
+    (row.photoUnavailable === true && !hasPhotoId)) { return false; }
+  return (row.rating === undefined || (integer(row.rating) && row.rating >= 1 && row.rating <= 5)) &&
     (row.actualMinutes === undefined || (integer(row.actualMinutes) && row.actualMinutes > 0));
 }
 function weekdays(value) {

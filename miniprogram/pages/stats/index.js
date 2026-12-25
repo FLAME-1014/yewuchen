@@ -1,6 +1,7 @@
 var state = require('../../utils/state');
 var journalApi = require('../../utils/journal');
 var trendsApi = require('../../utils/trends');
+var cookingApi = require('../../utils/cooking');
 
 var METRICS = {
   meals: { label: '自炊', unit: '餐', overviewUnit: '餐' },
@@ -63,9 +64,7 @@ function valueFromJournal(journal, day, metric) {
   var total = 0;
   var i;
   if (metric === 'meals') {
-    var logs = journal.local && Array.isArray(journal.local.cooking) ? journal.local.cooking : [];
-    for (i = 0; i < logs.length; i += 1) { if (logs[i].day === day) { total += 1; } }
-    return total;
+    return cookingApi.todayCooking(journal, day).length;
   }
   var entries = Array.isArray(journal.entries) ? journal.entries : [];
   var kind = metric === 'water' ? 'water' : metric === 'sleep' ? 'sleep' : 'sport';
@@ -213,8 +212,7 @@ Page({
   dailySummary: function (journal, day) {
     var entries = Array.isArray(journal.entries) ? journal.entries : [];
     var count = entries.filter(function (entry) { return entry.day === day; }).length;
-    var logs = journal.local && Array.isArray(journal.local.cooking) ? journal.local.cooking : [];
-    var meals = logs.filter(function (entry) { return entry.day === day; }).length;
+    var meals = cookingApi.todayCooking(journal, day).length;
     return count || meals ? count + ' 条 · 自炊 ' + meals + ' 餐' : '未记录';
   },
 

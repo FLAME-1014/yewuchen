@@ -32,7 +32,8 @@
     </view>
     <view class="section streak-section rule-bottom">
       <view class="section-heading"><text class="section-title">连续自炊 {{streak}} 天</text><text class="muted">今天 {{mealCount}} 餐</text></view>
-      <view class="meal-slots"><button class="plain-button meal-slot" wx:for="{{mealViews}}" wx:key="slot" data-slot="{{item.slot}}" data-done="{{item.done}}" bindtap="openSlot" hover-class="pressable" aria-label="{{item.label}}，{{item.done ? '已记录，查看记录' : '未记录，进入选菜'}}"><view class="check-circle {{item.done ? 'is-checked' : ''}}"><view wx:if="{{item.done}}" class="check-mark"></view></view><text>{{item.label}}</text></button></view>
+      <view class="meal-slots"><button class="plain-button meal-slot" wx:for="{{mealViews}}" wx:key="slot" data-slot="{{item.slot}}" data-id="{{item.id}}" data-quick="{{item.quick}}" data-done="{{item.done}}" bindtap="openSlot" hover-class="pressable" aria-label="{{item.label}}，{{item.quick ? '补记，编辑补记' : item.done ? '已记录，查看记录' : '未记录，进入选菜'}}"><view class="check-circle {{item.done ? 'is-checked' : ''}}"><view wx:if="{{item.done}}" class="check-mark"></view></view><view class="meal-slot-copy"><text>{{item.label}}</text><text wx:if="{{item.quick}}" class="meal-quick-label">补记 · {{item.manualMealName}}</text></view><image wx:if="{{item.photoPath && !item.photoUnavailable}}" class="meal-photo-thumb" src="{{item.photoPath}}" mode="aspectFill" data-path="{{item.photoPath}}" catchtap="previewMealPhoto" aria-label="预览餐次照片" /><text wx:if="{{item.photoUnavailable}}" class="photo-unavailable-label">照片不可用</text></button></view>
+      <button class="text-button quick-meal-entry" bindtap="openQuickMeal" hover-class="pressable">＋ 快捷补记一餐</button>
     </view>
       <view class="section rule-bottom">
       <view class="section-heading"><text class="section-title">今日待办</text><button class="text-button" bindtap="openPlans">单次计划</button></view>

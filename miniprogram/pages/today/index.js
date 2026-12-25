@@ -5,6 +5,7 @@ var cooking = require('../../utils/cooking');
 var todayApi = require('../../utils/today');
 var lifeApi = require('../../utils/life');
 var storage = require('../../utils/storage');
+var mealMedia = require('../../utils/meal-media');
 var ONBOARDING_KEY = 'onboarding-complete';
 
 function showError(error, fallback) {
@@ -133,11 +134,18 @@ Page({
     if (meal && meal.selected.length) {
       meta = meal.phase === 'cook' ? '烹饪中 · 第 ' + Math.min(meal.step + 1, totalSteps) + ' / ' + totalSteps + ' 步' : meal.phase === 'done' ? '这餐已完成，做得很好' : meal.phase === 'list' ? pending.length ? '还差 ' + pending.length + ' 样食材，买齐就能开做' : '食材已买齐，可以开始做了' : '已选 ' + meal.selected.length + ' 道，安排这餐的份数';
     }
-    var logs = cooking.todayCooking(journal, day);
+    var logs = cooking.todayMeals(journal, day);
     var slots = [{ slot: 'breakfast', label: '早餐' }, { slot: 'lunch', label: '午餐' }, { slot: 'dinner', label: '晚餐' }];
     var mealViews = slots.map(function (slot, index) {
       var summarized = summary.mealViews[index];
-      return { slot: slot.slot, label: slot.label, done: !!(summarized && summarized.cooked) || logs.some(function (log) { return log.slot === slot.slot; }) };
+      var log = logs.filter(function (row) { return row.slot === slot.slot; })[0];
+      var view = { slot: slot.slot, label: slot.label, done: !!(summarized && summarized.cooked) || !!log,
+        quick: !!(log && log.selfCooked === false), manualMealName: log && log.manualMealName || '', id: log && log.selfCooked === false ? log.id : '' };
+      if (log && log.photoId) {
+        view.photoPath = mealMedia.pathFor(log.photoId, log.photoMime);
+        view.photoUnavailable = !!log.photoUnavailable;
+      }
+      return view;
     });
     var plans = lifeApi.tasksForDay(journal, day).map(function (task) {
       return { key: task.key, id: task.id, title: task.title, status: task.status, statusText: task.statusText,
@@ -229,6 +237,9 @@ Page({
   openSlot: function (event) {
     var slot = event.currentTarget.dataset.slot;
     var done = event.currentTarget.dataset.done;
+    var quick = event.currentTarget.dataset.quick;
+    var id = event.currentTarget.dataset.id;
+    if (quick === true || quick === 'true') { this.openQuickMeal({ slot: slot, id: id }); return; }
     if (done === true || done === 'true') { this.openHistory(); return; }
     if (['breakfast', 'lunch', 'dinner'].indexOf(slot) < 0) { return; }
     var day = journalApi.dayKey(new Date());
@@ -243,6 +254,11 @@ Page({
     if (!result.ok) { showError(result.error, '这餐未能创建，请重试'); return; }
     this.renderJournal(result.journal);
     this.openPage('/pages/select/index?mealId=' + encodeURIComponent(id) + '&mode=pick');
+  },
+
+  previewMealPhoto: function (event) {
+    var photoPath = event.currentTarget.dataset.path;
+    if (photoPath) { wx.previewImage({ urls: [photoPath] }); }
   },
 
   runMainAction: function () {
@@ -287,6 +303,15 @@ Page({
     this.openPage('/pages/history/index?day=' + encodeURIComponent(day));
   },
   openHistory: function () { this.openPage('/pages/history/index?day=' + this.data.day); },
+  openQuickMeal: function (event) {
+    var day = journalApi.dayKey(new Date());
+    var slot = event && event.slot || event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.slot || '';
+    var id = event && event.id || event && event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.id || '';
+    var query = '?day=' + encodeURIComponent(day);
+    if (slot) { query += '&slot=' + encodeURIComponent(slot); }
+    if (id) { query += '&id=' + encodeURIComponent(id); }
+    this.openPage('/pages/quick-meal/index' + query);
+  },
   openPlans: function () { this.openPage('/pages/plans/index?day=' + this.data.day); },
   openLife: function () { this.openPage('/pages/life/index?day=' + this.data.day); },
   openReminders: function () { this.openPage('/pages/reminders/index'); },

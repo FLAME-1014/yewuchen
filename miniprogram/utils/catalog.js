@@ -176,7 +176,7 @@ function bundledCatalog() {
       recipe.cover = '/pages/recipes/photos/' + recipe.id + '.jpg';
     }
   });
-  if (!isCatalog(local)) { throw new Error('随包菜谱目录格式无效，请检查 2.0.0 内容包'); }
+  if (!isCatalog(local)) { throw new Error('随包菜谱目录格式无效，请检查 2.0.1 内容包'); }
   return local;
 }
 

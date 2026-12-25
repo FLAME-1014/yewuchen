@@ -150,9 +150,17 @@ function finishMeal(journal, mealId, input) {
     throw new Error('实际用时须为正整数分钟');
   }
   var existing = cookingLogForMeal(journal, mealId);
-  var log = { id: existing ? existing.id : model.uniqueId(), day: meal.day,
+  var log = { id: existing ? existing.id : model.uniqueId(), day: meal.day, selfCooked: true,
     slot: meal.mealSlot || (existing && existing.slot) || slotAt(new Date().getHours()),
     recipeIds: meal.selected.slice(), mealId: meal.id };
+  if (input.removePhoto !== true) {
+    var photoId = input.photoId || (existing && existing.photoId);
+    var photoMime = input.photoMime || (existing && existing.photoMime);
+    if (photoId && photoMime) {
+      log.photoId = photoId; log.photoMime = photoMime;
+      if (!input.photoId && existing && existing.photoUnavailable === true) { log.photoUnavailable = true; }
+    }
+  }
   var rating = input.rating !== undefined ? input.rating : existing && existing.rating;
   var minutes = input.actualMinutes !== undefined ? input.actualMinutes : existing && existing.actualMinutes;
   if (rating !== undefined) { log.rating = rating; }
@@ -179,9 +187,10 @@ function resumeMeal(journal, today) {
 }
 function cookedMeals(journal) {
   var logs = records(journal);
-  var result = logs.slice();
-  var linked = logs.filter(function (log) { return log.mealId !== undefined; }).map(function (log) { return log.mealId; });
-  var standalone = logs.filter(function (log) { return log.mealId === undefined; });
+  var cookedLogs = logs.filter(function (log) { return log.selfCooked !== false; });
+  var result = cookedLogs.slice();
+  var linked = cookedLogs.filter(function (log) { return log.mealId !== undefined; }).map(function (log) { return log.mealId; });
+  var standalone = cookedLogs.filter(function (log) { return log.mealId === undefined; });
   var unlinked = journal.meals.filter(function (meal) { return meal.phase === 'done' && linked.indexOf(meal.id) < 0; });
   standalone.forEach(function (log) {
     var matching = unlinked.filter(function (meal) { return meal.day === log.day && sameDishes(meal.selected, log.recipeIds); });
@@ -190,7 +199,7 @@ function cookedMeals(journal) {
   });
   journal.meals.forEach(function (meal) {
     if (meal.phase === 'done' && linked.indexOf(meal.id) < 0) {
-      var row = { day: meal.day, recipeIds: meal.selected.slice(), mealId: meal.id };
+      var row = { day: meal.day, recipeIds: meal.selected.slice(), mealId: meal.id, selfCooked: true };
       if (meal.mealSlot) { row.slot = meal.mealSlot; }
       result.push(row);
     }
@@ -200,9 +209,119 @@ function cookedMeals(journal) {
 function todayCooking(journal, day) {
   return cookedMeals(journal).filter(function (meal) { return meal.day === day; });
 }
-
+function mealRecords(journal) {
+  return cookedMeals(journal).concat(records(journal).filter(function (log) { return log.selfCooked === false; }))
+    .sort(function (a, b) {
+      var slotA = typeof a.slot === 'string' ? a.slot : '';
+      var slotB = typeof b.slot === 'string' ? b.slot : '';
+      return a.day.localeCompare(b.day) || slotA.localeCompare(slotB);
+    });
+}
+function todayMeals(journal, day) {
+  return mealRecords(journal).filter(function (meal) { return meal.day === day; });
+}
+function snapshot(row) { return row ? JSON.stringify(row) : ''; }
+function findLog(journal, id) {
+  return records(journal).filter(function (log) { return log.id === id; })[0];
+}
+function quickSlotConflict(journal, day, slot, ignoreId) {
+  var logConflict = records(journal).filter(function (log) { return log.day === day && log.slot === slot && log.id !== ignoreId; })[0];
+  if (logConflict) { return logConflict; }
+  return (journal.meals || []).filter(function (meal) {
+    return meal.day === day && meal.mealSlot === slot && ['list', 'cook', 'done'].indexOf(meal.phase) >= 0;
+  })[0];
+}
+function hasQuickSlotConflict(journal, day, slot, ignoreId) {
+  return !!quickSlotConflict(journal, day, slot, ignoreId);
+}
+function mergeQuickState(journal, input, expectedState) {
+  var current = journal.life.states.filter(function (row) { return row.day === input.day; })[0];
+  if (snapshot(current) !== expectedState) { throw new Error('当天状态已在其他入口变化，请重新打开；补记表单仍保留'); }
+  var mood = integer(input.mood) && input.mood >= 1 && input.mood <= 5 ? input.mood : current ? current.mood : null;
+  var energy = integer(input.energy) && input.energy >= 1 && input.energy <= 5 ? input.energy : current ? current.energy : null;
+  var note = typeof input.note === 'string' && input.note.trim() ? input.note.trim() : current ? current.note : '';
+  if (mood === null && energy === null && !note) { return; }
+  var next = { id: input.day, day: input.day, mood: mood, energy: energy, note: note };
+  if (current) { journal.life.states[journal.life.states.indexOf(current)] = next; }
+  else { journal.life.states.push(next); }
+}
+function applyQuickMeal(journal, input) {
+  if (!input || !model.validDay(input.day) || input.day > model.dayKey(new Date())) { throw new Error('请选择今天或过去的有效日期'); }
+  if (!validSlot(input.slot)) { throw new Error('请选择早餐、午餐或晚餐'); }
+  if (typeof input.manualMealName !== 'string' || !input.manualMealName.trim()) { throw new Error('请填写一行餐食描述'); }
+  var logs = records(journal);
+  var current = input.id ? findLog(journal, input.id) : undefined;
+  if (input.id && (!current || current.selfCooked !== false || snapshot(current) !== input.expectedMeal)) {
+    throw new Error('这条补记已变化或不再存在，请重新打开；填写仍保留');
+  }
+  if (!input.id && input.expectedMeal) { throw new Error('这条补记已变化，请重新打开；填写仍保留'); }
+  var conflict = quickSlotConflict(journal, input.day, input.slot, current && current.id);
+  if (conflict) { throw new Error('这个餐次已有餐食记录，未覆盖原记录；请查看历史或选择其他餐次'); }
+  if (current && records(journal).some(function (log) { return log.id !== current.id && log.day === input.day && log.slot === input.slot; })) {
+    throw new Error('这个餐次已有餐食记录，未覆盖原记录；请查看历史或选择其他餐次');
+  }
+  mergeQuickState(journal, input, input.expectedState || '');
+  var saved = { id: current ? current.id : model.uniqueId(), day: input.day, slot: input.slot, recipeIds: [],
+    selfCooked: false, manualMealName: input.manualMealName.trim() };
+  if (!input.removePhoto && input.photoId && input.photoMime) {
+    saved.photoId = input.photoId; saved.photoMime = input.photoMime;
+    if (input.photoUnavailable === true) { saved.photoUnavailable = true; }
+  } else if (!input.removePhoto && current && current.photoId && !input.photoId) {
+    saved.photoId = current.photoId; saved.photoMime = current.photoMime;
+    if (current.photoUnavailable === true) { saved.photoUnavailable = true; }
+  }
+  if (current) { logs[logs.indexOf(current)] = saved; }
+  else { logs.push(saved); }
+  return saved;
+}
+function commitMutation(updater) {
+  var state = require('./state');
+  var mutationError;
+  var result = state.updateJournal(function (journal) {
+    try { updater(journal); }
+    catch (error) { mutationError = error; throw error; }
+  });
+  if (!result.ok && mutationError) { result.error = { code: 'conflict-or-invalid', message: mutationError.message || '请核对填写内容' }; }
+  return result;
+}
+function commitQuickMeal(input) {
+  var saved;
+  var result = commitMutation(function (journal) { saved = applyQuickMeal(journal, input); });
+  if (result.ok) { result.meal = saved; }
+  return result;
+}
+function applyDeleteQuickMeal(journal, id, expected) {
+  var row = findLog(journal, id);
+  if (!row || row.selfCooked !== false || snapshot(row) !== expected) {
+    throw new Error('这条补记已变化或不再存在，请重新读取后重试');
+  }
+  journal.local.cooking = journal.local.cooking.filter(function (log) { return log.id !== id; });
+  return JSON.parse(JSON.stringify(row));
+}
+function commitDeleteQuickMeal(id, expected) {
+  var removed;
+  var result = commitMutation(function (journal) { removed = applyDeleteQuickMeal(journal, id, expected); });
+  if (result.ok) { result.removed = removed; result.afterSnapshot = JSON.stringify(result.journal); }
+  return result;
+}
+function applyUndoQuickMeal(journal, removed, expectedAfter) {
+  if (!removed || JSON.stringify(journal) !== expectedAfter) {
+    throw new Error('删除后本机记录已有变化，不能安全撤销；请从历史核对');
+  }
+  if (findLog(journal, removed.id) || quickSlotConflict(journal, removed.day, removed.slot)) {
+    throw new Error('这个餐次已有新记录，不能恢复旧补记；请从历史核对');
+  }
+  journal.local.cooking.push(JSON.parse(JSON.stringify(removed)));
+}
+function commitUndoQuickMeal(removed, expectedAfter) {
+  return commitMutation(function (journal) { applyUndoQuickMeal(journal, removed, expectedAfter); });
+}
 module.exports = {
   slotAt: slotAt, newMeal: newMeal, applySelections: applySelections, nextCookingStep: nextCookingStep,
   startCooking: startCooking, finishMeal: finishMeal, resumeMeal: resumeMeal, cookedMeals: cookedMeals,
-  cookingLogForMeal: cookingLogForMeal, todayCooking: todayCooking
+  cookingLogForMeal: cookingLogForMeal, todayCooking: todayCooking, mealRecords: mealRecords, todayMeals: todayMeals,
+  snapshot: snapshot, applyQuickMeal: applyQuickMeal, commitQuickMeal: commitQuickMeal,
+  hasQuickSlotConflict: hasQuickSlotConflict,
+  applyDeleteQuickMeal: applyDeleteQuickMeal, commitDeleteQuickMeal: commitDeleteQuickMeal,
+  applyUndoQuickMeal: applyUndoQuickMeal, commitUndoQuickMeal: commitUndoQuickMeal
 };
