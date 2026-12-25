@@ -184,3 +184,12 @@ git status --short 共 53 条：全部是 P1 已完成改动、更早的既有 d
 
 - HarmonyOS（已完成 v4）、Backend、shared/life-v1、账号云同步/上传、四端完整备份互读、统一短记上限。
 - P2 里非媒体的其他项（Web/小程序状态删除 undo、“家中已有直接开始”等）不属本轮，不顺手改。
+
+## 7. 交付状态补记（2026-12-25）
+
+- Android、Web、微信小程序媒体 P2 与 Item 91 四端源码已提交并推送到 `main`，提交 `f597b19`。经业主批准，小程序内容另单独提交并推送至 `FLAME-1014/yewuchen-miniprogram`，提交 `d4400f2`。
+- 微信小程序：`node tests/run.js` 54 项通过；`node scripts/check.js` 结构与 JS/WXML 扫描通过；`node tests/integration.test.js` 8 项通过。未做微信开发者工具编译、隐私授权、真机、小屏读屏或连续使用。
+- Web：`npm test` 81 项通过，`npm run build` 中 TypeScript 检查和 Vite 生产构建通过。未做本机浏览器照片选择/恢复的新增浏览器专项，也未做移动设备体验。
+- HarmonyOS：`node --test app/scripts/*.test.cjs` 53 项纯 ArkTS 回归通过；本轮未重跑 Hypium 或 HAP 构建，沿用既有 Item 87 对照，不声称本轮构建通过。
+- Android：尝试运行 `android\gradlew.bat testDebugUnitTest`。Gradle 8.9 已可运行，但项目 `android/local.properties` 中的 SDK 路径不存在，任务在 Android SDK 定位阶段失败，未进入编译和单测。没有改动个人 SDK 配置。
+- 所有设备媒体、权限与恢复场景仍未实测；媒体计划第 6 节继续封存，待 Android 构建环境可用并按候选版本对账后再开放。源码自动化结果不可替代设备验收。
