@@ -32,7 +32,7 @@
     </view>
     <view class="section streak-section rule-bottom">
       <view class="section-heading"><text class="section-title">连续自炊 {{streak}} 天</text><text class="muted">今天 {{mealCount}} 餐</text></view>
-      <view class="meal-slots"><button class="plain-button meal-slot" wx:for="{{mealViews}}" wx:key="slot" data-slot="{{item.slot}}" data-done="{{item.done}}" bindtap="openSlot" hover-class="pressable" aria-label="{{item.label}}，{{item.done ? '已记录，查看记录' : '未记录，进入选菜'}}"><view class="check-circle {{item.done ? 'is-checked' : ''}}"><view wx:if="{{item.done}}" class="check-mark"></view></view><text>{{item.label}}</text></button></view>
+      <view class="meal-slots"><button class="plain-button meal-slot" wx:for="{{mealViews}}" wx:key="slot" data-slot="{{item.slot}}" data-done="{{item.done}}" bindtap="openSlot" hover-class="pressable" aria-label="{{item.label}}，{{item.done ? '已记录，点按补名或查看' : '点按选择只记餐次或选菜'}}"><view class="check-circle {{item.done ? 'is-checked' : ''}}"><view wx:if="{{item.done}}" class="check-mark"></view></view><text>{{item.label}}</text></button></view>
     </view>
       <view class="section rule-bottom">
       <view class="section-heading"><text class="section-title">今日待办</text><button class="text-button" bindtap="openPlans">单次计划</button></view>

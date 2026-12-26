@@ -17,10 +17,12 @@ Object.defineProperty(globalThis, 'localStorage', {
 })
 
 const {
+  createLocalBackup,
   defaultLocalData,
   deleteQuickMeal,
   isQuickMeal,
   isSelfCookedMeal,
+  loadLocalData,
   localBackupSummary,
   parseLocalBackup,
   parseLocalData,
@@ -35,6 +37,55 @@ const webRoot = fileURLToPath(new URL('..', import.meta.url))
 const draft = { day: '2026-12-24', mealSlot: 'lunch' as const, manualMealName: '附近的牛肉面' }
 
 test.beforeEach(() => { storage.clear(); failWrites = false })
+
+test('slot-only lunch survives storage and backup, then accepts a name on the original record', () => {
+  const slot = { day: draft.day, mealSlot: draft.mealSlot }
+  const first = saveQuickMealWithState(defaultLocalData(), slot, {}, '2026-12-24T05:00:00.000Z')
+  const meal = first.cookedMeals[0]!
+  assert.equal(meal.recipeName, '')
+  assert.equal(meal.manualMealName, undefined)
+  assert.equal(meal.photoId, undefined)
+  assert.equal(isQuickMeal(meal), true)
+  assert.equal(selfCookedMealCount(first.cookedMeals), 0)
+  assert.deepEqual(first.life.states, [])
+  saveLocalData(first)
+  assert.deepEqual(loadLocalData(), first)
+  const restored = parseLocalBackup(JSON.stringify(createLocalBackup(loadLocalData()))).data
+  assert.deepEqual(restored, first)
+  const removed = deleteQuickMeal(restored, meal.id)
+  assert.deepEqual(undoQuickMealDeletion(removed.data, removed.meal, JSON.stringify(removed.data)), first)
+  assert.throws(() => saveQuickMealWithState(restored, { ...slot, id: meal.id, manualMealName: '  ' }), /填写菜名/)
+  const named = saveQuickMealWithState(restored, { ...draft, id: meal.id, manualMealName: '  拌面  ' })
+  assert.deepEqual(named.cookedMeals, [{ ...meal, recipeName: '拌面', manualMealName: '拌面' }])
+  assert.throws(() => saveQuickMealWithState(named, { ...slot, id: meal.id }), /填写菜名/)
+  assert.throws(() => saveQuickMealWithState(named, { ...draft, id: 'stale-id' }), /已变化/)
+  assert.deepEqual(parseLocalBackup(JSON.stringify(createLocalBackup(named))).data, named)
+})
+
+test('blank names are valid only for a new manual slot and never relax historical meal validation', () => {
+  const first = saveQuickMealWithState(defaultLocalData(), { ...draft, manualMealName: '   ' })
+  const meal = first.cookedMeals[0]!
+  assert.equal(meal.manualMealName, undefined)
+  for (const invalid of [{ selfCooked: true }, { selfCooked: undefined }, { recipeId: 'tomato-egg' },
+    { manualMealName: ' ' }, { recipeName: ' ' }, { recipeName: '无对应手填菜名' }]) {
+    assert.equal(parseLocalData({ ...first, cookedMeals: [{ ...meal, ...invalid }] }), null)
+  }
+  assert.equal(parseLocalData({ ...first, cookedMeals: [meal, { ...meal, id: 'duplicate', recipeId: 'manual-meal:duplicate' }] }), null)
+})
+
+test('naming a photo-only meal keeps the photo, daily state and neighbouring cooked meal', () => {
+  const breakfast = { id: 'cooked', day: draft.day, mealSlot: 'breakfast' as const, recipeId: 'oats',
+    recipeName: '燕麦', selfCooked: true, completedAt: '2026-12-24T00:00:00.000Z' }
+  const first = saveQuickMealWithState({ ...defaultLocalData(), cookedMeals: [breakfast] }, {
+    ...draft, manualMealName: '', photoId: 'lunch-photo', photoMime: 'image/png',
+  }, { mood: 4, energy: 3, note: '午餐短记' })
+  const lunch = first.cookedMeals[1]!
+  const named = saveQuickMealWithState(first, { ...draft, id: lunch.id })
+  assert.deepEqual(named.cookedMeals, [breakfast, { ...lunch, recipeName: draft.manualMealName, manualMealName: draft.manualMealName }])
+  assert.deepEqual(named.life, first.life)
+  assert.equal(selfCookedMealCount(named.cookedMeals), 1)
+  assert.throws(() => saveQuickMealWithState(first, { day: draft.day, mealSlot: 'breakfast' }), /已有自炊/)
+})
 
 test('saves a non-self-cooked meal with stable id and edits the same slot in place', () => {
   const first = saveQuickMealWithState(defaultLocalData(), draft, {}, '2026-12-24T05:00:00.000Z')

@@ -117,13 +117,21 @@ internal fun encodeBackup(data: HealthData, reminderRules: String? = null): Stri
 private fun digest(text: String) = Base64.encodeToString(MessageDigest.getInstance("SHA-256")
     .digest(text.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
 
+private fun HealthData.normalizeLegacyMealDishes(): HealthData {
+    fun CookedMeal.hasPlaceholder() = isUnnamedQuickMeal && dishes.singleOrNull() == ""
+    if (life.meals.none { it.hasPlaceholder() }) return this
+    val meals = life.meals.map { if (it.hasPlaceholder()) it.copy(dishes = emptyList()) else it }
+    return copy(life = life.copy(meals = meals))
+}
+
 internal fun encodeJournalPayload(data: HealthData): String {
-    data.validateAll()
-    return journalJson.encodeToString(HealthData.serializer(), data)
+    val normalized = data.normalizeLegacyMealDishes()
+    normalized.validateAll()
+    return journalJson.encodeToString(HealthData.serializer(), normalized)
 }
 
 internal fun decodeJournalPayload(payload: String): HealthData =
-    journalJson.decodeFromString(HealthData.serializer(), payload).also(HealthData::validateAll)
+    journalJson.decodeFromString(HealthData.serializer(), payload).normalizeLegacyMealDishes().also(HealthData::validateAll)
 
 internal fun HealthData.validateAll() {
     goals.validate()

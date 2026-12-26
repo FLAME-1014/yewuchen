@@ -282,7 +282,355 @@ async function restoreOwnerScenario(page, open) {
   assert.ok(await page.locator('#confirm-restore').isDisabled())
 }
 
+const quickData = page => page.evaluate(() => {
+  for (const value of Object.values(localStorage)) {
+    try {
+      const data = JSON.parse(value)
+      if (Array.isArray(data?.cookedMeals)) return data
+    } catch {}
+  }
+  throw Error('Missing local meals')
+})
+
+async function failOneMealWrite(page) {
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (this === localStorage && value.includes('"cookedMeals"')) {
+        Storage.prototype.setItem = original
+        throw new DOMException('Test storage full', 'QuotaExceededError')
+      }
+      return original.call(this, key, value)
+    }
+  })
+  await page.locator('#quick-meal-form [type=submit]').click()
+  await page.locator('#quick-meal-status').filter({ hasText: '浏览器无法保存' }).waitFor()
+  assert.equal(await page.locator('#quick-meal-form [type=submit]').isEnabled(), true)
+}
+
+const quickSubmit = '#quick-meal-form [type=submit]'
+const quickCancel = '#quick-meal-cancel'
+
+async function clickQuickCenter(page, selector) {
+  await page.locator(selector).scrollIntoViewIfNeeded()
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+  const point = await page.locator(selector).evaluate(element => {
+    const bounds = element.getBoundingClientRect()
+    window.mealClick = false
+    window.addEventListener('click', event => {
+      window.mealClick = event.isTrusted && element.contains(event.target)
+    }, { once: true, capture: true })
+    return { left: bounds.left + bounds.width / 2, top: bounds.top + bounds.height / 2 }
+  })
+  await page.mouse.click(point.left, point.top)
+  const trusted = await page.evaluate(() => window.mealClick)
+  log({ case: page.testName, click: selector, ...point, trusted })
+  assert.ok(trusted, 'click missed ' + selector)
+}
+
+async function keepQuickDraft(page) {
+  page.dismissDraftCancel = true
+  await clickQuickCenter(page, quickCancel)
+  assert.equal(page.dismissDraftCancel, false)
+  assert.ok(await page.locator('#quick-meal-form').isVisible())
+}
+
+async function assertQuickHeaderMode(page, formOpen) {
+  const state = await page.evaluate(() => ({
+    active: document.documentElement.classList.contains('quick-meal-form-active'),
+    position: getComputedStyle(document.querySelector('#app-header')).position,
+    width: innerWidth,
+  }))
+  assert.equal(state.active, formOpen)
+  assert.equal(state.position, formOpen && state.width <= 900 ? 'static' : 'sticky')
+}
+
+async function checkQuickView(page, state, selector = '#quick-meal-form') {
+  await page.evaluate(() => Promise.all([...document.images].map(image => {
+    image.loading = 'eager'
+    return image.decode()
+  })))
+  const layout = await page.evaluate(() => ({
+    width: innerWidth, overflow: document.documentElement.scrollWidth > innerWidth + 1,
+    broken: [...document.images].filter(image => !image.complete || !image.naturalWidth).length,
+  }))
+  assert.deepEqual(layout, { width: Number(process.env.MEAL_TEST_WIDTH || 1280), overflow: false, broken: 0 })
+  const targets = selector === '#quick-meal-form'
+    ? state.includes('error')
+      ? ['#quick-meal-status', quickSubmit, quickCancel]
+      : ['#quick-meal-form-title', '[for="quick-meal-slot"] span', '#quick-meal-slot', '#quick-meal-name', quickSubmit, quickCancel]
+    : ['#quick-meal-open', '#today-meals [data-edit-quick-meal]']
+  if (state === 'conflict') targets.push('#quick-meal-form-title', '[for="quick-meal-slot"] span', '#quick-meal-slot', '#quick-meal-name', '#quick-meal-status')
+  if (state === 'photo-error-dark') targets.push('.quick-meal-form .meal-photo-preview', '#quick-meal-photo-status')
+  const view = await page.evaluate(async targets => {
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+    const header = document.querySelector('#app-header').getBoundingClientRect().bottom
+    const toast = document.querySelector('#toast')
+    const limit = toast.hidden ? innerHeight : toast.getBoundingClientRect().top
+    const boxes = targets.map(selector => {
+      const element = document.querySelector(selector)
+      const { left, top, right, bottom } = element.getBoundingClientRect()
+      const visible = left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight
+      const hit = visible && document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+      return { selector, top, bottom, visible, clear: !visible ||
+        (top >= header && bottom <= limit && element.contains(hit)) }
+    })
+    const focus = document.activeElement.id || document.activeElement.className || document.activeElement.tagName
+    return { theme: document.documentElement.dataset.theme, scrollY, header, limit, toast: !toast.hidden, focus, boxes }
+  }, targets)
+  log({ case: page.testName, state, width: layout.width, ...view })
+  if (process.env.MEAL_TEST_SCREENSHOTS) {
+    const path = resolve(process.env.MEAL_TEST_SCREENSHOTS, `${state}-${layout.width}.jpg`)
+    await page.screenshot({ path, quality: 85 })
+  }
+  for (const box of view.boxes) assert.ok(box.clear, state + ' obstructed: ' + box.selector)
+  if (state.includes('first-name')) assert.equal(view.focus, 'quick-meal-name')
+  if (state === 'today-saved') assert.equal(view.focus, 'quick-meal-open')
+}
+
+async function captureQuickViewport(page, state) {
+  const metrics = await page.evaluate(() => {
+    const rect = element => {
+      if (!element) return null
+      const box = element.getBoundingClientRect()
+      return { left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width, height: box.height,
+        visible: box.width > 0 && box.height > 0 && box.right > 0 && box.left < innerWidth && box.bottom > 0 && box.top < innerHeight }
+    }
+    const hit = element => {
+      const box = rect(element)
+      if (!box?.visible) return false
+      const top = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2)
+      return top === element || element.contains(top)
+    }
+    const overlaps = (left, right) => Boolean(left?.visible && right?.visible &&
+      left.left < right.right && left.right > right.left && left.top < right.bottom && left.bottom > right.top)
+    const header = rect(document.querySelector('.app-header'))
+    const form = document.querySelector('#quick-meal-form')
+    const title = rect(document.querySelector('#quick-meal-form-title'))
+    const statusNode = document.querySelector('#quick-meal-status')
+    const submitNode = document.querySelector('#quick-meal-form button[type=submit]')
+    const cancelNode = document.querySelector('#quick-meal-cancel')
+    const toast = rect(document.querySelector('.toast'))
+    return {
+      width: innerWidth, height: innerHeight, scrollY, theme: document.documentElement.dataset.theme,
+      header, title, titleHiddenByHeader: overlaps(header, title),
+      status: { text: statusNode.textContent.trim(), ...rect(statusNode) },
+      submit: { ...rect(submitNode), hit: hit(submitNode) },
+      cancel: { ...rect(cancelNode), hit: hit(cancelNode) },
+      toast, toastOverlapsSubmit: overlaps(toast, rect(submitNode)), toastOverlapsCancel: overlaps(toast, rect(cancelNode)),
+      formOpen: !form.hidden, focus: document.activeElement.id,
+      horizontalOverflow: document.documentElement.scrollWidth > innerWidth + 1,
+    }
+  })
+  assert.equal(metrics.horizontalOverflow, false, state + ': horizontal overflow')
+  if (metrics.titleHiddenByHeader) throw Error(state + ': form title intersects sticky header')
+  if (state === 'conflict' || state === 'photo-error-dark') {
+    assert.equal(metrics.submit.visible, true, state + ': submit must be visible')
+    assert.equal(metrics.cancel.visible, true, state + ': cancel must be visible')
+    assert.equal(metrics.submit.hit, true, state + ': submit center must receive pointer input')
+    assert.equal(metrics.cancel.hit, true, state + ': cancel center must receive pointer input')
+    assert.equal(metrics.toastOverlapsSubmit, false, state + ': toast must not overlap submit')
+    assert.equal(metrics.toastOverlapsCancel, false, state + ': toast must not overlap cancel')
+  }
+  if (process.env.MEAL_TEST_SCREENSHOTS) {
+    const path = resolve(process.env.MEAL_TEST_SCREENSHOTS, state + '-' + metrics.width + '-viewport.png')
+    await page.screenshot({ path, fullPage: false })
+  }
+  log({case: 'quick-viewport', state, ...metrics})
+  return metrics
+}
+
+async function scrollQuickTitleIntoView(page, state) {
+  const before = await page.evaluate(() => ({
+    title: document.querySelector('#quick-meal-form-title').getBoundingClientRect().top,
+    header: document.querySelector('.app-header').getBoundingClientRect().bottom,
+  }))
+  if (before.title < before.header) {
+    await page.mouse.wheel(0, before.title - before.header - 12)
+    await page.waitForFunction(() => document.querySelector('#quick-meal-form-title').getBoundingClientRect().top >= document.querySelector('.app-header').getBoundingClientRect().bottom)
+  }
+  const after = await page.evaluate(() => ({
+    title: document.querySelector('#quick-meal-form-title').getBoundingClientRect(),
+    header: document.querySelector('.app-header').getBoundingClientRect(),
+  }))
+  assert.ok(after.title.top >= after.header.bottom, state + ': form title should scroll below sticky header')
+  await captureQuickViewport(page, state + '-scrolled')
+}
+
+async function quickSlotScenario(page, open) {
+  await captureQuickViewport(page, 'today')
+  const start = async () => {
+    await page.locator('#quick-meal-open').click()
+    await page.locator('#quick-meal-slot').selectOption('lunch')
+  }
+  const submit = tab => tab.locator('#quick-meal-form [type=submit]').click()
+  const edit = tab => tab.locator('#today-meals [data-edit-quick-meal]').click()
+  await start()
+  await assertQuickHeaderMode(page, true)
+  assert.equal(await page.locator('#quick-meal-name').evaluate(input => input === document.activeElement), true)
+  await page.keyboard.press('Shift+Tab')
+  assert.equal(await page.locator('#quick-meal-slot').evaluate(input => input === document.activeElement), true)
+  await page.keyboard.press('Tab')
+  assert.equal(await page.locator('#quick-meal-name').evaluate(input => input === document.activeElement), true)
+  assert.equal(await page.locator('#quick-meal-form [type=submit]').textContent(), '只记午餐')
+  await checkQuickView(page, 'new')
+  await captureQuickViewport(page, 'first-add')
+  await clickQuickCenter(page, '#quick-meal-slot')
+  await page.keyboard.press('Escape')
+  await clickQuickCenter(page, quickCancel)
+  assert.equal(await page.locator('#quick-meal-open:focus').count(), 1)
+  await assertQuickHeaderMode(page, false)
+  assert.deepEqual((await quickData(page)).cookedMeals, [])
+  await start()
+  await failOneMealWrite(page)
+  assert.deepEqual((await quickData(page)).cookedMeals, [])
+  await checkQuickView(page, 'write-error')
+  await clickQuickCenter(page, quickSubmit)
+  await checkQuickView(page, 'today-saved', '#today-meals')
+  await assertQuickHeaderMode(page, false)
+  const first = await quickData(page)
+  assert.equal(first.cookedMeals.length, 1)
+  const lunch = first.cookedMeals[0]
+  assert.equal(lunch.mealSlot, 'lunch')
+  assert.equal(lunch.day, await page.locator('#health-view-day').inputValue())
+  assert.equal(lunch.recipeName, '')
+  assert.equal(lunch.selfCooked, false)
+  assert.equal(lunch.manualMealName, undefined)
+  assert.equal(lunch.photoId, undefined)
+  await page.close()
+  page = await open()
+  assert.deepEqual((await quickData(page)).cookedMeals, [lunch])
+  assert.equal(await page.locator('#today-meals [data-edit-quick-meal]').textContent(), '补菜名')
+  assert.equal(await page.locator('#today-meal-count').textContent(), '1 餐')
+  await page.mouse.wheel(0, 5000)
+  await page.waitForFunction(() => scrollY + innerHeight >= document.documentElement.scrollHeight - 1)
+  await checkQuickView(page, 'slot', '#today-meals')
+  await clickQuickCenter(page, '#today-meals [data-edit-quick-meal]')
+  await checkQuickView(page, 'first-name')
+  assert.equal(await page.locator('#quick-meal-name').inputValue(), '')
+  assert.equal(await page.locator('#quick-meal-slot').isDisabled(), true)
+  await page.mouse.move(4, 300)
+  await page.mouse.wheel(0, -500)
+  await page.waitForFunction(() => document.querySelector('#quick-meal-cancel').getBoundingClientRect().bottom > innerHeight)
+  for (const selector of ['#quick-meal-mood', '#quick-meal-energy', '#quick-meal-photo-pick', '#quick-meal-note', quickSubmit, quickCancel]) {
+    await page.keyboard.press('Tab')
+    const visible = await page.locator(selector).evaluate(control => {
+      const bounds = control.getBoundingClientRect()
+      return document.activeElement === control && bounds.top >= document.querySelector('#app-header').getBoundingClientRect().bottom && bounds.bottom <= innerHeight
+    })
+    assert.ok(visible, 'tab focus out of view: ' + selector)
+  }
+  await page.keyboard.press('Shift+Tab')
+  assert.equal(await page.locator(quickSubmit + ':focus').count(), 1)
+  await page.locator('#quick-meal-name').fill('   ')
+  await submit(page)
+  assert.match(await page.locator('#quick-meal-status').textContent(), /请填写菜名/)
+  await page.locator('#quick-meal-cancel').click()
+  assert.deepEqual((await quickData(page)).cookedMeals, [lunch])
+  const file = await backup(page)
+  const stale = await open()
+  const other = await open()
+  await edit(other)
+  await other.locator('#quick-meal-name').fill('过期草稿')
+  await edit(page)
+  await page.locator('#quick-meal-name').fill('  番茄拌面  ')
+  await failOneMealWrite(page)
+  assert.deepEqual((await quickData(page)).cookedMeals, [lunch])
+  assert.equal(await page.locator('#quick-meal-name').inputValue(), '  番茄拌面  ')
+  await submit(page)
+  const named = { ...lunch, recipeName: '番茄拌面', manualMealName: '番茄拌面' }
+  await stale.locator('#today-meals [data-delete-quick-meal]').click()
+  assert.match(await stale.locator('#quick-meal-feedback').textContent(), /未删除/)
+  assert.deepEqual((await quickData(stale)).cookedMeals, [named])
+  await stale.close()
+  await clickQuickCenter(other, quickSubmit)
+  assert.match(await other.locator('#quick-meal-status').textContent(), /已变化/)
+  assert.equal(await other.locator('#quick-meal-name').inputValue(), '过期草稿')
+  await checkQuickView(other, 'conflict')
+  await captureQuickViewport(other, 'conflict')
+  await keepQuickDraft(other)
+  await scrollQuickTitleIntoView(other, 'conflict')
+  await other.close()
+  await page.reload()
+  await page.locator('#today-meals [data-edit-quick-meal]').waitFor()
+  assert.deepEqual((await quickData(page)).cookedMeals, [named])
+  await edit(page)
+  await page.locator('#quick-meal-name').fill('')
+  await submit(page)
+  assert.match(await page.locator('#quick-meal-status').textContent(), /请填写菜名/)
+  await page.locator('#quick-meal-cancel').click()
+  assert.deepEqual((await quickData(page)).cookedMeals, [named])
+  await restore(page, file)
+  assert.deepEqual((await quickData(page)).cookedMeals, [lunch])
+  await page.locator('#today-meals [data-delete-quick-meal]').click()
+  await undo(page)
+  assert.deepEqual((await quickData(page)).cookedMeals, [lunch])
+  await page.locator('button[data-route=stats]:visible').first().click()
+  await page.locator('.weekly-row [data-edit-quick-meal]').filter({ hasText: '补菜名' }).click()
+  await page.locator('#quick-meal-name:focus').waitFor()
+  await checkQuickView(page, 'stats-first-name')
+  await page.locator('#quick-meal-name').fill('番茄拌面')
+  await submit(page)
+  assert.deepEqual((await quickData(page)).cookedMeals, [named])
+  await checkQuickView(page, 'named', '#today-meals')
+}
+
+async function quickPhotoScenario(page) {
+  await page.locator('button[data-route=settings]:visible').first().click()
+  await page.locator('#settings-theme-action').click()
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark')
+  const selection = '#shopping-selections [data-recipe-id="tomato-noodle"] .selection-check'
+  await page.locator('.app-nav [data-route=shopping]').click()
+  await page.locator(selection).check()
+  await page.locator('#shopping-submit').click()
+  await page.locator('#shopping-items input').first().waitFor()
+  await page.locator('button[data-route=today]:visible').first().click()
+  await page.locator('#quick-meal-open').click()
+  await page.locator('#quick-meal-slot').selectOption('breakfast')
+  await page.locator('#quick-meal-name').fill('早餐燕麦')
+  await save(page)
+  const breakfast = (await quickData(page)).cookedMeals[0]
+  await choose(page, 'lunch')
+  await page.locator('#quick-meal-name').fill('')
+  await page.locator('#quick-meal-mood').selectOption('4')
+  await page.locator('#quick-meal-energy').selectOption('3')
+  await failOneMealWrite(page)
+  const staged = await step(page, 'write-failed')
+  await checkQuickView(page, 'photo-error-dark')
+  await captureQuickViewport(page, 'photo-error-dark')
+  assert.equal(await page.locator(quickSubmit + ':focus').count(), 1)
+  assert.deepEqual((await quickData(page)).cookedMeals, [breakfast])
+  assert.equal(staged.media[0]?.same, true)
+  await keepQuickDraft(page)
+  await scrollQuickTitleIntoView(page, 'photo-error-dark')
+  await clickQuickCenter(page, quickSubmit)
+  await page.locator('#quick-meal-form').waitFor({ state: 'hidden' })
+  assert.equal((await reload(page)).shown, 1)
+  const before = await quickData(page)
+  const lunch = before.cookedMeals[1]
+  assert.equal(lunch.photoId, photoId)
+  assert.equal(lunch.manualMealName, undefined)
+  assert.deepEqual(before.life.states, [{ day: lunch.day, mood: 4, energy: 3, note }])
+  await page.locator('#today-meals [data-edit-quick-meal]').filter({ hasText: '补菜名' }).click()
+  await page.locator('#quick-meal-name').fill('带图午餐')
+  await failOneMealWrite(page)
+  assert.deepEqual(await quickData(page), before)
+  await save(page)
+  const saved = await reload(page)
+  assert.equal(saved.media[0]?.same, true)
+  assert.equal(saved.shown, 1)
+  await page.locator('#today-meals').scrollIntoViewIfNeeded()
+  await checkQuickView(page, 'photo-dark', '#today-meals')
+  assert.deepEqual(await quickData(page), {
+    ...before, cookedMeals: [breakfast, { ...lunch, manualMealName: '带图午餐', recipeName: '带图午餐' }],
+  })
+  await page.locator('.app-nav [data-route=shopping]').click()
+  assert.equal(await page.locator(selection).isChecked(), true)
+}
+
 async function scenario(name, page, open) {
+  if (name === 'quick-slot') return quickSlotScenario(page, open)
+  if (name === 'quick-photo') return quickPhotoScenario(page)
   if (name === 'preview-owner') return restoreOwnerScenario(page, open)
   if (name === 'preview-shopping') return shoppingPreviewScenario(page, open)
   // Keep the default slot free, so opening another new form never edits a previous row.
@@ -359,16 +707,34 @@ const origin = 'http://127.0.0.1:' + server.address().port
 const browser = await chromium.launch({ headless: true, executablePath: process.env.MEAL_TEST_CHROMIUM })
 log({origin, browser: browser.version(), photoId, pngLength: png.length})
 async function run(name) {
-  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: {width: 1280, height: 1100} })
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: {
+    width: Number(process.env.MEAL_TEST_WIDTH || 1280),
+    height: Number(process.env.MEAL_TEST_HEIGHT || 1100),
+  } })
   const errors = []
   try {
-    await ctx.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
+    await ctx.route('**/*', route => {
+      const url = new URL(route.request().url())
+      if (url.origin === origin) return route.continue()
+      if (name.startsWith('quick-') && url.pathname === '/catalog/manifest') {
+        return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': origin } })
+      }
+      return route.abort()
+    })
     async function open() {
       const tab = await ctx.newPage()
       tab.testName = name
       tab.setDefaultTimeout(4000)
       tab.on('pageerror', err => errors.push(err.message))
-      tab.on('dialog', dialog => dialog.accept())
+      if (name.startsWith('quick-')) {
+        tab.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+        tab.on('response', response => { if (response.status() >= 400) errors.push(response.status()) })
+      }
+      tab.on('dialog', dialog => {
+        if (!tab.dismissDraftCancel || !dialog.message().includes('放弃这条未保存的补记')) return dialog.accept()
+        tab.dismissDraftCancel = false
+        return dialog.dismiss()
+      })
       await tab.goto(origin)
       if (await tab.locator('#welcome-skip').isVisible()) await tab.locator('#welcome-skip').click()
       await tab.locator('#quick-meal-open').waitFor()
@@ -385,7 +751,7 @@ async function run(name) {
 try {
   const selected = process.argv.slice(2)
   const names = selected.length ? selected : [
-    'header-only', 'old-photo-id',
+    'quick-slot', 'quick-photo', 'header-only', 'old-photo-id',
     'undo', 'only-one', 'last', 'both-undo', 'cancel-undo', 'both-expire', 'add', 'restore',
     'after-add', 'after-restore', 'draft', 'draft-remove', 'other-add', 'other-restore',
     'read-error', 'read-missing', 'read-json', 'read-invalid',

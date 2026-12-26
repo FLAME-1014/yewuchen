@@ -51,6 +51,12 @@ Page({
 
   onShow: function () { this.refresh(); },
 
+  openMealNote: function (event) {
+    var id = event.currentTarget.dataset.id;
+    wx.navigateTo({ url: '/pages/meal-note/index?entryId=' + encodeURIComponent(id),
+      fail: function () { toast('暂时无法打开餐次记录，请重试'); } });
+  },
+
   refresh: function () {
     var result = state.readJournal();
     var journal;
@@ -61,6 +67,7 @@ Page({
     var sleep = [];
     var sport = [];
     var logs;
+    var notes;
     var i;
     var log;
     var day = this.data.day || journalApi.dayKey(new Date());
@@ -75,6 +82,11 @@ Page({
       meals.push({ id: log.id, name: mealName(log, journal, catalog), slot: slotName(log.slot), rating: log.rating || 0,
         ratingText: log.rating ? log.rating + ' 星' : '未评分', mealId: log.mealId || '' });
     }
+    notes = journal.local && Array.isArray(journal.local.mealNotes) ? journal.local.mealNotes : [];
+    notes.filter(function (note) { return note.day === day; }).forEach(function (note) {
+      meals.push({ id: note.id, name: note.name || '本餐（未补菜名）', slot: slotName(note.slot),
+        buttonLabel: note.name ? '编辑菜名' : '补充菜名', mealNote: true, entryId: note.id });
+    });
     entries = Array.isArray(journal.entries) ? journal.entries : [];
     for (i = 0; i < entries.length; i += 1) {
       if (entries[i].day !== day) { continue; }

@@ -134,10 +134,12 @@ Page({
       meta = meal.phase === 'cook' ? '烹饪中 · 第 ' + Math.min(meal.step + 1, totalSteps) + ' / ' + totalSteps + ' 步' : meal.phase === 'done' ? '这餐已完成，做得很好' : meal.phase === 'list' ? pending.length ? '还差 ' + pending.length + ' 样食材，买齐就能开做' : '食材已买齐，可以开始做了' : '已选 ' + meal.selected.length + ' 道，安排这餐的份数';
     }
     var logs = cooking.todayCooking(journal, day);
+    var notes = journal.local && Array.isArray(journal.local.mealNotes) ? journal.local.mealNotes.filter(function (note) { return note.day === day; }) : [];
     var slots = [{ slot: 'breakfast', label: '早餐' }, { slot: 'lunch', label: '午餐' }, { slot: 'dinner', label: '晚餐' }];
     var mealViews = slots.map(function (slot, index) {
       var summarized = summary.mealViews[index];
-      return { slot: slot.slot, label: slot.label, done: !!(summarized && summarized.cooked) || logs.some(function (log) { return log.slot === slot.slot; }) };
+      return { slot: slot.slot, label: slot.label, done: !!(summarized && summarized.cooked) ||
+        logs.some(function (log) { return log.slot === slot.slot; }) || notes.some(function (note) { return note.slot === slot.slot; }) };
     });
     var plans = lifeApi.tasksForDay(journal, day).map(function (task) {
       return { key: task.key, id: task.id, title: task.title, status: task.status, statusText: task.statusText,
@@ -164,7 +166,7 @@ Page({
       hero: { id: recipe ? recipe.id : '', name: names.length ? names.join('、') : recipe ? recipe.name : '今晚吃什么？', category: recipe ? recipe.category : '一人食', cover: coverFor(recipe), tag: meal && meal.selected.length ? '本餐' : '推荐', meta: meta },
       hasShopping: hasShopping, shoppingPercent: hasShopping ? Math.round((meal.items.length - pending.length) / meal.items.length * 100) : 0,
       shoppingStatus: pending.length ? '还差 ' + pending.length + ' 样' : '已买齐', pending: pending.slice(0, 2),
-      streak: summary.streakDays || 0, mealCount: logs.length, mealViews: mealViews,
+      streak: summary.streakDays || 0, mealCount: logs.length + notes.length, mealViews: mealViews,
       plans: plans, taskCount: plans.length ? '已完成 ' + doneCount + ' / ' + plans.length + (skippedCount ? ' · 跳过 ' + skippedCount : '') : '今天还没有待办', reminders: reminders, lifeState: lifeState,
       entryCount: entries.length,
       health: [
@@ -229,7 +231,27 @@ Page({
   openSlot: function (event) {
     var slot = event.currentTarget.dataset.slot;
     var done = event.currentTarget.dataset.done;
+    if (['breakfast', 'lunch', 'dinner'].indexOf(slot) < 0) { return; }
+    var day = journalApi.dayKey(new Date());
+    var notes = this._journal && this._journal.local && Array.isArray(this._journal.local.mealNotes) ? this._journal.local.mealNotes : [];
+    var note = notes.filter(function (row) { return row.day === day && row.slot === slot; })[0];
+    if (note) { this.openMealNote(slot, note.id); return; }
     if (done === true || done === 'true') { this.openHistory(); return; }
+    var page = this;
+    wx.showActionSheet({ itemList: ['只记餐次', '选菜生成清单'], success: function (result) {
+      if (result.tapIndex === 0) { page.openMealNote(slot); }
+      else if (result.tapIndex === 1) { page.openSelection(slot); }
+    } });
+  },
+
+  openMealNote: function (slot, entryId) {
+    if (['breakfast', 'lunch', 'dinner'].indexOf(slot) < 0) { return; }
+    var day = journalApi.dayKey(new Date());
+    var query = entryId ? '&entryId=' + encodeURIComponent(entryId) : '';
+    this.openPage('/pages/meal-note/index?day=' + encodeURIComponent(day) + '&slot=' + encodeURIComponent(slot) + query);
+  },
+
+  openSelection: function (slot) {
     if (['breakfast', 'lunch', 'dinner'].indexOf(slot) < 0) { return; }
     var day = journalApi.dayKey(new Date());
     var id = '';

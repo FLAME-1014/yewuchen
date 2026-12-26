@@ -45,6 +45,7 @@ struct Today {
   @State endClock: string = '07:00';
   @State formDay: string = dayKey(new Date());
   @State quickMealName: string = '';
+  @State quickMealId: string = '';
   @State quickMealSlot: string = 'lunch';
   @State quickMealMood: number = 0;
   @State quickMealEnergy: number = 0;
@@ -63,8 +64,9 @@ struct Today {
   private routeEntry: boolean = false;
   private routeReminderId: string = '';
   private routeReminderSnapshot: string = '';
-  private quickMealId: string = '';
   private quickMealSnapshot: string = '';
+  private quickMealBySlot: boolean = false;
+  private quickMealState: DailyState | undefined = undefined;
   private stopWatchUndo: () => void = (): void => {};
   private deletedPhotoId: string = '';
   private deletedPhotoMime: string = '';
@@ -88,7 +90,7 @@ struct Today {
       this.routeReminderId = params.reminderId ?? ''; this.routeReminderSnapshot = params.reminderSnapshot ?? '';
       this.form(params.reminderKind === 'activity' ? 'sport' : params.reminderKind, undefined, true);
     } else if (mealSlot(params?.mealRecordSlot ?? '')) {
-      this.openQuickMealForm(undefined, params.mealRecordSlot);
+      this.openQuickMealForm(undefined, params.mealRecordSlot, this.day);
     }
   }
   onPageShow(): void {
@@ -153,18 +155,21 @@ struct Today {
   private openQuickMealForm(record?: CookingLog, slot: string = '', targetDay: string = this.today): void {
     const requested = mealSlot(slot) ? slot : 'lunch';
     const selectedDay = validDay(targetDay) && targetDay <= this.today ? targetDay : this.today;
+    const bySlot = !record;
     if (!record) {
       record = quickMealForSlot(this.data, selectedDay, requested);
       if (!record && mealSlotOccupied(this.data, selectedDay, requested)) {
         this.showOccupiedMeal(selectedDay, requested); return;
       }
     }
+    this.quickMealBySlot = bySlot;
     this.quickMealId = record?.id ?? '';
     this.quickMealSnapshot = record ? JSON.stringify(record) : '';
     this.quickMealName = record?.manualMealName ?? '';
     this.quickMealSlot = record?.slot ?? requested;
     this.day = record?.day ?? selectedDay;
     const state = this.data.life?.states.find((row: DailyState): boolean => row.day === this.day);
+    this.quickMealState = state;
     this.quickMealMood = state?.mood ?? 0; this.quickMealEnergy = state?.energy ?? 0; this.quickMealNote = state?.note ?? '';
     this.quickMealPhotoId = record?.photoId ?? '';
     this.quickMealPhotoMime = record?.photoUnavailable ? '' : record?.photoMime ?? '';
@@ -185,12 +190,15 @@ struct Today {
     if (existing) {
       this.getUIContext().showAlertDialog({ title: `${this.slotName(slot)}已有快捷记录`,
         message: '打开后会离开当前表单。已有记录只有一条，保存会更新这条记录。',
-        primaryButton: { value: '打开已有记录', action: (): void => { this.openQuickMealForm(existing); } },
+        primaryButton: { value: '打开已有记录', action: (): void => { this.openQuickMealForm(undefined, slot, this.day); } },
         secondaryButton: { value: '留在当前表单', action: (): void => {} } });
       return;
     }
     if (mealSlotOccupied(this.data, this.day, slot, this.quickMealId)) {
       this.showOccupiedMeal(this.day, slot); return;
+    }
+    if (this.quickMealBySlot && this.quickMealId) {
+      this.openQuickMealForm(undefined, slot, this.day); return;
     }
     this.quickMealSlot = slot; this.message = '';
   }
@@ -209,7 +217,9 @@ struct Today {
     try {
       this.data = updateJournal(this.folder, (journal: Journal): void => {
         saveQuickMealRecord(journal, { day: this.day, slot: this.quickMealSlot, name: this.quickMealName,
-          mood: this.quickMealMood || undefined, energy: this.quickMealEnergy || undefined, note: this.quickMealNote,
+          mood: this.quickMealMood > 0 && this.quickMealMood !== this.quickMealState?.mood ? this.quickMealMood : undefined,
+          energy: this.quickMealEnergy > 0 && this.quickMealEnergy !== this.quickMealState?.energy ? this.quickMealEnergy : undefined,
+          note: this.quickMealNote !== this.quickMealState?.note ? this.quickMealNote : undefined,
           photoId: this.quickMealPhotoChanged && this.quickMealPhotoId ? this.quickMealPhotoId : undefined,
           photoMime: this.quickMealPhotoChanged && this.quickMealPhotoId ? this.quickMealPhotoMime : undefined,
           clearPhoto: this.quickMealPhotoChanged && !this.quickMealPhotoId,

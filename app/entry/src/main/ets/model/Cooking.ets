@@ -141,7 +141,7 @@ export function saveManualMeal(journal: Journal, input: ManualMealInput): Cookin
     throw new Error('这个餐次已有记录，请先到历史里核对');
   }
   const record: CookingLog = { id: previous?.id ?? uniqueId(), day: input.day, slot: input.slot,
-    recipeIds: previous?.recipeIds ?? ['manual:meal'], manualMealName: name || undefined, selfCooked: false,
+    recipeIds: previous?.recipeIds ?? ['manual:meal'], manualMealName: name || previous?.manualMealName, selfCooked: false,
     rating: previous?.rating, actualMinutes: previous?.actualMinutes, photoId: previous?.photoId,
     photoMime: previous?.photoMime, photoUnavailable: previous?.photoUnavailable };
   if (!validCookingLog(record)) { throw new Error('餐食记录格式无效'); }

@@ -563,6 +563,7 @@ function renderRoute(route: Route): void {
   }
   document.documentElement.dataset.ui = route === 'welcome' || route === 'auth' ? 'account' : 'quiet'
   document.documentElement.dataset.route = route
+  document.documentElement.classList.toggle('quick-meal-form-active', route === 'today' && !required<HTMLFormElement>('#quick-meal-form').hidden)
   applyTheme()
   closeHealthEditor()
   if (route !== 'settings') clearRecoveryCodeDisplay()
@@ -1124,9 +1125,19 @@ function cookedMealReview(meal: CookedMeal): string {
   ].join(' · ')
 }
 
-function defaultQuickMealSlot(): CookedMealSlot {
+function defaultQuickMealSlot(meals: CookedMeal[], day: string): CookedMealSlot {
   const hour = new Date().getHours()
-  return hour < 11 ? 'breakfast' : hour < 16 ? 'lunch' : 'dinner'
+  const preferred = hour < 11 ? 'breakfast' : hour < 16 ? 'lunch' : 'dinner'
+  const slots: CookedMealSlot[] = [preferred, 'breakfast', 'lunch', 'dinner']
+  return slots.find(slot => !meals.some(meal => meal.day === day && meal.mealSlot === slot)) ?? preferred
+}
+
+function updateQuickMealAction(): void {
+  const name = required<HTMLInputElement>('#quick-meal-name').value.trim()
+  const slot = required<HTMLSelectElement>('#quick-meal-slot').value as CookedMealSlot
+  required<HTMLElement>('#quick-meal-name-label').textContent = quickMealEditingId ? '菜名' : '吃了什么（可稍后补）'
+  required<HTMLButtonElement>('#quick-meal-form [type=submit]').textContent = quickMealEditingId
+    ? '保存修改' : name ? '保存补记' : `只记${mealSlotLabel(slot)}`
 }
 
 function quickMealPhotoDraft(meal?: CookedMeal): typeof quickMealPhoto {
@@ -1134,18 +1145,49 @@ function quickMealPhotoDraft(meal?: CookedMeal): typeof quickMealPhoto {
   return { photoId: meal.photoId, photoMime: meal.photoMime as MealPhotoReference['photoMime'], photoUnavailable: meal.photoUnavailable }
 }
 
+function readQuickMealData(): LocalAppData | null {
+  return readStoredLocalData({ allowMissing: !localData.welcomeSeen && JSON.stringify(localData) === JSON.stringify(defaultLocalData()) })
+}
+
+function revealQuickMealArea(target: HTMLElement, edge: 'start' | 'end' = 'start'): void {
+  if (!target.getClientRects().length) return
+  const bounds = target.getBoundingClientRect()
+  const top = appHeader.getBoundingClientRect().bottom + 6
+  const bottom = (toastNode.hidden ? window.innerHeight : toastNode.getBoundingClientRect().top) - 6
+  const alignStart = bounds.top - top
+  const alignEnd = bounds.bottom - bottom
+  let offset = Math.min(alignStart, Math.max(0, alignEnd))
+  if (bounds.height > bottom - top) offset = edge === 'end' ? alignEnd : alignStart
+  window.scrollBy({ top: offset, behavior: 'instant' })
+}
+
+function focusQuickMealOpen(): void {
+  const button = required<HTMLButtonElement>('#quick-meal-open')
+  if (button.disabled) return
+  button.focus({ preventScroll: true })
+  revealQuickMealArea(button)
+}
+
 function openQuickMealForm(meal?: CookedMeal): void {
   const form = required<HTMLFormElement>('#quick-meal-form')
+  const data = readQuickMealData()
+  const day = meal?.day ?? selectedTodayDay
+  const slot = meal?.mealSlot ?? defaultQuickMealSlot(data?.cookedMeals ?? [], day)
+  const existing = data?.cookedMeals.find(item => item.day === day && item.mealSlot === slot)
+  const editable = existing && isQuickMeal(existing) ? existing : undefined
+  const feedback = required<HTMLElement>('#quick-meal-feedback')
+  if (!data || (meal && editable?.id !== meal.id)) {
+    feedback.textContent = '无法读取这条补记，请刷新后查看当天记录。'
+    return
+  }
+  feedback.textContent = ''
   if (!form.hidden && quickMealDraftDirty && !window.confirm('放弃当前未保存的补记内容并打开另一条吗？')) return
   mealPhotoSelectionRevisions.set('quick-meal', (mealPhotoSelectionRevisions.get('quick-meal') ?? 0) + 1)
   queueMealPhotoCleanup([quickMealPhoto?.photoId !== quickMealOriginalPhotoId ? quickMealPhoto?.photoId : undefined])
 
-  const data = loadLocalData()
-  quickMealDay = meal?.day ?? selectedTodayDay
+  localData = data
+  quickMealDay = day
   selectedTodayDay = quickMealDay
-  const slot = meal?.mealSlot ?? defaultQuickMealSlot()
-  const found = meal ?? data.cookedMeals.find((item) => item.day === quickMealDay && item.mealSlot === slot && isQuickMeal(item))
-  const editable = found && isQuickMeal(found) ? found : undefined
   const slotInput = required<HTMLSelectElement>('#quick-meal-slot')
   const nameInput = required<HTMLInputElement>('#quick-meal-name')
   const state = data.life.states.find((item) => item.day === quickMealDay)
@@ -1156,18 +1198,21 @@ function openQuickMealForm(meal?: CookedMeal): void {
   required<HTMLSelectElement>('#quick-meal-mood').value = state?.mood === null || state?.mood === undefined ? '' : String(state.mood)
   required<HTMLSelectElement>('#quick-meal-energy').value = state?.energy === null || state?.energy === undefined ? '' : String(state.energy)
   required<HTMLTextAreaElement>('#quick-meal-note').value = state?.note ?? ''
-  required<HTMLElement>('#quick-meal-status').textContent = found && !editable
-    ? `这个餐次已有${isQuickMeal(found) ? '补记' : '自炊或历史'}记录；保存不会覆盖已有内容。` : ''
+  required<HTMLElement>('#quick-meal-status').textContent = existing && !editable
+    ? '这个餐次已有自炊或历史记录，保存不会覆盖已有内容。' : ''
   quickMealEditingId = editable?.id ?? null
+  updateQuickMealAction()
   quickMealPhoto = quickMealPhotoDraft(editable)
   quickMealOriginalPhotoId = quickMealPhoto?.photoId ?? null
   quickMealOpenSnapshot = quickMealDaySnapshot(data, quickMealDay)
   quickMealDraftDirty = false
   form.hidden = false
+  document.documentElement.classList.add('quick-meal-form-active')
   void loadMealPhotoPreview('quick-meal', quickMealPhoto)
   renderHealthToday(quickMealDay)
   lifeUI.refresh(quickMealDay)
-  nameInput.focus()
+  nameInput.focus({ preventScroll: true })
+  revealQuickMealArea(form)
 }
 
 function resetQuickMealForm(): void {
@@ -1177,6 +1222,7 @@ function resetQuickMealForm(): void {
   quickMealOriginalPhotoId = null
   showMealPhotoPreview('quick-meal', undefined)
   required<HTMLFormElement>('#quick-meal-form').hidden = true
+  document.documentElement.classList.remove('quick-meal-form-active')
   required<HTMLSelectElement>('#quick-meal-slot').disabled = false
   required<HTMLElement>('#quick-meal-status').textContent = ''
   quickMealEditingId = null
@@ -1227,10 +1273,16 @@ function deleteQuickMealRecord(id: string): void {
   if (quickMealEditingId === id && quickMealDraftDirty && !window.confirm('当前补记有未保存修改，删除前放弃这些修改吗？')) return
   const visibleMeal = localData.cookedMeals.find((meal) => meal.id === id)
   if (!visibleMeal || !isQuickMeal(visibleMeal)) return
-  if (!window.confirm(`确认删除${mealSlotLabel(visibleMeal.mealSlot)}补记“${visibleMeal.manualMealName}”吗？删除后 8 秒内可撤销。`)) return
+  const name = visibleMeal.manualMealName ? `“${visibleMeal.manualMealName}”` : ''
+  if (!window.confirm(`确认删除${mealSlotLabel(visibleMeal.mealSlot)}补记${name}吗？删除后 8 秒内可撤销。`)) return
   const previous = localData
   try {
-    const current = loadLocalData()
+    const current = readQuickMealData()
+    const latest = current?.cookedMeals.find(meal => meal.id === id)
+    if (!current || !latest || latest.day !== visibleMeal.day || latest.mealSlot !== visibleMeal.mealSlot ||
+        latest.manualMealName !== visibleMeal.manualMealName || latest.photoId !== visibleMeal.photoId) {
+      throw new Error('这条补记已变化，未删除。请刷新后查看当天记录。')
+    }
     const removed = deleteQuickMeal(current, id)
     saveLocalData(removed.data)
     localData = removed.data
@@ -1254,6 +1306,10 @@ function deleteQuickMealRecord(id: string): void {
 }
 
 required<HTMLButtonElement>('#quick-meal-open').addEventListener('click', () => openQuickMealForm())
+required<HTMLFormElement>('#quick-meal-form').addEventListener('focusin', (event) => {
+  const field = event.target
+  if (field instanceof HTMLElement) revealQuickMealArea(field.closest('label') ?? field)
+})
 bindMealPhotoPicker('quick-meal', (record) => {
   queueMealPhotoCleanup([quickMealPhoto?.photoId !== quickMealOriginalPhotoId ? quickMealPhoto?.photoId : undefined])
   quickMealPhoto = { photoId: record.photoId, photoMime: record.photoMime }
@@ -1279,25 +1335,28 @@ required<HTMLButtonElement>('#cook-meal-photo-remove').addEventListener('click',
 required<HTMLButtonElement>('#quick-meal-cancel').addEventListener('click', () => {
   if (quickMealDraftDirty && !window.confirm('放弃这条未保存的补记吗？')) return
   resetQuickMealForm()
-  required<HTMLButtonElement>('#quick-meal-open').focus()
+  focusQuickMealOpen()
 })
 required<HTMLSelectElement>('#quick-meal-slot').addEventListener('change', (event) => {
   const slot = (event.currentTarget as HTMLSelectElement).value as CookedMealSlot
-  const existing = loadLocalData().cookedMeals.find((meal) => meal.day === quickMealDay && meal.mealSlot === slot)
+  const existing = localData.cookedMeals.find((meal) => meal.day === quickMealDay && meal.mealSlot === slot)
   const editable = existing && isQuickMeal(existing) ? existing : undefined
   quickMealEditingId = editable?.id ?? null
   required<HTMLSelectElement>('#quick-meal-slot').disabled = Boolean(editable)
   required<HTMLElement>('#quick-meal-form-title').textContent = editable ? '编辑快捷补记' : '补记一餐'
-  if (!quickMealDraftDirty) {
-    required<HTMLInputElement>('#quick-meal-name').value = editable?.manualMealName ?? ''
+  const nameInput = required<HTMLInputElement>('#quick-meal-name')
+  if (!nameInput.value.trim()) nameInput.value = editable?.manualMealName ?? ''
+  quickMealOriginalPhotoId = editable?.photoId ?? null
+  if (!quickMealPhoto) {
     quickMealPhoto = quickMealPhotoDraft(editable)
-    quickMealOriginalPhotoId = quickMealPhoto?.photoId ?? null
     void loadMealPhotoPreview('quick-meal', quickMealPhoto)
   }
+  updateQuickMealAction()
   required<HTMLElement>('#quick-meal-status').textContent = existing && !editable
     ? '这个餐次已有自炊或历史记录；保存不会覆盖已有内容。'
     : editable ? '这个餐次已有补记；保存会编辑原记录，不会增加第二条。' : ''
 })
+required<HTMLInputElement>('#quick-meal-name').addEventListener('input', updateQuickMealAction)
 for (const selector of ['#quick-meal-slot', '#quick-meal-name', '#quick-meal-mood', '#quick-meal-energy', '#quick-meal-note']) {
   required<HTMLElement>(selector).addEventListener('input', () => { quickMealDraftDirty = true })
   required<HTMLElement>(selector).addEventListener('change', () => { quickMealDraftDirty = true })
@@ -1306,20 +1365,29 @@ required<HTMLFormElement>('#quick-meal-form').addEventListener('submit', async (
   event.preventDefault()
   const form = event.currentTarget as HTMLFormElement
   if (!form.reportValidity()) return
-  const previous = localData
-  const current = loadLocalData()
   const status = required<HTMLElement>('#quick-meal-status')
+  const showError = (message: string) => {
+    status.textContent = message
+    revealQuickMealArea(form, 'end')
+  }
+  const current = readQuickMealData()
+  if (!current) {
+    showError('无法读取本机资料，输入仍保留。请检查浏览器存储后重试。')
+    return
+  }
   if (quickMealDaySnapshot(current, quickMealDay) !== quickMealOpenSnapshot) {
     localData = current
     renderHealthToday(quickMealDay)
     lifeUI.refresh(quickMealDay)
-    status.textContent = '当天餐次或状态已变化，输入仍保留；请重新读取当天记录后再保存。'
+    showError('当天餐次或状态已变化，输入仍保留；请重新读取当天记录后再保存。')
     return
   }
   const submit = form.querySelector<HTMLButtonElement>('button.primary-button')
   if (submit?.disabled) return
   if (submit) submit.disabled = true
   try {
+    const revision = mealPhotoSelectionRevisions.get('quick-meal')
+    const manualMealName = required<HTMLInputElement>('#quick-meal-name').value.trim()
     const moodValue = required<HTMLSelectElement>('#quick-meal-mood').value
     const energyValue = required<HTMLSelectElement>('#quick-meal-energy').value
     const noteValue = required<HTMLTextAreaElement>('#quick-meal-note').value
@@ -1327,7 +1395,7 @@ required<HTMLFormElement>('#quick-meal-form').addEventListener('submit', async (
       id: quickMealEditingId ?? undefined,
       day: quickMealDay,
       mealSlot: required<HTMLSelectElement>('#quick-meal-slot').value as CookedMealSlot,
-      manualMealName: required<HTMLInputElement>('#quick-meal-name').value,
+      manualMealName,
       ...(quickMealPhoto ? { photoId: quickMealPhoto.photoId, photoMime: quickMealPhoto.photoMime } : {}),
       ...(!quickMealPhoto && quickMealOriginalPhotoId ? { removePhoto: true } : {}),
      }, {
@@ -1346,19 +1414,27 @@ required<HTMLFormElement>('#quick-meal-form').addEventListener('submit', async (
         return clearMealPhotoUnavailable(meal)
       })
     }
-    if (quickMealPhoto && photoChanged) await commitStoredMealPhoto(mealCommitStore, quickMealPhoto, () => saveLocalData(next), previous.cookedMeals)
-    else saveLocalData(next)
+    const commit = () => {
+      if (revision !== mealPhotoSelectionRevisions.get('quick-meal')) throw new Error('补记已更改，请确认后重新保存。')
+      if (quickMealPhoto && JSON.stringify(readQuickMealData()) !== JSON.stringify(current)) {
+        throw new Error('本机资料已变化，输入仍保留。请重新读取当天记录后再保存。')
+      }
+      saveLocalData(next)
+    }
+    if (quickMealPhoto && photoChanged) await commitStoredMealPhoto(mealCommitStore, quickMealPhoto, commit, current.cookedMeals)
+    else commit()
     localData = next
     queueMealPhotoCleanup([quickMealOriginalPhotoId !== quickMealPhoto?.photoId ? quickMealOriginalPhotoId ?? undefined : undefined])
     const label = mealSlotLabel(required<HTMLSelectElement>('#quick-meal-slot').value as CookedMealSlot)
     resetQuickMealForm()
     refreshAfterQuickMealChange(quickMealDay)
-    toast(`${label}补记已保存（非自炊），当天状态按填写合并保留。`)
+    if (document.activeElement === document.body || form.contains(document.activeElement)) focusQuickMealOpen()
+    toast(manualMealName ? `${label}补记已保存（非自炊），当天状态按填写合并保留。` : `已记下${label}，可随时补菜名。`)
   } catch (error) {
-    localData = previous
-    status.textContent = errorMessage(error)
+    showError(errorMessage(error))
   } finally {
     if (submit) submit.disabled = false
+    if (!form.hidden && document.activeElement === document.body) submit?.focus({ preventScroll: true })
   }
 })
 window.addEventListener('beforeunload', (event) => {
@@ -1382,7 +1458,7 @@ function renderTodayMeals(day: string): void {
   list.replaceChildren(...meals.map((meal) => {
     const row = node('li', 'meal-log-row')
     const copy = node('div', 'meal-log-copy')
-    copy.append(node('strong', '', mealSlotLabel(meal.mealSlot) + ' · ' + meal.recipeName))
+    copy.append(node('strong', '', mealSlotLabel(meal.mealSlot) + (meal.recipeName ? ' · ' + meal.recipeName : '')))
     if (isQuickMeal(meal)) copy.append(node('span', 'meal-log-tag', '补记 · 非自炊'))
     else copy.append(node('span', 'meal-log-review', cookedMealReview(meal)))
     const photo = createMealPhotoView(meal)
@@ -1390,7 +1466,7 @@ function renderTodayMeals(day: string): void {
     row.append(copy)
     if (isQuickMeal(meal)) {
       const actions = node('div', 'meal-log-actions')
-      const edit = node('button', 'text-button', '编辑补记')
+      const edit = node('button', 'text-button', meal.manualMealName ? '编辑补记' : '补菜名')
       edit.type = 'button'; edit.dataset.editQuickMeal = meal.id
       const remove = node('button', 'text-button danger-text', '删除补记')
       remove.type = 'button'; remove.dataset.deleteQuickMeal = meal.id
@@ -1508,10 +1584,12 @@ function renderHealthStats(): void {
     const dayMeals = localData.cookedMeals.filter((meal) => meal.day === summary.day)
     for (const meal of dayMeals) {
       const item = node('li', 'weekly-plan-summary')
-      item.append(node('span', '', `${isQuickMeal(meal) ? '补记 · 非自炊' : '自炊'} · ${mealSlotLabel(meal.mealSlot)} · ${meal.recipeName}${isQuickMeal(meal) ? '' : ` · ${cookedMealReview(meal)}`}`))
+      const description = [isQuickMeal(meal) ? '补记 · 非自炊' : '自炊', mealSlotLabel(meal.mealSlot), meal.recipeName]
+      if (!isQuickMeal(meal)) description.push(cookedMealReview(meal))
+      item.append(node('span', '', description.filter(Boolean).join(' · ')))
       if (isQuickMeal(meal)) {
         const actions = node('span', 'meal-log-actions')
-        const edit = node('button', 'text-button', '编辑补记')
+        const edit = node('button', 'text-button', meal.manualMealName ? '编辑补记' : '补菜名')
         edit.type = 'button'; edit.dataset.editQuickMeal = meal.id
         const remove = node('button', 'text-button danger-text', '删除补记')
         remove.type = 'button'; remove.dataset.deleteQuickMeal = meal.id
@@ -1633,7 +1711,14 @@ document.addEventListener('click', (event) => {
   const editQuickMealId = target.closest<HTMLElement>('[data-edit-quick-meal]')?.dataset.editQuickMeal
   if (editQuickMealId) {
     const meal = localData.cookedMeals.find((item) => item.id === editQuickMealId)
-    if (meal && isQuickMeal(meal)) { go('today'); openQuickMealForm(meal) }
+    if (!meal || !isQuickMeal(meal)) return
+    if (routeFromHash() === 'today') openQuickMealForm(meal)
+    else {
+      window.addEventListener('hashchange', () => {
+        if (routeFromHash() === 'today') openQuickMealForm(meal)
+      }, { once: true })
+      go('today')
+    }
     return
   }
   const deleteQuickMealId = target.closest<HTMLElement>('[data-delete-quick-meal]')?.dataset.deleteQuickMeal

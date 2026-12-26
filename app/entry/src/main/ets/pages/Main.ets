@@ -5,7 +5,7 @@ import { saveHealthRecord } from '../data/HealthRecordUndo';
 import { common } from '@kit.AbilityKit';
 import { ColorMetrics, LengthMetrics } from '@kit.ArkUI';
 import { CatalogRecipe, RecipeIngredient, RecipeSelection } from '../data/Recipes';
-import { MealSuggestion, canStartMealCooking, cookedMeals, resumeMeal, slotAt, suggestRecipes } from '../model/Cooking';
+import { MealSuggestion, canStartMealCooking, cookedMeals, quickMealForSlot, resumeMeal, slotAt, suggestRecipes } from '../model/Cooking';
 import { loadJournal, updateJournal } from '../data/JournalFile';
 import { dueInPage, reconcileReminders } from '../data/LifeReminderService';
 import { LifeReminder } from '../model/Journal';
@@ -674,9 +674,13 @@ struct Main {
     return meal ? `${meal.day === this.today ? '今天' : meal.day}${meal.day > this.today ? ' · 未来安排' : ''}` : '';
   }
 
-  private openRecords(): void {
+  private openRecords(slot: string = ''): void {
     const latest = loadJournal(this.folder);
     this.journal = latest;
+    if (slot && quickMealForSlot(latest, this.today, slot)) {
+      this.getUIContext().getRouter().pushUrl({ url: 'pages/Today', params: { historyDay: this.today, mealRecordSlot: slot } });
+      return;
+    }
     this.getUIContext().getRouter().pushUrl({ url: 'pages/Today', params: { historyDay: this.today } });
   }
 
@@ -1152,7 +1156,7 @@ struct Main {
       }.padding({ top: 6, bottom: 6 })
     }.v4Control().padding({ left: 0, right: 8 })
       .accessibilityText(`${item.label}，${item.done ? '已记录，查看记录' : '未记录，进入真实餐食流程'}`)
-      .onClick((): void => { if (item.done) { this.openRecords(); } else { this.markMeal(item.slot); } })
+      .onClick((): void => { if (item.done) { this.openRecords(item.slot); } else { this.markMeal(item.slot); } })
   }
 
   @Builder

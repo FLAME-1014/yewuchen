@@ -75,11 +75,13 @@ internal fun freshId() = UUID.randomUUID().toString()
                 require(row.name.isNotBlank() && row.unit.isNotBlank() && row.quantity.toBigDecimal().signum() > 0 && row.purchased.toBigDecimal().signum() >= 0)
             }
         }
-        require(meals.distinctBy { it.id }.size == meals.size && meals.all { it.id.isNotBlank() && HealthDates.validDay(it.day) && it.dishes.isNotEmpty() })
-        meals.forEach(CookedMeal::validateReview)
+        require(meals.distinctBy { it.id }.size == meals.size)
         meals.forEach { meal ->
+            require(meal.id.isNotBlank() && HealthDates.validDay(meal.day))
             require(meal.slot == null || meal.slot in mealSlots)
-            require(meal.selfCooked || (meal.slot != null && !meal.manualMealName.isNullOrBlank()))
+            require(meal.selfCooked || (meal.slot in mealSlots && meal.manualMealName != null))
+            require(meal.dishes.isNotEmpty() || meal.isUnnamedQuickMeal)
+            meal.validateReview()
             meal.validateMealPhoto()
         }
         require(plans.distinctBy { it.id }.size == plans.size && plans.all { it.id.isNotBlank() && it.title.isNotBlank() && HealthDates.validDay(it.day) })

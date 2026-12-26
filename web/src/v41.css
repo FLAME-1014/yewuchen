@@ -645,9 +645,21 @@ html[data-ui="quiet"] .meal-photo-preview[hidden] { display: none; }
 html[data-ui="quiet"] .meal-photo-unavailable { display: inline-flex; align-items: center; gap: 8px; color: var(--danger); font-size: 13px; line-height: 1.5; }
 html[data-ui="quiet"] .meal-log-photo { display: block; width: min(100%, 260px); max-height: 180px; margin-top: 8px; object-fit: cover; border-radius: 9px; background: var(--surface-soft); }
 html[data-ui="quiet"] .meal-log-photo[hidden] { display: none; }
+@media (max-width: 900px) {
+  html[data-ui="quiet"] .quick-meal-form .meal-photo-preview { max-height: 220px; }
+}
 @media (max-width: 620px) {
   html[data-ui="quiet"] .quick-meal-form { padding: 12px; }
+  html[data-ui="quiet"] .quick-meal-form .inline-actions { flex-direction: row; flex-wrap: wrap; margin-top: 0; }
+  html[data-ui="quiet"] .quick-meal-form .inline-actions button { flex: 1; width: auto; }
+  html[data-ui="quiet"] .quick-meal-form .meal-photo-control { grid-template-columns: minmax(0, 1fr) auto; }
+  html[data-ui="quiet"] .quick-meal-form .meal-photo-preview-container { grid-area: 1 / 2 / 3; align-self: center; }
+  html[data-ui="quiet"] .quick-meal-form .meal-photo-preview { width: 20vw; max-height: 20vw; }
+  html[data-ui="quiet"] .quick-meal-form .meal-photo-control .status-line { grid-column: 1 / -1; }
   html[data-ui="quiet"] .meal-photo-preview { max-height: 220px; }
   html[data-ui="quiet"] .meal-log-photo { max-height: 150px; }
   html[data-ui="quiet"] .quick-meal-undo { align-items: flex-start; flex-direction: column; }
+}
+@media (max-width: 900px) {
+  html[data-ui="quiet"].quick-meal-form-active .app-header { position: static; }
 }

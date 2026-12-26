@@ -5,7 +5,7 @@
     <view class="empty-line muted" wx:if="{{!meals.length}}">这天还没有完成餐食。</view>
     <view class="record-row rule-bottom" wx:for="{{meals}}" wx:key="id">
       <view class="record-copy"><text class="record-name">{{item.name}}</text><text class="muted">{{item.slot}}</text></view>
-      <text class="rating">{{item.ratingText}}</text>
+      <button wx:if="{{item.mealNote}}" class="link-button" data-id="{{item.entryId}}" bindtap="openMealNote">{{item.buttonLabel}}</button><text wx:else class="rating">{{item.ratingText}}</text>
     </view>
     <view class="section-head"><text class="section-title">饮水</text><button class="text-button" data-kind="water" bindtap="openAdd" aria-label="新增饮水记录">＋ 新增</button></view>
     <view class="empty-line muted" wx:if="{{!waterRows.length}}">暂无饮水记录</view>

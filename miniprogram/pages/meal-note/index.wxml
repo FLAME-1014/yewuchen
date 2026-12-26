@@ -1,0 +1,17 @@
+<view class="page">
+  <view class="page-head"><text class="page-title">{{slotLabel}}</text></view>
+  <view class="content">
+    <text class="muted day-label">{{day}}</text>
+    <view class="form-card card">
+      <text class="section-title">{{editing ? '补充菜名' : '只记餐次'}}</text>
+      <text class="muted helper-copy">可以先留空，之后回来补充。保存后仍是同一餐。</text>
+      <text class="field-label">菜名（选填）</text>
+      <input class="field-input" value="{{name}}" maxlength="60" placeholder="可暂时不填" aria-label="菜名，可选" bindinput="inputName" />
+      <text wx:if="{{formError}}" class="form-error">{{formError}}</text>
+      <view class="form-actions">
+        <button class="secondary-button" disabled="{{busy}}" bindtap="cancelNote">取消</button>
+        <button class="primary-button" disabled="{{busy || !entryId}}" bindtap="saveNote">{{editing ? (name ? '保存菜名' : '保留原菜名') : '只记这餐'}}</button>
+      </view>
+    </view>
+  </view>
+</view>

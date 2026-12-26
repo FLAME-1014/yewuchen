@@ -29,7 +29,8 @@ internal fun QuickMealsSection(vm: MealsViewModel, day: String) {
         if (vm.plannerUndo.value?.meals?.isNotEmpty() == true) PlannerUndoBar(vm)
         vm.life.value.meals.filter { it.day == day }.asReversed().forEach { meal ->
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(meal.mealTitle, style = MaterialTheme.typography.bodyLarge)
+                if (meal.mealTitle.isBlank()) Text("仅记录了餐次", style = MaterialTheme.typography.bodyLarge)
+                else Text(meal.mealTitle, style = MaterialTheme.typography.bodyLarge)
                 Text(meal.mealLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (meal.photoId != null) MealPhotoPreview(vm, meal.photoId, meal.photoUnavailable)
                 if (meal.selfCooked) Text(meal.reviewSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -43,7 +44,7 @@ internal fun QuickMealsSection(vm: MealsViewModel, day: String) {
     if (session.isNotEmpty()) QuickMealForm(vm, session, snapshot, initialSlot, { snapshot = it }, { session = "" })
     deleting?.let { raw ->
         val meal = journalJson.decodeFromString(CookedMeal.serializer(), raw)
-        PlannerDeleteDialog(vm, "删除${mealSlotLabel(meal.slot)}补记？", "将删除「${meal.mealTitle}」。当天生活状态和其他餐食会保留。",
+        PlannerDeleteDialog(vm, "删除${mealSlotLabel(meal.slot)}补记？", "将删除「${meal.mealTitle.ifBlank { "仅记录了餐次" }}」。当天生活状态和其他餐食会保留。",
             "补记已删除", { deleting = null }) { deleteQuickMeal(it, meal) }
     }
 }
@@ -68,7 +69,7 @@ private fun QuickMealForm(
     val conflict = quickMealConflict(expected.meals, slot)
     val stale = quickMealSnapshot(vm.life.value, expected.day) != expected
     val dirty = breakfast != original("breakfast") || lunch != original("lunch") || dinner != original("dinner") || mood > 0 || energy > 0 || note.isNotEmpty() || photoSelection.draft != null || photoSelection.remove
-    PlannerFormDialog(vm, "快捷补记一餐", dirty, name.isNotBlank() && conflict == null && !stale, close, save = {
+    PlannerFormDialog(vm, "快捷补记一餐", dirty, conflict == null && !stale, close, save = {
         vm.saveQuickMealWithPhoto(expected, slot, name, mood.takeIf { it > 0 }, energy.takeIf { it > 0 }, note,
             photoSelection.draft, photoSelection.remove)
     }) {

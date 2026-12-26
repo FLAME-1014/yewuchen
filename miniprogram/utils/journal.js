@@ -33,7 +33,7 @@ function two(value) { return value < 10 ? '0' + value : String(value); }
 function newJournal() {
   return {
     version: 3, entries: [], meals: [], favorites: [], plans: [],
-    local: { recipes: [], cooking: [], waterGoalMl: 0, sleepGoalMinutes: 480, workoutGoalMinutes: 30 },
+    local: { recipes: [], cooking: [], mealNotes: [], waterGoalMl: 0, sleepGoalMinutes: 480, workoutGoalMinutes: 30 },
     life: { series: [], occurrences: [], states: [], reminders: [] }
   };
 }
@@ -118,6 +118,22 @@ function validLog(row) {
     (row.rating === undefined || (integer(row.rating) && row.rating >= 1 && row.rating <= 5)) &&
     (row.actualMinutes === undefined || (integer(row.actualMinutes) && row.actualMinutes > 0));
 }
+function validMealNote(row) {
+  return record(row) && text(row.id) && validDay(row.day) && slot(row.slot) &&
+    (row.name === undefined || (text(row.name) && row.name.trim().length <= 60));
+}
+function mealSlotOccupied(journal, day, mealSlot, allowedNoteId) {
+  var local = journal && journal.local ? journal.local : {};
+  return (Array.isArray(local.mealNotes) && local.mealNotes.some(function (note) {
+    return note.day === day && note.slot === mealSlot && note.id !== allowedNoteId;
+  })) ||
+    (Array.isArray(local.cooking) && local.cooking.some(function (log) {
+      return log.day === day && log.slot === mealSlot;
+    })) ||
+    (Array.isArray(journal && journal.meals) && journal.meals.some(function (meal) {
+      return meal.phase === 'done' && meal.day === day && meal.mealSlot === mealSlot;
+    }));
+}
 function weekdays(value) {
   return Array.isArray(value) && value.length > 0 && distinct(value) &&
     value.every(function (day) { return integer(day) && day >= 1 && day <= 7; });
@@ -164,6 +180,8 @@ function validate(value) {
     var life = value.life;
     if (!record(local) || !validRecipes(local.recipes) || !validRows(local.cooking, validLog) ||
       !distinct(local.cooking.map(function (log) { return log.mealId ? 'meal:' + log.mealId : log.day + ':' + log.slot; })) ||
+      (local.mealNotes !== undefined && (!validRows(local.mealNotes, validMealNote) ||
+        !distinct(local.mealNotes.map(function (note) { return note.day + ':' + note.slot; })))) ||
       !goal(local.waterGoalMl, 0, MAX_INTEGER, 1) || !goal(local.sleepGoalMinutes, 240, 720, 30) ||
       !goal(local.workoutGoalMinutes, 10, 120, 5) || !record(life) ||
       !validRows(life.series, validSeries) || !validRows(life.occurrences, validOccurrence) ||
@@ -227,6 +245,11 @@ function normalize(raw) {
     var local = record(value.local) ? value.local : {};
     result.local.recipes = rows(local.recipes, function (recipe) { return validRecipes([recipe]); });
     result.local.cooking = rows(local.cooking, validLog);
+    if (local.mealNotes !== undefined) {
+      result.local.mealNotes = rows(local.mealNotes, validMealNote).filter(function (note, index, notes) {
+        return notes.findIndex(function (row) { return row.day === note.day && row.slot === note.slot; }) === index;
+      });
+    }
     var logKeys = Object.create(null);
     result.local.cooking = result.local.cooking.filter(function (log) {
       var key = log.mealId ? 'meal:' + log.mealId : log.day + ':' + log.slot;
@@ -250,5 +273,5 @@ function normalize(raw) {
 
 module.exports = {
   newJournal: newJournal, dayKey: dayKey, validDay: validDay, shiftDay: shiftDay, uniqueId: uniqueId,
-  sleepMinutes: sleepMinutes, validate: validate, normalize: normalize
+  sleepMinutes: sleepMinutes, mealSlotOccupied: mealSlotOccupied, validate: validate, normalize: normalize
 };

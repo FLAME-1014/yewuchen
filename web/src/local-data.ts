@@ -131,14 +131,16 @@ function isValidEntryList(value: unknown): value is HealthEntry[] {
 }
 
 function isValidCookedMeal(value: unknown): value is CookedMeal {
-  return isRecord(value) && typeof value.id === 'string' && value.id.trim().length > 0 &&
-    isValidDay(value.day) && ['breakfast', 'lunch', 'dinner'].includes(String(value.mealSlot)) &&
+  if (!isRecord(value) || !text(value.id)) return false
+  const slotOnly = value.selfCooked === false && value.recipeName === '' &&
+    value.manualMealName === undefined && value.recipeId === `manual-meal:${value.id}`
+  return isValidDay(value.day) && ['breakfast', 'lunch', 'dinner'].includes(String(value.mealSlot)) &&
     typeof value.recipeId === 'string' && value.recipeId.trim().length > 0 &&
-    typeof value.recipeName === 'string' && value.recipeName.trim().length > 0 &&
+    (slotOnly || text(value.recipeName)) &&
     typeof value.completedAt === 'string' && Number.isFinite(Date.parse(value.completedAt)) &&
     (value.selfCooked === undefined || typeof value.selfCooked === 'boolean') &&
     (value.manualMealName === undefined || text(value.manualMealName)) &&
-    (value.selfCooked !== false || text(value.manualMealName)) &&
+    (value.selfCooked !== false || slotOnly || text(value.manualMealName)) &&
     ((value.photoId === undefined) === (value.photoMime === undefined)) &&
     (value.photoId === undefined || (typeof value.photoId === 'string' && /^[a-zA-Z0-9_-]{8,100}$/.test(value.photoId))) &&
     (value.photoMime === undefined || ['image/jpeg', 'image/png', 'image/webp'].includes(String(value.photoMime))) &&
@@ -298,7 +300,7 @@ export function saveCookedMeal(meals: CookedMeal[], draft: CookedMealDraft, comp
 export interface QuickMealDraft {
   day: string
   mealSlot: CookedMealSlot
-  manualMealName: string
+  manualMealName?: string
   id?: string
   photoId?: string
   photoMime?: string
@@ -316,7 +318,7 @@ export function isSelfCookedMeal(meal: CookedMeal): boolean {
 }
 
 export function isQuickMeal(meal: CookedMeal): boolean {
-  return meal.selfCooked === false && text(meal.manualMealName)
+  return meal.selfCooked === false
 }
 
 export function clearMealPhotoUnavailable(meal: CookedMeal): CookedMeal {
@@ -336,9 +338,9 @@ export function quickMealDaySnapshot(data: LocalAppData, day: string): string {
 }
 
 export function saveQuickMeal(meals: CookedMeal[], draft: QuickMealDraft, completedAt = new Date().toISOString()): CookedMeal[] {
-  const manualMealName = draft.manualMealName.trim()
-  if (!isValidDay(draft.day) || !['breakfast', 'lunch', 'dinner'].includes(draft.mealSlot) || !manualMealName) {
-    throw new Error('请填写有效日期、餐次和餐食描述。')
+  const manualMealName = draft.manualMealName?.trim() ?? ''
+  if (!isValidDay(draft.day) || !['breakfast', 'lunch', 'dinner'].includes(draft.mealSlot)) {
+    throw new Error('请选择有效的日期和餐次。')
   }
   const existing = meals.find((meal) => meal.day === draft.day && meal.mealSlot === draft.mealSlot)
   if (existing && !isQuickMeal(existing)) {
@@ -347,6 +349,7 @@ export function saveQuickMeal(meals: CookedMeal[], draft: QuickMealDraft, comple
   if (draft.id && existing?.id !== draft.id) {
     throw new Error('这条补记已变化或不存在，请重新读取当天记录后再保存。')
   }
+  if (existing && !manualMealName) throw new Error('请填写菜名再保存，原记录未改动。')
   const id = existing?.id ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   const preservedPhoto = !draft.removePhoto && !draft.photoId && existing?.photoId && existing.photoMime
     ? { photoId: existing.photoId, photoMime: existing.photoMime, ...(existing.photoUnavailable ? { photoUnavailable: true } : {}) }
@@ -364,7 +367,7 @@ export function saveQuickMeal(meals: CookedMeal[], draft: QuickMealDraft, comple
     mealSlot: draft.mealSlot,
     recipeId: existing?.recipeId ?? `manual-meal:${id}`,
     recipeName: manualMealName,
-    manualMealName,
+    ...(manualMealName ? { manualMealName } : {}),
     selfCooked: false,
     completedAt: existing?.completedAt ?? completedAt,
     ...(draft.photoId && draft.photoMime ? { photoId: draft.photoId, photoMime: draft.photoMime } : preservedPhoto),

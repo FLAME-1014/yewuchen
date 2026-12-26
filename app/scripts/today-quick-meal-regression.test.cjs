@@ -26,6 +26,29 @@ runInNewContext(runnable, context);
 const cooking = context.__testExports;
 const journal = () => ({ version: 3, meals: [], local: { recipes: [], cooking: [], waterGoalMl: 0 },
   life: { series: [], occurrences: [], states: [], reminders: [] } });
+const journalFileSource = readFileSync(join(__dirname, '../entry/src/main/ets/data/JournalFile.ets'), 'utf8');
+const updateStart = journalFileSource.indexOf('export function updateJournal');
+const updateEnd = journalFileSource.indexOf(String.fromCharCode(10) + '}', updateStart) + 2;
+const updateJournalSource = journalFileSource.slice(updateStart, updateEnd).replace(/^export /, '');
+const createJournalWriter = initial => {
+  let stored = JSON.stringify(initial);
+  let failWrite = false;
+  const runnableUpdate = stripTypeScriptTypes(updateJournalSource + String.fromCharCode(10) +
+    'globalThis.__updateJournal = updateJournal;');
+  const writerContext = {
+    loadJournal: () => JSON.parse(stored),
+    saveJournal: (_folder, value) => {
+      if (failWrite) { throw new Error('本机写入失败，请重试'); }
+      stored = JSON.stringify(value);
+    },
+  };
+  runInNewContext(runnableUpdate, writerContext);
+  return {
+    read: () => JSON.parse(stored),
+    setFailWrite: value => { failWrite = value; },
+    update: writerContext.__updateJournal,
+  };
+};
 
 test('a meal-slot-only quick entry saves as non-self-cooked and creates no empty DailyState', () => {
   const data = journal();
@@ -38,6 +61,31 @@ test('a meal-slot-only quick entry saves as non-self-cooked and creates no empty
   const edited = cooking.saveQuickMeal(data, { day: '2026-12-19', slot: 'breakfast', name: '',
     recordId: record.id, snapshot: JSON.stringify(record) });
   assert.equal(edited.id, record.id);
+  assert.equal(data.local.cooking.length, 1);
+});
+
+test('reopening an unnamed lunch and adding a name keeps its original ID and slot', () => {
+  const data = journal();
+  const first = cooking.saveQuickMeal(data, { day: '2026-12-19', slot: 'lunch', name: '' });
+  const reopened = JSON.parse(JSON.stringify(data));
+  const existing = cooking.quickMealForSlot(reopened, '2026-12-19', 'lunch');
+  assert.equal(existing.id, first.id);
+  const supplemented = cooking.saveQuickMeal(reopened, { day: existing.day, slot: existing.slot, name: '午饭',
+    recordId: existing.id, snapshot: JSON.stringify(existing) });
+  assert.equal(supplemented.id, first.id);
+  assert.equal(supplemented.day, '2026-12-19');
+  assert.equal(supplemented.slot, 'lunch');
+  assert.equal(supplemented.manualMealName, '午饭');
+  assert.equal(reopened.local.cooking.length, 1);
+});
+
+test('blank input on an existing named quick meal preserves its name', () => {
+  const data = journal();
+  const first = cooking.saveQuickMeal(data, { day: '2026-12-19', slot: 'lunch', name: '牛肉饭' });
+  const edited = cooking.saveQuickMeal(data, { day: first.day, slot: first.slot, name: '   ',
+    recordId: first.id, snapshot: JSON.stringify(first) });
+  assert.equal(edited.id, first.id);
+  assert.equal(edited.manualMealName, '牛肉饭');
   assert.equal(data.local.cooking.length, 1);
 });
 
@@ -235,6 +283,23 @@ const advance = ms => {
     if (entry.at <= now) { timers.delete(id); entry.callback(); }
   }
 };
+
+test('failed first quick-meal write retries without persisting a duplicate', () => {
+  const writer = createJournalWriter(emptyJournal());
+  const input = { day: '2026-12-19', slot: 'lunch', name: '' };
+  const before = JSON.stringify(writer.read());
+  writer.setFailWrite(true);
+  assert.throws(() => writer.update(folder, pending => { cooking.saveQuickMeal(pending, input); }), /写入失败/);
+  assert.equal(JSON.stringify(writer.read()), before);
+  writer.setFailWrite(false);
+  const retry = writer.update(folder, pending => { cooking.saveQuickMeal(pending, input); });
+  const restored = writer.read();
+  assert.equal(retry.local.cooking.length, 1);
+  assert.equal(restored.local.cooking.length, 1);
+  assert.equal(restored.local.cooking[0].id, retry.local.cooking[0].id);
+  assert.equal(restored.local.cooking[0].day, '2026-12-19');
+  assert.equal(restored.local.cooking[0].slot, 'lunch');
+});
 
 test('quick meal delete exposes an 8-second undo restoring the same record, photo and order', () => {
   const data = emptyJournal();

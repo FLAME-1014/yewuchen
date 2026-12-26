@@ -15,6 +15,7 @@ internal fun currentMealSlot(): String = when (Calendar.getInstance().get(Calend
     in 11..15 -> "lunch"
     else -> "dinner"
 }
+internal val CookedMeal.isUnnamedQuickMeal: Boolean get() = !selfCooked && manualMealName?.isBlank() == true
 internal val CookedMeal.mealTitle: String get() = manualMealName?.takeIf { !selfCooked } ?: dishes.joinToString("、")
 internal val CookedMeal.mealLabel: String get() = if (selfCooked) "自炊" else "补记 · 非自炊 · ${mealSlotLabel(slot)}"
 internal fun selfCookedMeals(meals: List<CookedMeal>) = meals.filter { it.selfCooked }
@@ -46,7 +47,7 @@ internal fun saveQuickMeal(
     mood: Int?, energy: Int?, note: String,
 ): LifeData {
     require(HealthDates.validDay(expected.day) && expected.day <= HealthDates.today()) { "请选择今天或过去的日期" }
-    require(slot in mealSlots && name.isNotBlank()) { "请选择餐次并填写餐食描述" }
+    require(slot in mealSlots) { "请选择餐次" }
     require(mood == null || mood in 1..5)
     require(energy == null || energy in 1..5)
     require(quickMealSnapshot(life, expected.day) == expected) { "当天餐次或状态已变化；输入已保留，请重新读取后核对再保存" }
@@ -54,8 +55,10 @@ internal fun saveQuickMeal(
     val old = expected.meals.singleOrNull { it.slot == slot }
     val id = old?.id ?: "quick:${expected.day}:$slot"
     require(life.meals.none { it.id == id && it != old }) { "餐次编号已存在，请重新查看历史" }
+    val effectiveName = name.trim().ifBlank { old?.manualMealName.orEmpty() }
     val meal = (old ?: CookedMeal(id, expected.day, emptyList())).copy(
-        dishes = listOf(name.trim()), selfCooked = false, manualMealName = name.trim(), slot = slot,
+        dishes = if (effectiveName.isBlank()) emptyList() else listOf(effectiveName),
+        selfCooked = false, manualMealName = effectiveName, slot = slot,
     )
     val previous = expected.state
     val merged = LifeState(expected.day, mood ?: previous?.mood, energy ?: previous?.energy,

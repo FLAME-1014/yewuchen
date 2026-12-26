@@ -404,6 +404,7 @@ function makeBackupDocument(journal, personalCollections) {
 function lifeCount(journal) {
   return { health: journal.entries.length, meals: journal.meals.length, favorites: journal.favorites.length,
     plans: journal.plans.length, recipes: journal.local.recipes.length, cooking: journal.local.cooking.length,
+    mealNotes: Array.isArray(journal.local.mealNotes) ? journal.local.mealNotes.length : 0,
     series: journal.life.series.length, occurrences: journal.life.occurrences.length, states: journal.life.states.length,
     reminders: journal.life.reminders.length };
 }
@@ -451,6 +452,7 @@ function previewBackupRestore(current, backup, currentPersonal) {
     { label: '菜谱草稿', before: currentPersonalData ? Object.keys(currentPersonalData.drafts).length : '未读取',
       after: personalTarget ? Object.keys(personalTarget.drafts).length : (currentPersonalData ? Object.keys(currentPersonalData.drafts).length : '保持不变') },
     { label: '做菜打卡', before: before.cooking, after: after.cooking },
+    { label: '只记餐次', before: before.mealNotes, after: after.mealNotes },
     { label: '重复规则与发生记录', before: before.series + ' / ' + before.occurrences, after: after.series + ' / ' + after.occurrences },
     { label: '每日状态短记', before: before.states, after: after.states },
     { label: '提醒规则', before: before.reminders, after: after.reminders },

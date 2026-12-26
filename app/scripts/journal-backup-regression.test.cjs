@@ -53,6 +53,23 @@ test('v4 package validates manifest-to-record references and keeps its source ve
   assert.equal(backup.markRestoredPhotoReferences(damaged.journal, new Map()), 1);
 });
 
+test('v4 backup round trip preserves unnamed and named quick meal identity', () => {
+  const data = journal();
+  data.local.cooking = [
+    { id: 'quick-empty', day: '2026-12-19', slot: 'lunch', recipeIds: ['manual:meal'], selfCooked: false },
+    { id: 'quick-named', day: '2026-12-19', slot: 'dinner', recipeIds: ['manual:meal'],
+      manualMealName: '牛肉饭', selfCooked: false },
+  ];
+  const text = JSON.stringify({ format: backup.JOURNAL_V4_FORMAT, packageVersion: backup.JOURNAL_V4_VERSION,
+    journal: data, manifest: { schemaVersion: backup.JOURNAL_V4_MANIFEST_VERSION, media: [] } });
+  const restored = backup.parseJournalBackup(text).journal;
+  assert.deepEqual(restored.local.cooking.map(row => ({ id: row.id, day: row.day, slot: row.slot,
+    manualMealName: row.manualMealName, selfCooked: row.selfCooked })), [
+    { id: 'quick-empty', day: '2026-12-19', slot: 'lunch', manualMealName: undefined, selfCooked: false },
+    { id: 'quick-named', day: '2026-12-19', slot: 'dinner', manualMealName: '牛肉饭', selfCooked: false },
+  ]);
+});
+
 test('missing and available media change only attachment status and ID', () => {
   const missing = journal();
   assert.equal(backup.markRestoredPhotoReferences(missing, new Map()), 1);
