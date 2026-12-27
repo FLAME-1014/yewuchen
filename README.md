@@ -85,6 +85,10 @@ npm run preview
 
 第一条只做 TypeScript 静态检查，后两条生成并预览 Web 产物。公共菜谱和本机记录可离线使用，个人菜谱、照片与链接导入需要连接账号服务。
 
+Web 由 GitHub Pages 托管。发布时在仓库的 Actions 中手动运行 **Deploy Web to GitHub Pages**，选择 `main`。流程先运行 Web 测试和构建，再发布 `web/dist/`，可在运行详情里查看站点链接。
+
+该站点只托管 Web 前端。补记和餐次照片仍保存在当前浏览器。需要登录、使用个人菜谱或链接导入时，可在应用设置中填写可访问并允许站点跨域请求的 HTTPS 后端地址。
+
 ### Android
 
 使用 Android Studio 打开 `android/`。工程使用 JDK 17、Android SDK 35、Kotlin 2.1.10 和 Jetpack Compose，最低支持 Android 6.0（API 23）。在本机配置 SDK 路径并同步 Gradle 后，由 Android Studio 构建和运行。
