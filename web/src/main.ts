@@ -138,6 +138,7 @@ let quickMealDay = ''
 let quickMealEditingId: string | null = null
 let quickMealOpenSnapshot = ''
 let quickMealDraftDirty = false
+let quickMealSubmitting = false
 let quickMealUndo: { meal: CookedMeal; snapshot: string; timer: number } | null = null
 let quickMealPhoto: (MealPhotoReference & { photoUnavailable?: boolean }) | null = null
 let quickMealOriginalPhotoId: string | null = null
@@ -229,6 +230,10 @@ function bindMealPhotoPicker(prefix: string, onSelected: (record: MealMediaRecor
   required<HTMLButtonElement>(`#${prefix}-photo-pick`).addEventListener('click', () => required<HTMLInputElement>(`#${prefix}-photo-file`).click())
   required<HTMLInputElement>(`#${prefix}-photo-file`).addEventListener('change', async (event) => {
     const input = event.currentTarget as HTMLInputElement
+    if (prefix === 'quick-meal' && quickMealSubmitting) {
+      input.value = ''
+      return
+    }
     const file = input.files?.[0]
     if (!file) {
       await persistMealPhotoSelection(browserMealMediaStore, file)
@@ -1364,28 +1369,31 @@ for (const selector of ['#quick-meal-slot', '#quick-meal-name', '#quick-meal-moo
 required<HTMLFormElement>('#quick-meal-form').addEventListener('submit', async (event) => {
   event.preventDefault()
   const form = event.currentTarget as HTMLFormElement
-  if (!form.reportValidity()) return
+  const submit = required<HTMLButtonElement>('button[type="submit"]', form)
+  if (form.hidden || quickMealSubmitting || submit.disabled) return
+  const pickPhoto = required<HTMLButtonElement>('#quick-meal-photo-pick')
   const status = required<HTMLElement>('#quick-meal-status')
   const showError = (message: string) => {
     status.textContent = message
     revealQuickMealArea(form, 'end')
   }
-  const current = readQuickMealData()
-  if (!current) {
-    showError('无法读取本机资料，输入仍保留。请检查浏览器存储后重试。')
-    return
-  }
-  if (quickMealDaySnapshot(current, quickMealDay) !== quickMealOpenSnapshot) {
-    localData = current
-    renderHealthToday(quickMealDay)
-    lifeUI.refresh(quickMealDay)
-    showError('当天餐次或状态已变化，输入仍保留；请重新读取当天记录后再保存。')
-    return
-  }
-  const submit = form.querySelector<HTMLButtonElement>('button.primary-button')
-  if (submit?.disabled) return
-  if (submit) submit.disabled = true
+  quickMealSubmitting = true
+  submit.disabled = true
+  pickPhoto.disabled = true
   try {
+    if (!form.reportValidity()) return
+    const current = readQuickMealData()
+    if (!current) {
+      showError('无法读取本机资料，输入仍保留。请检查浏览器存储后重试。')
+      return
+    }
+    if (quickMealDaySnapshot(current, quickMealDay) !== quickMealOpenSnapshot) {
+      localData = current
+      renderHealthToday(quickMealDay)
+      lifeUI.refresh(quickMealDay)
+      showError('当天餐次或状态已变化，输入仍保留；请重新读取当天记录后再保存。')
+      return
+    }
     const revision = mealPhotoSelectionRevisions.get('quick-meal')
     const manualMealName = required<HTMLInputElement>('#quick-meal-name').value.trim()
     const moodValue = required<HTMLSelectElement>('#quick-meal-mood').value
@@ -1398,7 +1406,7 @@ required<HTMLFormElement>('#quick-meal-form').addEventListener('submit', async (
       manualMealName,
       ...(quickMealPhoto ? { photoId: quickMealPhoto.photoId, photoMime: quickMealPhoto.photoMime } : {}),
       ...(!quickMealPhoto && quickMealOriginalPhotoId ? { removePhoto: true } : {}),
-     }, {
+    }, {
       ...(moodValue ? { mood: Number(moodValue) } : {}),
       ...(energyValue ? { energy: Number(energyValue) } : {}),
       ...(noteValue.trim() ? { note: noteValue } : {}),
@@ -1433,8 +1441,10 @@ required<HTMLFormElement>('#quick-meal-form').addEventListener('submit', async (
   } catch (error) {
     showError(errorMessage(error))
   } finally {
-    if (submit) submit.disabled = false
-    if (!form.hidden && document.activeElement === document.body) submit?.focus({ preventScroll: true })
+    quickMealSubmitting = false
+    submit.disabled = false
+    pickPhoto.disabled = false
+    if (!form.hidden && document.activeElement === document.body) submit.focus({ preventScroll: true })
   }
 })
 window.addEventListener('beforeunload', (event) => {

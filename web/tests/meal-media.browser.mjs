@@ -628,9 +628,67 @@ async function quickPhotoScenario(page) {
   assert.equal(await page.locator(selection).isChecked(), true)
 }
 
+async function duplicateQuickSubmitScenario(page) {
+  await page.locator('#quick-meal-open').click()
+  await page.locator('#quick-meal-slot').selectOption('lunch')
+  await page.locator('#quick-meal-name').fill('测试午餐')
+  await page.locator('#quick-meal-note').fill(note)
+  await page.evaluate((bytes) => {
+    const form = document.querySelector('#quick-meal-form')
+    const input = document.querySelector('#quick-meal-photo-file')
+    const transfer = new DataTransfer()
+    transfer.items.add(new File([new Uint8Array(bytes)], 'fictional.png', { type: 'image/png' }))
+    input.files = transfer.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    form.requestSubmit()
+  }, [...png])
+  assert.deepEqual((await quickData(page)).cookedMeals, [])
+  await page.locator('#quick-meal-photo-status').filter({ hasText: '照片已保存' }).waitFor()
+  await failOneMealWrite(page)
+  assert.deepEqual((await quickData(page)).cookedMeals, [])
+  assert.equal(await page.locator('#quick-meal-name').inputValue(), '测试午餐')
+  assert.equal(await page.locator('#quick-meal-note').inputValue(), note)
+
+  const burst = await page.evaluate(() => {
+    const form = document.querySelector('#quick-meal-form')
+    const submit = form.querySelector('button[type=submit]')
+    const { getItem, setItem } = Storage.prototype
+    const counts = window.quickSubmitCounts = { reads: 0, writes: 0 }
+    Storage.prototype.getItem = function (key) {
+      const value = getItem.call(this, key)
+      if (this === localStorage && value?.includes('"cookedMeals"')) counts.reads++
+      return value
+    }
+    Storage.prototype.setItem = function (key, value) {
+      if (this === localStorage && value.includes('"cookedMeals"')) counts.writes++
+      return setItem.call(this, key, value)
+    }
+    submit.click()
+    const first = { ...counts, submitting: submit.disabled }
+    submit.click()
+    form.requestSubmit()
+    form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }))
+    return { first, last: { ...counts, submitting: submit.disabled } }
+  })
+  assert.equal(burst.first.submitting, true)
+  assert.deepEqual(burst.last, burst.first)
+  await page.locator('#quick-meal-form').waitFor({ state: 'hidden' })
+  const after = await page.evaluate(() => {
+    const before = { ...window.quickSubmitCounts }
+    document.querySelector('#quick-meal-form').requestSubmit()
+    return { before, after: window.quickSubmitCounts, status: document.querySelector('#quick-meal-status').textContent }
+  })
+  assert.equal(after.after.writes, 1)
+  assert.deepEqual(after.after, after.before)
+  assert.equal(after.status, '')
+  const saved = await step(page, 'duplicate-submit')
+  check(saved, ['lunch'], true)
+}
+
 async function scenario(name, page, open) {
   if (name === 'quick-slot') return quickSlotScenario(page, open)
   if (name === 'quick-photo') return quickPhotoScenario(page)
+  if (name === 'quick-submit-duplicate') return duplicateQuickSubmitScenario(page)
   if (name === 'preview-owner') return restoreOwnerScenario(page, open)
   if (name === 'preview-shopping') return shoppingPreviewScenario(page, open)
   // Keep the default slot free, so opening another new form never edits a previous row.
@@ -751,7 +809,7 @@ async function run(name) {
 try {
   const selected = process.argv.slice(2)
   const names = selected.length ? selected : [
-    'quick-slot', 'quick-photo', 'header-only', 'old-photo-id',
+    'quick-slot', 'quick-photo', 'quick-submit-duplicate', 'header-only', 'old-photo-id',
     'undo', 'only-one', 'last', 'both-undo', 'cancel-undo', 'both-expire', 'add', 'restore',
     'after-add', 'after-restore', 'draft', 'draft-remove', 'other-add', 'other-restore',
     'read-error', 'read-missing', 'read-json', 'read-invalid',
